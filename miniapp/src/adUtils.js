@@ -1,8 +1,7 @@
 /**
  * Ad Manager
- * - Provider 1: Adexium Interstitial / Rewarded Slot (WID: e93d690f-bdc3-4ed5-8d9f-8f208afa3774) - Shows all eligible ads without restrictions
- * - Provider 2: Mini Ads (Block: mb-667a558f1f) - Primary fallback after Adexium (rewarded, interstitial & Auto Ads)
- * - Provider 3: GigaPub Slot (Unit 7451) - Secondary high fill rate rewarded fallback
+ * - Provider 1: Adexium Interstitial / Rewarded Slot (WID: e93d690f-bdc3-4ed5-8d9f-8f208afa3774)
+ * - Provider 2: MiniEmpire / Mini Ads (Block: mb-667a558f1f) - Fallback after Adexium (rewarded, interstitial & Auto Ads)
  */
 
 // GigaPub Config
@@ -171,7 +170,6 @@ export function getOrInitAdexiumWidget() {
 
 export function prefetchGramAd() {
   initMiniAds();
-  initGigaAds();
   initAdexium();
 }
 
@@ -259,40 +257,17 @@ export function showMiniAdsInterstitial() {
 }
 
 /**
- * Fallback chain right after Adexium:
- * 1st Fallback: Mini Ads -> 2nd Fallback: GigaPub (if Mini Ads has no_fill/error)
+ * Fallback right after Adexium:
+ * Only runs MiniEmpire / Mini Ads (no 3rd fallback).
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
-  console.log('[AdManager] 🔄 Falling back to Mini Ads after Adexium...');
-  const miniRes = await showMiniAdsRewarded(providerName);
-  if (miniRes.success) {
-    return miniRes;
-  }
-  if (miniRes.state === 'busy') {
-    return miniRes;
-  }
-
-  console.log(`[AdManager] Mini Ads unavailable (${miniRes.state || 'error'}), trying GigaPub fallback...`);
-  const gigaRes = await showGigaPubDirect(providerName);
-  if (gigaRes.success) {
-    return gigaRes;
-  }
-
-  // If both fallbacks fail and Mini Ads returned no_fill, surface clear message
-  if (miniRes.state === 'no_fill') {
-    return {
-      success: false,
-      network: providerName,
-      state: 'no_fill',
-      error: gigaRes.error || miniRes.error
-    };
-  }
-  return gigaRes;
+  console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium...');
+  return await showMiniAdsRewarded(providerName);
 }
 
 /**
  * Executes an Adexium interstitial ad without restrictions,
- * with guaranteed video ad playback (falls back to GigaPub if Adexium has no fill/fails)
+ * falling back to Mini Ads (MiniEmpire) if Adexium has no fill/fails/times out.
  */
 export async function showAdexiumAd(allowFallback = true) {
   if (typeof window === 'undefined') {
@@ -306,7 +281,7 @@ export async function showAdexiumAd(allowFallback = true) {
   } catch (e) {}
 
   setupAdexiumTelegramEnv();
-  initGigaAds();
+  initMiniAds();
   initAdexium();
 
   let widget = getOrInitAdexiumWidget();
@@ -573,28 +548,12 @@ export async function showGigaPubDirect(providerName = 'gigapub') {
 
 /**
  * Rewarded Ads Router:
- * ALWAYS strongly pushes 1st: Adexium -> 2nd: Mini Ads (fallback) -> 3rd: GigaPub
+ * ALWAYS runs 1st: Adexium -> 2nd (Fallback): Mini Ads (MiniEmpire)
+ * No 3rd fallback.
  */
-export async function showRewardedAd(providerName = 'adexium') {
-  console.log(`[AdManager] 🎯 Executing Guaranteed Ad Chain (1st Adexium -> 2nd Mini Ads -> 3rd GigaPub)...`);
-  
-  // 1st Priority: Attempt Adexium with automatic fallback
-  const adexiumRes = await showAdexiumAd(true);
-  if (adexiumRes.success) {
-    return adexiumRes;
-  }
-
-  // If user actively closed Adexium early or an ad is already busy, return early
-  if (
-    adexiumRes.state === 'busy' ||
-    (adexiumRes.error && (adexiumRes.error.includes('closed early') || adexiumRes.error.includes('at least 10 seconds')))
-  ) {
-    return adexiumRes;
-  }
-
-  // Direct fallback attempt to guarantee ad plays
-  console.log(`[AdManager] Direct fallback to ensure ad comes...`);
-  return await showFallbackAfterAdexium(providerName);
+export async function showRewardedAd() {
+  console.log('[AdManager] 🎯 Executing Ad Chain (1st Adexium -> 2nd Mini Ads)...');
+  return await showAdexiumAd(true);
 }
 
 // Backward-compatibility aliases

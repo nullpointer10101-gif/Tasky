@@ -17,7 +17,7 @@ import WithdrawalPopup from './components/WithdrawalPopup'
 import SpecialOfferPopup from './components/SpecialOfferPopup'
 import CyberReactorModal, { CyberReactorFloatingBubble } from './components/CyberReactorModal'
 import { registerUser } from './api'
-import { initGigaAds, initAdexium, initMiniAds, triggerStartupAd } from './adUtils'
+import { initAdexium, initMiniAds } from './adUtils'
 import { AdminProvider } from './AdminContext'
 import ChannelVerification from './components/ChannelVerification'
 
@@ -132,7 +132,6 @@ export default function App() {
     boot();
     initMiniAds();
     initAdexium();
-    initGigaAds();
   }, [tgUser]);
 
 

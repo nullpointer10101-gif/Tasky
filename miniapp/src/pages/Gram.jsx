@@ -9,7 +9,7 @@ import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
 import { useToast } from '../App';
 import { getGramStatus, claimGramReward, watchGramAd, startWatchGramAd, verifyGramSuffix } from '../api';
 import triggerConfetti from '../confetti';
-import { showRewardedAd, showAdexiumAd, showGigaPubDirect, showMonetagAd, prefetchGramAd } from '../adUtils';
+import { showRewardedAd, prefetchGramAd } from '../adUtils';
 import Card from '../components/Card';
 
 const SUFFIX = '| Tasky 🐾';
