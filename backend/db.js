@@ -93,6 +93,14 @@ const initDB = async () => {
       CREATE INDEX IF NOT EXISTS idx_ad_views_telegram_id ON ad_views(telegram_id);
       CREATE INDEX IF NOT EXISTS idx_ad_views_created_at ON ad_views(created_at);
 
+      CREATE TABLE IF NOT EXISTS mads_reward_events (
+        telegram_id TEXT NOT NULL,
+        block_id TEXT NOT NULL,
+        ts BIGINT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (telegram_id, ts)
+      );
+
       CREATE TABLE IF NOT EXISTS tasks (
         id SERIAL PRIMARY KEY,
         title VARCHAR(200),

@@ -10,6 +10,7 @@ import TaskyCoin from '../assets/tasky-coin.jpg';
 import triggerConfetti from '../confetti';
 import CyberMiningCore from '../components/CyberMiningCore';
 import { useIsAdmin } from '../AdminContext';
+import { showMiniAdsInterstitial } from '../adUtils';
 
 const containerVariants = {
   initial: { opacity: 0 },
@@ -175,6 +176,7 @@ export default function Rig({ user, refreshUser }) {
         showToast(`+${data.tasky_earned} TASKY MINED 💥`, 'success');
         await refreshUser();
         await fetchStatus(false, { current: true });
+        showMiniAdsInterstitial();
       } else {
         showToast(error || 'Failed to claim', 'error');
       }

@@ -274,7 +274,8 @@ router.post('/watch-ad', async (req, res) => {
         global.gramAdSessions.delete(session_token);
 
         // Server tolerance buffer: 7.0s server time accounts for ~3s network latency during 10.0s client watch requirement
-        const minElapsed = 7.0;
+        // Mini Ads enforces its countdown server-side before resolving r.done === true (house/test ads can be 5s)
+        const minElapsed = provider === 'miniads' ? 4.0 : 7.0;
         if (elapsedSec < minElapsed) {
             const remaining = Math.ceil(10.0 - elapsedSec);
             return res.status(429).json({ error: `Ad view duration too short (${elapsedSec.toFixed(1)}s)! You must watch the complete sponsor video (at least 10s) to earn credit. Please wait ${remaining}s.` });

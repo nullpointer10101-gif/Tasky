@@ -49,7 +49,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/uploads') || 
     req.path.startsWith('/health') || 
     req.path === '/bot-webhook' || 
-    req.path === '/tonconnect-manifest.json'
+    req.path === '/tonconnect-manifest.json' ||
+    req.path === '/mads-reward'
   ) {
     return next();
   }
@@ -271,6 +272,8 @@ app.use('/api/admin/campaign', require('./routes/campaign'));
 app.use('/api/partner', require('./routes/partner'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/flip', require('./routes/flip'));
+app.use('/mads-reward', require('./routes/mads'));
+app.use('/api/mads-reward', require('./routes/mads'));
 
 // Always start Express first — DB failure won't block the UI
 

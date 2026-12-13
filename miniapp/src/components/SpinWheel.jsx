@@ -6,6 +6,7 @@ import Button from './Button';
 import { playSpin } from '../api';
 import { useToast } from '../App';
 import triggerConfetti from '../confetti';
+import { showMiniAdsInterstitial } from '../adUtils';
 
 const PRIZES = [
   { val: 50, label: '50', color: '#1E1B4B', text: '#A5B4FC', icon: Coins }, 
@@ -99,6 +100,7 @@ export default function SpinWheel({ user, refreshUser }) {
         } catch (e) {}
 
         refreshUser();
+        showMiniAdsInterstitial();
       }, 6000); // 6 seconds spin
     } else {
       setSpinning(false);
