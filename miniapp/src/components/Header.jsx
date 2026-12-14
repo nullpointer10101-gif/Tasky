@@ -1,5 +1,22 @@
 import { TonConnectButton } from '@tonconnect/ui-react'
-import { ChevronRight, ChevronLeft } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Headphones } from 'lucide-react'
+
+const SUPPORT_URL = 'https://t.me/Bonkcs99';
+
+function openSupportChat() {
+  try {
+    window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
+    if (window.Telegram?.WebApp?.openTelegramLink) {
+      window.Telegram.WebApp.openTelegramLink(SUPPORT_URL);
+      return;
+    }
+    if (window.Telegram?.WebApp?.openLink) {
+      window.Telegram.WebApp.openLink(SUPPORT_URL);
+      return;
+    }
+  } catch (_) {}
+  window.open(SUPPORT_URL, '_blank');
+}
 
 export default function Header({ title, right, user, navigate, activePage }) {
   const isProfile = activePage === 'profile';
@@ -36,6 +53,15 @@ export default function Header({ title, right, user, navigate, activePage }) {
       </div>
       <div className="flex items-center gap-2">
         {right}
+        <button
+          type="button"
+          onClick={openSupportChat}
+          title="Live Support (@Bonkcs99)"
+          aria-label="Live Support"
+          className="w-8 h-8 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 flex items-center justify-center text-cyan-400 active:scale-95 transition-all shrink-0"
+        >
+          <Headphones size={16} />
+        </button>
         <TonConnectButton className="ton-connect-button-compact" />
       </div>
     </header>
