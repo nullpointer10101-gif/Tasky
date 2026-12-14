@@ -10,7 +10,7 @@ import {
 import Card from '../components/Card';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
-import { getSwapRates, requestSwap, getSwapHistory, saveWalletAddress, getWithdrawalSettings, notifyUsdtUnlock, watchWithdrawalAd, getGramCurrencyBalance, requestGramWithdrawal, verifyGramSuffix } from '../api';
+import { getSwapRates, requestSwap, getSwapHistory, saveWalletAddress, getWithdrawalSettings, notifyUsdtUnlock, watchWithdrawalAd, getGramCurrencyBalance, requestGramWithdrawal, verifyGramSuffix, autoVerifyDeposit } from '../api';
 import triggerConfetti from '../confetti';
 import { useToast } from '../App';
 import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
@@ -259,6 +259,9 @@ export default function Wallet({ user, refreshUser, navigate }) {
     if (isCheckingDeposit) return;
     setIsCheckingDeposit(true);
     try {
+      if (user?.telegram_id) {
+        await autoVerifyDeposit(user.telegram_id).catch(() => null);
+      }
       const freshUser = await refreshUser();
       const hasVerified = Number(freshUser?.gram_balance || 0) >= 5 || Boolean(freshUser?.has_verified_swaps);
       if (hasVerified) {

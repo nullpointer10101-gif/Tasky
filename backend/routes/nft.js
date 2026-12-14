@@ -3,8 +3,13 @@ const router = express.Router();
 const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
-
-const ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const {
+  ADMIN_WALLET,
+  ADMIN_WALLET_RAW,
+  normalizeTonAddress,
+  extractStrictMemoTelegramId,
+  parseIncomingTonDeposit
+} = require('../utils/tonDepositMatcher');
 
 function sendAdminBroadcast(message, extraOpts = {}) {
   try {
@@ -413,11 +418,12 @@ router.post('/deposit/auto-verify', async (req, res) => {
   const userMemo = `TASKY_${telegram_id}`;
 
   try {
-    // 0. Fetch User Context for Wallet & Username Matching
-    const userRes = await pool.query('SELECT username, gram_wallet_address, wallet_address FROM users WHERE telegram_id = $1', [telegram_id]);
+    // 0. Fetch User Context for Wallet Matching (normalized raw TON addresses, excluding ADMIN_WALLET)
+    const userRes = await pool.query('SELECT gram_wallet_address, wallet_address FROM users WHERE telegram_id = $1', [telegram_id]);
     const userObj = userRes.rows[0] || {};
-    const userWallet = (userObj.gram_wallet_address || userObj.wallet_address || '').trim().toLowerCase();
-    const username = (userObj.username || '').trim().toLowerCase();
+    const userWalletRaws = [userObj.gram_wallet_address, userObj.wallet_address]
+      .map(normalizeTonAddress)
+      .filter(addr => addr && addr !== ADMIN_WALLET_RAW);
 
     // 1. Fetch all already-credited tx hashes to avoid matching credited events
     const existingRes = await pool.query('SELECT tx_hash FROM gram_deposits');
@@ -442,36 +448,29 @@ router.post('/deposit/auto-verify', async (req, res) => {
           let totalDepositedGram = 0;
 
           for (const ev of events) {
+            if (ev.in_progress) continue;
             const eventId = ev.event_id;
             if (creditedHashes.has(eventId)) continue;
 
             for (const action of (ev.actions || [])) {
-              if (action.type === 'TonTransfer') {
-                const transfer = action.TonTransfer;
-                const comment = (transfer.comment || '').trim();
-                const senderAddress = (transfer.sender?.address || transfer.sender?.user_friendly || '').trim().toLowerCase();
-                
-                // Flexible matching: Memo / ID / Username OR Sender Wallet Address OR Tx Hash
-                const isMemoMatch = comment.includes(userMemo) || 
-                                    comment.includes(String(telegram_id)) || 
-                                    (username && comment.toLowerCase().includes(username));
-                const isWalletMatch = userWallet && senderAddress && (
-                                      senderAddress.includes(userWallet) || 
-                                      userWallet.includes(senderAddress)
-                                    );
-                const isHashMatch = cleanTxHash && (eventId === cleanTxHash || eventId.toLowerCase() === cleanTxHash.toLowerCase());
+              const parsed = parseIncomingTonDeposit(action);
+              if (!parsed) continue;
 
-                if (isMemoMatch || isWalletMatch || isHashMatch) {
-                  const nanoAmount = BigInt(transfer.amount || 0);
-                  const depositedGram = Number(nanoAmount) / 1e9;
+              const { depositedGram, comment, senderRaw } = parsed;
+              const memoTid = extractStrictMemoTelegramId(comment);
+              const tidStr = String(telegram_id);
 
-                  if (depositedGram > 0) {
-                    matchedEvents.push({ eventId, depositedGram });
-                    totalDepositedGram += depositedGram;
-                    creditedHashes.add(eventId);
-                    break;
-                  }
-                }
+              // Strict matching: explicit memo match, exact bound sender wallet match (when no conflicting memo),
+              // or explicit tx_hash match (when no conflicting memo for another user)
+              const isMemoMatch = memoTid === tidStr;
+              const isWalletMatch = !memoTid && senderRaw && userWalletRaws.includes(senderRaw);
+              const isHashMatch = Boolean(cleanTxHash) && eventId.toLowerCase() === cleanTxHash.toLowerCase() && (!memoTid || memoTid === tidStr);
+
+              if (isMemoMatch || isWalletMatch || isHashMatch) {
+                matchedEvents.push({ eventId, depositedGram });
+                totalDepositedGram += depositedGram;
+                creditedHashes.add(eventId);
+                break;
               }
             }
           }

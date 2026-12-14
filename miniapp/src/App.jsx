@@ -144,10 +144,12 @@ export default function App() {
       } else if (data) {
         setUser(data)
         setNetworkError(false)
+        return data
       }
     } catch (e) {
       console.warn('[App] Background refreshUser error ignored:', e);
     }
+    return null
   }
 
   const lastRefreshRef = useRef(0);
