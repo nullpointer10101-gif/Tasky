@@ -225,7 +225,9 @@ bot.onText(/Tasks 📋|\/tasks/, async (msg) => {
         
         for (const task of tasks) {
             const status = task.completed ? '✅ Completed' : '❌ Pending';
-            const text = `*${task.title}*\n${task.subtitle}\nReward: ${task.reward_tasky} TASKY\nStatus: ${status}`;
+            const dogsAmt = task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10;
+            const rewardLabel = dogsAmt > 0 ? `${dogsAmt} DOGS 🦴` : `${task.reward_tasky || 0} TASKY`;
+            const text = `*${task.title}*\n${task.subtitle}\nReward: ${rewardLabel}\nStatus: ${status}`;
             
             const opts = { parse_mode: 'Markdown' };
             if (!task.completed) {
@@ -286,13 +288,33 @@ bot.on('callback_query', async (query) => {
             const task = taskRes.rows[0];
             
             if (action === 'approved') {
-                const reward = parseFloat(task.reward_tasky);
+                const rewardDogs = task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10;
+                const rewardTasky = parseFloat(task.reward_tasky || 0);
+                const rewardGram = parseFloat(task.reward_gram || 0);
                 await pool.query('BEGIN');
-                await pool.query('UPDATE user_tasks SET status = $1, reviewed_at = NOW() WHERE id = $2', [action, userTaskId]);
-                await pool.query('UPDATE users SET balance = balance + $1 WHERE telegram_id = $2', [reward, ut.telegram_id]);
+                await pool.query('UPDATE user_tasks SET status = $1, reviewed_at = NOW(), approved_by = $3 WHERE id = $2', [action, userTaskId, 'admin']);
+                await pool.query(
+                    `UPDATE users
+                     SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+                         balance = COALESCE(balance, 0) + $2,
+                         gram_balance = COALESCE(gram_balance, 0) + $3
+                     WHERE telegram_id = $4`,
+                    [rewardDogs, rewardTasky, rewardGram, ut.telegram_id]
+                );
                 await pool.query('COMMIT');
-                
-                bot.sendMessage(ut.telegram_id, `✅ Your submission for "${task.title}" has been approved! +${reward} TASKY`);
+
+                try {
+                    const { creditDogsReferralOnTaskComplete } = require('./utils/referral');
+                    await creditDogsReferralOnTaskComplete(pool, ut.telegram_id);
+                } catch (_) {}
+
+                const rewardParts = [];
+                if (rewardDogs > 0) rewardParts.push(`+${rewardDogs} DOGS 🦴`);
+                if (rewardTasky > 0) rewardParts.push(`+${rewardTasky} TASKY`);
+                if (rewardGram > 0) rewardParts.push(`+${rewardGram} GRAM 💎`);
+                const rewardText = rewardParts.length > 0 ? rewardParts.join(' + ') : '+0 DOGS';
+
+                bot.sendMessage(ut.telegram_id, `✅ Your submission for "${task.title}" has been approved! ${rewardText}`);
                 bot.editMessageText(`✅ Approved by admin\n\n` + query.message.text, {
                     chat_id: chatId,
                     message_id: query.message.message_id
@@ -304,7 +326,8 @@ bot.on('callback_query', async (query) => {
                     if (userRes.rows.length > 0) {
                         const u = userRes.rows[0];
                         const name = u.username ? `@${u.username}` : u.first_name;
-                        bot.sendMessage('@TaskyOfficialCommunity', `🔥 *${name}* just received *${reward} TASKY* for completing a task! 🚀\n\n💰 Complete tasks and earn now!`, { parse_mode: 'Markdown' });
+                        const hypeText = rewardDogs > 0 ? `${rewardDogs} DOGS` : rewardTasky > 0 ? `${rewardTasky} TASKY` : `${rewardGram} GRAM`;
+                        bot.sendMessage('@TaskyOfficialCommunity', `🔥 *${name}* just received *${hypeText}* for completing a task! 🚀\n\n💰 Complete tasks and earn now!`, { parse_mode: 'Markdown' });
                     }
                 } catch(e) {
                     console.error('Error sending hype notification:', e.message);
@@ -683,7 +706,7 @@ bot.on('message', async (msg) => {
         } else {
             state.task.verification_type = 'proof_screenshot';
             state.step = 'addtask_reward';
-            bot.sendMessage(chatId, 'Enter reward amount:\n\n*Ranges:*\nSimple: 15-30 TASKY\nProof-required: 40-80 TASKY\nFeatured: 100-200 TASKY', { parse_mode: 'Markdown' });
+            bot.sendMessage(chatId, 'Enter DOGS reward amount (e.g. `10`):', { parse_mode: 'Markdown' });
         }
     } else if (state.step === 'addtask_x_subtype') {
         state.task.x_subtype = text.toLowerCase();
@@ -693,7 +716,7 @@ bot.on('message', async (msg) => {
             state.task.verification_type = 'proof_url';
         }
         state.step = 'addtask_reward';
-        bot.sendMessage(chatId, 'Enter reward amount:\n\n*Ranges:*\nSimple: 15-30 TASKY\nProof-required: 40-80 TASKY\nFeatured: 100-200 TASKY', { parse_mode: 'Markdown' });
+        bot.sendMessage(chatId, 'Enter DOGS reward amount (e.g. `10`):', { parse_mode: 'Markdown' });
     } else if (state.step === 'addtask_verification_type') {
         state.task.verification_type = text;
         if (state.task.verification_type === 'auto_telegram') {
@@ -701,14 +724,16 @@ bot.on('message', async (msg) => {
             bot.sendMessage(chatId, 'Enter the Telegram chat username or ID to check membership against:');
         } else {
             state.step = 'addtask_reward';
-            bot.sendMessage(chatId, 'Enter reward amount:\n\n*Ranges:*\nSimple: 15-30 TASKY\nProof-required: 40-80 TASKY\nFeatured: 100-200 TASKY', { parse_mode: 'Markdown' });
+            bot.sendMessage(chatId, 'Enter DOGS reward amount (e.g. `10`):', { parse_mode: 'Markdown' });
         }
     } else if (state.step === 'addtask_chat_id') {
         state.task.telegram_chat_id = text;
         state.step = 'addtask_reward';
-        bot.sendMessage(chatId, 'Enter reward amount:\n\n*Ranges:*\nSimple: 15-30 TASKY\nProof-required: 40-80 TASKY\nFeatured: 100-200 TASKY', { parse_mode: 'Markdown' });
+        bot.sendMessage(chatId, 'Enter DOGS reward amount (e.g. `10`):', { parse_mode: 'Markdown' });
     } else if (state.step === 'addtask_reward') {
-        state.task.reward_tasky = parseFloat(text);
+        const parsedDogs = parseFloat(text);
+        state.task.reward_dogs = Number.isFinite(parsedDogs) ? parsedDogs : 10;
+        state.task.reward_tasky = 0;
         state.step = 'addtask_url';
         bot.sendMessage(chatId, 'Enter action url:');
     } else if (state.step === 'addtask_url') {

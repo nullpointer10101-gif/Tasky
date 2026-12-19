@@ -611,20 +611,21 @@ router.post('/admin/review', isAdmin, async (req, res) => {
 // ─── POST /api/tasks/admin/create ─────────────────────────────────────────
 router.post('/admin/create', isAdmin, async (req, res) => {
     const { 
-        title, subtitle, type, reward_tasky, action_url, is_featured, 
+        title, subtitle, type, reward_dogs, reward_tasky, action_url, is_featured, 
         verification_type, telegram_chat_id, x_subtype, category,
         target_audience, target_user_ids, new_user_days
     } = req.body;
     try {
+        const parsedDogs = reward_dogs != null && reward_dogs !== '' ? parseFloat(reward_dogs) : 10;
         const insertRes = await pool.query(`
             INSERT INTO tasks (
-                title, subtitle, type, reward_tasky, action_url, is_featured, 
+                title, subtitle, type, reward_dogs, reward_tasky, action_url, is_featured, 
                 verification_type, telegram_chat_id, x_subtype, category,
                 target_audience, target_user_ids, new_user_days
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *
         `, [
-            title, subtitle, type, reward_tasky, action_url, is_featured || false, 
+            title, subtitle, type, Number.isFinite(parsedDogs) ? parsedDogs : 10, reward_tasky || 0, action_url, is_featured || false, 
             verification_type || 'proof_screenshot', telegram_chat_id || null, 
             x_subtype || null, category || 'internal',
             target_audience || 'all', target_user_ids || null,
