@@ -420,8 +420,8 @@ Grind tasks. Invite friends. Dominate the board.
 <b>Your name could be here next week! 👑</b>`;
 
         const inline_keyboard = [[
-          { text: '🏆 Start Grinding Now', url: 'https://t.me/TaskyAppbot/app' },
-          { text: '📊 View Leaderboard', url: 'https://t.me/TaskyAppbot/app' }
+          { text: '🏆 Start Grinding Now', url: 'https://t.me/TaskyAppbot?start=open' },
+          { text: '📊 View Leaderboard', url: 'https://t.me/TaskyAppbot?start=open' }
         ]];
 
         // Try to send with the dynamic payout card image (Option C from payoutChannel)
@@ -515,7 +515,7 @@ ${customMessage ? `\n💬 <i>${customMessage}</i>\n` : ''}
 Start grinding NOW — next week's rewards are waiting! 💰`;
 
     const inline_keyboard = [[
-      { text: '🏆 Join & Compete', url: 'https://t.me/TaskyAppbot/app' }
+      { text: '🏆 Join & Compete', url: 'https://t.me/TaskyAppbot?start=open' }
     ]];
 
     try {

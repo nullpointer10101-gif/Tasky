@@ -149,14 +149,14 @@ function buildDailyPromoMessage(promo) {
     inline_keyboard: [
       [
         { text: `📋 Copy ${promo.code}`, copy_text: { text: promo.code } },
-        { text: '🚀 Redeem Now', url: 'https://t.me/TaskyAppbot/app' }
+        { text: '🚀 Redeem in Tasky', url: 'https://t.me/TaskyAppbot?start=redeem' }
       ]
     ]
   };
 
   const fallbackMarkup = {
     inline_keyboard: [
-      [{ text: '🚀 Open @TaskyAppbot & Redeem', url: 'https://t.me/TaskyAppbot/app' }]
+      [{ text: '🚀 Open @TaskyAppbot & Redeem', url: 'https://t.me/TaskyAppbot?start=redeem' }]
     ]
   };
 

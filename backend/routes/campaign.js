@@ -613,8 +613,8 @@ ${customMessage ? `📢 <i>${customMessage}</i>\n` : ''}
 🚀 <b>NEW SEASON HAS LAUNCHED! Invite friends & claim #1! 👑</b>`;
 
         const inline_keyboard = [
-          [{ text: '👑 Join New Championship Season', url: 'https://t.me/TaskyAppbot/app' }],
-          [{ text: '💎 Open Tasky App', url: 'https://t.me/TaskyAppbot/app' }]
+          [{ text: '👑 Join New Championship Season', url: 'https://t.me/TaskyAppbot?start=open' }],
+          [{ text: '💎 Open Tasky App', url: 'https://t.me/TaskyAppbot?start=open' }]
         ];
 
         try {

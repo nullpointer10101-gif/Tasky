@@ -108,7 +108,8 @@ const handleStartCommand = async (msg, rawParam) => {
 
                     let referred_by = null;
                     const cleanRef = refCode ? String(refCode).trim() : '';
-                    if (cleanRef && cleanRef !== chatId.toString()) {
+                    const isSystemStartParam = cleanRef === 'open' || cleanRef === 'redeem';
+                    if (cleanRef && !isSystemStartParam && cleanRef !== chatId.toString()) {
                         const refUser = await client.query('SELECT telegram_id FROM users WHERE UPPER(referral_code) = UPPER($1) OR telegram_id::text = $1', [cleanRef]);
                         if (refUser.rows.length > 0 && refUser.rows[0].telegram_id !== chatId) {
                             referred_by = refUser.rows[0].telegram_id;
@@ -149,10 +150,12 @@ const handleStartCommand = async (msg, rawParam) => {
         // PERMANENT STABLE URL
         const STABLE_APP_URL = 'https://tasky-v3.vercel.app';
         let webAppUrl = STABLE_APP_URL;
-        
-        if (refCode) {
-            const cleanRef = String(refCode).trim();
-            webAppUrl = `${STABLE_APP_URL}?startapp=${cleanRef}`;
+        const rawStart = refCode ? String(refCode).trim() : '';
+        const isRedeemStart = rawStart.toLowerCase() === 'redeem';
+        const isOpenStart = rawStart.toLowerCase() === 'open';
+
+        if (rawStart && !isRedeemStart && !isOpenStart) {
+            webAppUrl = `${STABLE_APP_URL}?startapp=${rawStart}`;
         }
 
         // Configure clean Chat Menu Button for the user (without query params to avoid Telegram reset)
@@ -168,7 +171,9 @@ const handleStartCommand = async (msg, rawParam) => {
         const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const firstNameEscaped = escapeHtml(msg.from.first_name || 'User');
 
-        const textMessage = `🚀 <b>Welcome to TASKY, ${firstNameEscaped}!</b>\n\nStart earning free GRAM, complete daily tasks & mine rewards instantly.\n\n👇 Tap below to launch TASKY:`;
+        const textMessage = isRedeemStart
+            ? `🎁 <b>Hey ${firstNameEscaped}! Ready to Redeem Your Code?</b>\n\nTap below to open the Tasky Mini App, then go to <b>Tasks → Redeem Code</b> and paste your daily bounty code! 🚀`
+            : `🚀 <b>Welcome to TASKY, ${firstNameEscaped}!</b>\n\nEarn DOGS via 7-Day Check-In & 1-task referrals, plus complete 50 daily ads for GRAM.\n\n👇 Tap below to launch TASKY:`;
 
         const replyMarkup = {
             inline_keyboard: [
