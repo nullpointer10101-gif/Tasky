@@ -26,7 +26,7 @@ const itemVariants = {
   animate: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }
 };
 
-export default function Home({ user, refreshUser, navigate }) {
+export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const isAdmin = useIsAdmin();
@@ -120,10 +120,10 @@ export default function Home({ user, refreshUser, navigate }) {
         </div>
       </motion.div>
 
-      {/* DOGS Referral Campaign Banner */}
+      {/* DOGS Referral Campaign Banner — Opens Floating Dopamine Campaign */}
       <motion.div
         whileTap={{ scale: 0.98 }}
-        onClick={() => navigate && navigate('referral')}
+        onClick={() => onOpenDogsCampaign ? onOpenDogsCampaign() : (navigate && navigate('referral'))}
         className="relative overflow-hidden bg-gradient-to-r from-[#1a1625] via-[#271b3d] to-[#111827] border-2 border-amber-400/50 p-4 rounded-3xl text-left cursor-pointer shadow-[0_0_24px_rgba(251,191,36,0.18)] group"
       >
         <div className="relative z-10 flex items-center justify-between gap-3">
@@ -132,11 +132,14 @@ export default function Home({ user, refreshUser, navigate }) {
               🦴
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 mb-0.5">
+              <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                 <span className="px-2 py-0.5 rounded-full bg-amber-400 text-black text-[9px] font-black uppercase tracking-wider">
-                  NEW CAMPAIGN
+                  FLOATING CAMPAIGN
                 </span>
-                <span className="text-[10px] font-black text-emerald-400">
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-black uppercase">
+                  ⚡ AUTO-CLAIM
+                </span>
+                <span className="text-[10px] font-black text-amber-300">
                   {parseFloat(user?.dogs_balance || 0).toFixed(0)} DOGS
                 </span>
               </div>
@@ -144,7 +147,7 @@ export default function Home({ user, refreshUser, navigate }) {
                 Earn <span className="text-amber-300">100 DOGS</span> / Referral
               </h3>
               <p className="text-[10.5px] text-white/70 font-semibold truncate">
-                Min Withdraw: 300 DOGS straight to TON Wallet
+                Min 300 DOGS • Tap to open & claim inside campaign
               </p>
             </div>
           </div>

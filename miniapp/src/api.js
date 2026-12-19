@@ -430,6 +430,7 @@ export const recordCampaignAd = withMock(
 export const getDogsStatus = withMock(
   {
     active: true,
+    auto_payout: true,
     reward_per_referral: 100,
     min_withdrawal: 300,
     dogs_balance: 0,
@@ -446,7 +447,7 @@ export const getDogsStatus = withMock(
 )
 
 export const requestDogsWithdrawal = withMock(
-  { success: true, message: 'DOGS withdrawal submitted!' },
-  (telegram_id, dogs_amount, wallet_address) => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address })
+  { success: true, auto_payout_started: true, message: 'DOGS withdrawal submitted!' },
+  (telegram_id, dogs_amount, wallet_address) => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address, claim_source: 'campaign' })
 )
 

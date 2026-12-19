@@ -557,9 +557,11 @@ const initDB = async () => {
       INSERT INTO system_settings (key, value)
       VALUES (
         'dogs_campaign',
-        '{"active": true, "reward_per_referral": 100, "min_withdrawal": 300, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
+        '{"active": true, "auto_payout": true, "reward_per_referral": 100, "min_withdrawal": 300, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
       )
-      ON CONFLICT (key) DO NOTHING;
+      ON CONFLICT (key) DO UPDATE
+      SET value = jsonb_build_object('auto_payout', true) || COALESCE(system_settings.value, '{}'::jsonb)
+      WHERE system_settings.value->'auto_payout' IS NULL;
     `;
 
     await client.query(initScript);

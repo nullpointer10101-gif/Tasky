@@ -16,6 +16,7 @@ import WalletManager from './components/WalletManager'
 import WithdrawalPopup from './components/WithdrawalPopup'
 import SpecialOfferPopup from './components/SpecialOfferPopup'
 import CyberReactorModal, { CyberReactorFloatingBubble } from './components/CyberReactorModal'
+import DogsCampaignModal, { DogsCampaignFloatingBubble } from './components/DogsCampaignModal'
 import { registerUser } from './api'
 import { initAdexium, initMiniAds } from './adUtils'
 import { AdminProvider } from './AdminContext'
@@ -52,6 +53,7 @@ export default function App() {
   const [maintenance, setMaintenance] = useState(false)
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
+  const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
   const [dismissedVerification, setDismissedVerification] = useState(() => {
     try {
       return localStorage.getItem('tasky_verification_v2_dismissed') === 'true';
@@ -328,6 +330,8 @@ export default function App() {
           <SpecialOfferPopup user={user} />
           <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
           <CyberReactorModal isOpen={isReactorModalOpen} onClose={() => { setIsReactorModalOpen(false); refreshUser(); }} user={user} />
+          <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
+          <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
           <WalletManager user={user} refreshUser={refreshUser} />
           <Header user={user} navigate={setActivePage} activePage={activePage} />
 
@@ -351,6 +355,7 @@ export default function App() {
                 tgUser={tgUser}
                 refreshUser={refreshUser}
                 navigate={setActivePage}
+                onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
               />
             </motion.div>
           </main>

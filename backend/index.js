@@ -19,6 +19,7 @@ const { startMiningJob } = require('./jobs/updateMiningLevels');
 const { startFakeLeaderboardJob } = require('./jobs/fakeLeaderboardJob');
 const { startDepositWatcher } = require('./services/depositWatcher');
 const { startAutoPayoutProcessor } = require('./services/autoPayoutService');
+const { startDogsAutoPayoutProcessor } = require('./services/dogsPayoutService');
 const { startAutoGramBroadcastService } = require('./services/autoGramBroadcastService');
 const { startDbMaintenanceService } = require('./services/dbMaintenanceService');
 
@@ -317,6 +318,7 @@ initDB()
     // Deposit watcher: check TON API every 5 min (was 60s) to reduce outbound bandwidth
     startDepositWatcher(5 * 60 * 1000);
     startAutoPayoutProcessor();
+    startDogsAutoPayoutProcessor();
     startAutoGramBroadcastService();
     startDbMaintenanceService();
   })

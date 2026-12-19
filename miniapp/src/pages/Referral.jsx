@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Copy, Share, Trophy, Users, CheckCircle2, Clock, Gift, Medal, Lock, Sparkles, Flame, ArrowUpRight, ExternalLink } from 'lucide-react';
+import { Copy, Share, Trophy, Users, CheckCircle2, Clock, Gift, Medal, Lock, Sparkles, Flame, ArrowUpRight, Zap } from 'lucide-react';
 import Card, { cardVariants } from '../components/Card';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
-import { getReferral, getReferralLeaderboard, claimReferralCommission, getDogsStatus, requestDogsWithdrawal } from '../api';
+import { getReferral, getReferralLeaderboard, claimReferralCommission, getDogsStatus } from '../api';
 import { useToast } from '../App';
 import ReferralSquadRoadmap from '../components/ReferralSquadRoadmap';
 import { useIsAdmin } from '../AdminContext';
@@ -17,63 +17,15 @@ const containerVariants = {
   }
 };
 
-export default function Referral({ user, refreshUser }) {
+export default function Referral({ user, refreshUser, onOpenDogsCampaign }) {
   const [activeTab, setActiveTab] = useState('stats');
   const [refData, setRefData] = useState(null);
   const [dogsData, setDogsData] = useState(null);
-  const [dogsWalletInput, setDogsWalletInput] = useState('');
-  const [withdrawingDogs, setWithdrawingDogs] = useState(false);
-  const [showDogsWithdraw, setShowDogsWithdraw] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
   const [isDemo, setIsDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [claimingComm, setClaimingComm] = useState(false);
   const { showToast } = useToast();
-
-  const loadDogsStatus = async (tid) => {
-    try {
-      const res = await getDogsStatus(tid || user?.telegram_id || '123456');
-      if (res?.data) {
-        setDogsData(res.data);
-        if (res.data.wallet_address && !dogsWalletInput) {
-          setDogsWalletInput(res.data.wallet_address);
-        }
-      }
-    } catch (_) {}
-  };
-
-  const handleWithdrawDogs = async () => {
-    const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
-    if (!tid) return showToast('Telegram user ID required', 'error');
-
-    const bal = parseFloat(dogsData?.dogs_balance || user?.dogs_balance || 0);
-    const minW = Number(dogsData?.min_withdrawal || 300);
-    if (bal < minW) {
-      return showToast(`Minimum withdrawal is ${minW} DOGS (you have ${bal.toFixed(0)} DOGS).`, 'error');
-    }
-
-    const wallet = (dogsWalletInput || dogsData?.wallet_address || user?.gram_wallet_address || user?.wallet_address || '').trim();
-    if (!wallet || wallet.length < 10) {
-      return showToast('Please enter your TON wallet address.', 'error');
-    }
-
-    setWithdrawingDogs(true);
-    try {
-      const { data, error } = await requestDogsWithdrawal(tid, bal, wallet);
-      if (error) {
-        showToast(error, 'error');
-      } else if (data?.success) {
-        showToast(data.message || `🐶 Withdrawal for ${bal} DOGS submitted!`, 'success');
-        setShowDogsWithdraw(false);
-        await loadDogsStatus(tid);
-        if (refreshUser) refreshUser();
-      }
-    } catch (err) {
-      showToast('Failed to submit DOGS withdrawal', 'error');
-    } finally {
-      setWithdrawingDogs(false);
-    }
-  };
 
   const handleClaimCommission = async () => {
     const telegramId = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
@@ -151,7 +103,6 @@ export default function Referral({ user, refreshUser }) {
         if (refRes.data) setRefData(refRes.data);
         if (dogsRes?.data) {
           setDogsData(dogsRes.data);
-          if (dogsRes.data.wallet_address) setDogsWalletInput(dogsRes.data.wallet_address);
         }
         if (leadRes.data) {
           if (leadRes.data.leaderboard) {
@@ -222,16 +173,14 @@ export default function Referral({ user, refreshUser }) {
         </div>
       </Card>
 
-      {/* ── DOGS REFERRAL CAMPAIGN VAULT ── */}
+      {/* ── DOGS REFERRAL CAMPAIGN LAUNCHER (Withdrawals strictly inside Campaign Modal) ── */}
       {(() => {
         const dogsBalance = parseFloat(dogsData?.dogs_balance ?? user?.dogs_balance ?? 0);
         const minW = Number(dogsData?.min_withdrawal ?? 300);
         const perRef = Number(dogsData?.reward_per_referral ?? 100);
         const pct = Math.min(100, Math.round((dogsBalance / minW) * 100));
-        const canWithdraw = dogsBalance >= minW && !dogsData?.has_pending_withdrawal && dogsData?.active !== false;
-        const withdrawals = dogsData?.withdrawals || [];
         return (
-          <div className="bg-gradient-to-br from-[#1b1528] via-[#271b3d] to-[#0f172a] p-4 rounded-3xl border-2 border-amber-400/50 shadow-[0_0_25px_rgba(251,191,36,0.14)] space-y-3.5 relative overflow-hidden">
+          <div className="bg-gradient-to-br from-[#1b1528] via-[#271b3d] to-[#0f172a] p-4 rounded-3xl border-2 border-amber-400/50 shadow-[0_0_25px_rgba(251,191,36,0.14)] space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-xl shrink-0">
@@ -239,13 +188,13 @@ export default function Referral({ user, refreshUser }) {
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="font-black text-xs uppercase tracking-wider text-amber-300">DOGS Referral Campaign</h3>
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase">
-                      LIVE
+                    <h3 className="font-black text-xs uppercase tracking-wider text-amber-300">DOGS Campaign</h3>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase flex items-center gap-0.5">
+                      <Zap size={9} /> AUTO-CLAIM
                     </span>
                   </div>
                   <p className="text-[11px] text-white/75 font-semibold">
-                    <b className="text-amber-300">+{perRef} DOGS</b> per valid friend • Min Withdraw: <b className="text-white">{minW} DOGS</b>
+                    <b className="text-amber-300">+{perRef} DOGS</b> per valid friend • Min <b className="text-white">{minW} DOGS</b>
                   </p>
                 </div>
               </div>
@@ -255,111 +204,20 @@ export default function Referral({ user, refreshUser }) {
               </div>
             </div>
 
-            {/* Progress Bar to 300 DOGS */}
-            <div className="bg-black/35 rounded-2xl p-3 border border-white/10 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span className="text-white/70">Withdrawal Progress ({Math.min(dogsBalance, minW).toFixed(0)} / {minW} DOGS)</span>
-                <span className="text-amber-300">{pct}%</span>
-              </div>
-              <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 rounded-full transition-all duration-500"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <p className="text-[10px] text-white/55 font-medium">
-                {dogsBalance >= minW
-                  ? '✅ Goal reached! You can withdraw your DOGS straight to your TON wallet.'
-                  : `Invite ${Math.ceil((minW - dogsBalance) / perRef)} more verified friend(s) (who complete 1st Gram Claim) to unlock ${minW} DOGS withdrawal.`}
-              </p>
+            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 rounded-full transition-all duration-500"
+                style={{ width: `${pct}%` }}
+              />
             </div>
 
-            {showDogsWithdraw && (
-              <div className="bg-black/50 border border-amber-400/30 rounded-2xl p-3 space-y-2.5">
-                <label className="block text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  Destination TON Wallet (for DOGS Jetton)
-                </label>
-                <input
-                  type="text"
-                  value={dogsWalletInput}
-                  onChange={(e) => setDogsWalletInput(e.target.value)}
-                  placeholder="Enter your TON Wallet (UQ... / EQ...)"
-                  className="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleWithdrawDogs}
-                    disabled={withdrawingDogs}
-                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-black font-black text-xs uppercase tracking-wider disabled:opacity-50"
-                  >
-                    {withdrawingDogs ? 'Submitting...' : `Confirm Withdraw ${dogsBalance.toFixed(0)} DOGS`}
-                  </button>
-                  <button
-                    onClick={() => setShowDogsWithdraw(false)}
-                    className="px-3 py-2.5 rounded-xl bg-white/10 text-white/70 text-xs font-bold"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!showDogsWithdraw && (
-              <Button
-                onClick={() => {
-                  if (dogsData?.has_pending_withdrawal) {
-                    return showToast('Your DOGS withdrawal request is currently pending review.', 'info');
-                  }
-                  if (dogsBalance < minW) {
-                    return showToast(`Earn ${minW - dogsBalance} more DOGS (invite ${Math.ceil((minW - dogsBalance) / perRef)} verified friend(s)) to withdraw!`, 'info');
-                  }
-                  setShowDogsWithdraw(true);
-                }}
-                disabled={!canWithdraw && !dogsData?.has_pending_withdrawal}
-                className={`w-full py-3 rounded-2xl font-black text-xs uppercase tracking-wider border-0 shadow-lg transition-all ${
-                  canWithdraw
-                    ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 text-black active:scale-95'
-                    : 'bg-white/10 text-white/50'
-                }`}
-              >
-                {dogsData?.has_pending_withdrawal
-                  ? '⏳ Withdrawal Pending Approval'
-                  : canWithdraw
-                  ? `🦴 Withdraw ${dogsBalance.toFixed(0)} DOGS to TON Wallet`
-                  : `🔒 Min ${minW} DOGS to Withdraw (${Math.max(0, minW - dogsBalance).toFixed(0)} DOGS left)`}
-              </Button>
-            )}
-
-            {withdrawals.length > 0 && (
-              <div className="space-y-1.5 pt-1 border-t border-white/10">
-                <p className="text-[10px] font-black uppercase tracking-wider text-white/50">Recent DOGS Withdrawals</p>
-                {withdrawals.slice(0, 3).map(w => (
-                  <div key={w.id} className="flex items-center justify-between text-[11px] bg-black/30 rounded-xl px-3 py-2 border border-white/5">
-                    <div>
-                      <span className="font-black text-white">{parseFloat(w.dogs_amount).toFixed(0)} DOGS</span>
-                      <span className="text-[10px] text-white/40 ml-2">{new Date(w.requested_at).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                        w.status === 'approved' ? 'bg-emerald-500/20 text-emerald-300' :
-                        w.status === 'rejected' ? 'bg-rose-500/20 text-rose-300' :
-                        'bg-amber-500/20 text-amber-300'
-                      }`}>{w.status}</span>
-                      {w.tx_hash && (
-                        <a
-                          href={w.tx_hash.startsWith('http') ? w.tx_hash : `https://tonviewer.com/transaction/${w.tx_hash}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-cyan-400 hover:text-cyan-300"
-                        >
-                          <ExternalLink size={12} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <Button
+              onClick={() => onOpenDogsCampaign && onOpenDogsCampaign()}
+              className="w-full py-3 rounded-2xl font-black text-xs uppercase tracking-wider border-0 shadow-lg bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 text-black active:scale-95 transition-all flex items-center justify-center gap-1.5"
+            >
+              <span>🦴 Open Floating DOGS Campaign & Claim</span>
+              <ArrowUpRight size={15} />
+            </Button>
           </div>
         );
       })()}

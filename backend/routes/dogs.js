@@ -4,10 +4,11 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const { checkFraud } = require('../utils/fraud');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
-const { DOGS_JETTON_MASTER, getTreasuryDogsBalance, sendDogsJetton } = require('../services/dogsPayoutService');
+const { DOGS_JETTON_MASTER, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs } = require('../services/dogsPayoutService');
 
 const DEFAULT_DOGS_SETTINGS = {
   active: true,
+  auto_payout: true,
   reward_per_referral: 100,
   min_withdrawal: 300,
   jetton_master: DOGS_JETTON_MASTER
@@ -76,6 +77,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
 
     res.json({
       active: settings.active !== false,
+      auto_payout: settings.auto_payout !== false,
       reward_per_referral: Number(settings.reward_per_referral ?? 100),
       min_withdrawal: Number(settings.min_withdrawal ?? 300),
       jetton_master: settings.jetton_master || DOGS_JETTON_MASTER,
@@ -87,7 +89,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       referral_code: user.referral_code,
       referral_link: refLink,
       wallet_address: activeWallet,
-      has_pending_withdrawal: withdrawalsRes.rows.some(w => w.status === 'pending'),
+      has_pending_withdrawal: withdrawalsRes.rows.some(w => w.status === 'pending' || w.status === 'processing'),
       recent_rewards: rewardsRes.rows,
       withdrawals: withdrawalsRes.rows
     });
@@ -99,8 +101,11 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
 
 // POST /api/dogs/withdraw
 publicRouter.post('/withdraw', async (req, res) => {
-  const { telegram_id, dogs_amount, wallet_address } = req.body;
+  const { telegram_id, dogs_amount, wallet_address, claim_source } = req.body;
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
+  if (claim_source !== 'campaign') {
+    return res.status(403).json({ error: 'DOGS withdrawals must be placed inside the DOGS Campaign popup.' });
+  }
 
   const tidStr = String(telegram_id);
   const client = await pool.connect();
@@ -141,12 +146,12 @@ publicRouter.post('/withdraw', async (req, res) => {
     }
 
     const pendingRes = await client.query(
-      `SELECT id FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status = 'pending'`,
+      `SELECT id FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status IN ('pending', 'processing')`,
       [tidStr]
     );
     if (pendingRes.rows.length > 0) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'You already have a pending DOGS withdrawal request.' });
+      return res.status(400).json({ error: 'You already have a DOGS withdrawal being processed.' });
     }
 
     const targetWallet = (wallet_address || user.gram_wallet_address || user.wallet_address || '').trim();
@@ -177,23 +182,35 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     await client.query('COMMIT');
 
-    const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
-    const flagText = fraud.flagged ? `\n🚩 <b>Flagged:</b> <code>${fraud.reason}</code>` : '';
-    sendAdminTelegram(
-      `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
-      `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
-      `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
-      `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}\n` +
-      `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
-      `📋 Review in Admin Panel → 🐶 DOGS Campaign`
-    );
+    const autoEligible = Boolean(!fraud.flagged && settings.auto_payout !== false && process.env.TREASURY_MNEMONIC);
+
+    if (!autoEligible) {
+      const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
+      const flagText = fraud.flagged ? `\n🚩 <b>Flagged:</b> <code>${fraud.reason}</code>` : '';
+      sendAdminTelegram(
+        `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
+        `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
+        `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
+        `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}\n` +
+        `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
+        `📋 Review in Admin Panel → 🦴 DOGS Campaign`
+      );
+    }
 
     res.json({
       success: true,
-      message: `🐶 Withdrawal request for ${amount} DOGS submitted!`,
+      auto_payout_started: autoEligible,
+      message: autoEligible
+        ? `⚡ Sending ${amount} DOGS automatically to your TON wallet!`
+        : `🐶 Withdrawal request for ${amount} DOGS submitted!`,
       withdrawal: wRes.rows[0],
       new_dogs_balance: parseFloat((currentBalance - amount).toFixed(4))
     });
+
+    if (autoEligible) {
+      tryAutoPayoutDogs(wRes.rows[0].id, amount, targetWallet, tidStr, fraud.flagged, fraud.reason)
+        .catch(err => console.error('[DOGS] Auto-payout trigger error:', err.message));
+    }
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('[DOGS] /withdraw error:', err);
@@ -264,6 +281,7 @@ adminRouter.post('/settings', async (req, res) => {
     const updated = {
       ...current,
       active: req.body.active !== undefined ? Boolean(req.body.active) : current.active,
+      auto_payout: req.body.auto_payout !== undefined ? Boolean(req.body.auto_payout) : (current.auto_payout !== false),
       reward_per_referral: req.body.reward_per_referral !== undefined ? Math.max(1, Number(req.body.reward_per_referral)) : current.reward_per_referral,
       min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
     };

@@ -13,6 +13,7 @@ export default function DogsCampaign() {
   const [rewardInput, setRewardInput] = useState(100);
   const [minWithdrawInput, setMinWithdrawInput] = useState(300);
   const [activeInput, setActiveInput] = useState(true);
+  const [autoPayoutInput, setAutoPayoutInput] = useState(true);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -23,6 +24,7 @@ export default function DogsCampaign() {
         setRewardInput(res.data.settings.reward_per_referral ?? 100);
         setMinWithdrawInput(res.data.settings.min_withdrawal ?? 300);
         setActiveInput(res.data.settings.active !== false);
+        setAutoPayoutInput(res.data.settings.auto_payout !== false);
       }
     } catch (err) {
       toast.error('Failed to load DOGS campaign data');
@@ -40,6 +42,7 @@ export default function DogsCampaign() {
     try {
       await api.post('/dogs/settings', {
         active: activeInput,
+        auto_payout: autoPayoutInput,
         reward_per_referral: Number(rewardInput),
         min_withdrawal: Number(minWithdrawInput)
       });
@@ -155,12 +158,18 @@ export default function DogsCampaign() {
 
       {/* Settings */}
       <div className="bg-surface-soft border border-border rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-black uppercase tracking-wider text-ink">Campaign Rules</h2>
-          <label className="flex items-center gap-2 text-xs font-bold text-ink cursor-pointer">
-            <input type="checkbox" checked={activeInput} onChange={e => setActiveInput(e.target.checked)} className="w-4 h-4 accent-amber-400" />
-            Campaign Active
-          </label>
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-xs font-bold text-emerald-400 cursor-pointer">
+              <input type="checkbox" checked={autoPayoutInput} onChange={e => setAutoPayoutInput(e.target.checked)} className="w-4 h-4 accent-emerald-400" />
+              ⚡ Automatic Payouts
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-ink cursor-pointer">
+              <input type="checkbox" checked={activeInput} onChange={e => setActiveInput(e.target.checked)} className="w-4 h-4 accent-amber-400" />
+              Campaign Active
+            </label>
+          </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
@@ -226,6 +235,7 @@ export default function DogsCampaign() {
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                       item.status === 'approved' ? 'bg-emerald-500/20 text-emerald-400' :
                       item.status === 'rejected' ? 'bg-rose-500/20 text-rose-400' :
+                      item.status === 'processing' ? 'bg-cyan-500/20 text-cyan-400' :
                       'bg-amber-500/20 text-amber-400'
                     }`}>{item.status}</span>
                     {item.is_flagged && (

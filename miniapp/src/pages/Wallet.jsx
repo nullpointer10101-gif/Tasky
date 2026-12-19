@@ -385,25 +385,6 @@ export default function Wallet({ user, refreshUser, navigate }) {
       <div className="relative">
         {activeTab === 'withdraw' ? (
           <motion.div className="space-y-4 flex flex-col min-h-full">
-            {/* ── 0. DOGS CAMPAIGN BALANCE CARD ── */}
-            <div className="p-4 rounded-3xl relative overflow-hidden bg-gradient-to-br from-[#1f1730] via-[#261a3b] to-[#0f172a] border border-amber-400/40 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-lg shrink-0">
-                  🦴
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">DOGS Campaign (+100 / Ref)</p>
-                  <p className="text-sm font-black text-white">{parseFloat(user?.dogs_balance || 0).toFixed(0)} <span className="text-[10px] text-amber-300">DOGS</span> <span className="text-[10px] text-white/40 font-normal">· Min 300</span></p>
-                </div>
-              </div>
-              <button
-                onClick={() => navigate && navigate('referral')}
-                className="px-3 py-2 rounded-xl bg-amber-400 text-black font-black text-[11px] uppercase tracking-wider shrink-0 active:scale-95 transition-all"
-              >
-                {parseFloat(user?.dogs_balance || 0) >= 300 ? 'Withdraw' : 'Earn DOGS'}
-              </button>
-            </div>
-
             {/* ── 1. GRAM CURRENCY CASHOUT CARD ── */}
             <div className="p-5 rounded-3xl relative overflow-hidden bg-gradient-to-br from-emerald-950/40 via-[#130d29] to-[#0c081c] border border-emerald-500/30 shadow-[0_0_30px_rgba(16,185,129,0.08)]">
               <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 blur-[50px] rounded-full pointer-events-none" />
