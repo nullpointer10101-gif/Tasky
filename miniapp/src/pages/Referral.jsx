@@ -194,7 +194,7 @@ export default function Referral({ user, refreshUser, onOpenDogsCampaign }) {
                     </span>
                   </div>
                   <p className="text-[11px] text-white/75 font-semibold">
-                    <b className="text-amber-300">+{perRef} DOGS</b> per valid friend • Min <b className="text-white">{minW} DOGS</b>
+                    <b className="text-amber-300">+{perRef} DOGS</b> per friend (1 task) • Min <b className="text-white">{minW} DOGS</b>
                   </p>
                 </div>
               </div>

@@ -1,5 +1,73 @@
 const bot = require('../bot');
 
+/**
+ * Credits +100 DOGS (per dogs_campaign settings) to the referrer as soon as
+ * the referred user completes at least 1 approved task — no ad-watch verification needed.
+ */
+async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
+    if (!referredTelegramId) return 0;
+    const tidStr = String(referredTelegramId);
+
+    try {
+        const refUserRes = await dbClient.query(
+            'SELECT referred_by, username, first_name FROM users WHERE telegram_id::text = $1',
+            [tidStr]
+        );
+        const referredUser = refUserRes.rows[0];
+        const referred_by = referredUser?.referred_by;
+        if (!referred_by || String(referred_by) === tidStr) return 0;
+
+        const checkReferrer = await dbClient.query(
+            'SELECT referrals_paused FROM users WHERE telegram_id::text = $1',
+            [String(referred_by)]
+        );
+        if (checkReferrer.rows[0]?.referrals_paused) return 0;
+
+        const approvedTasksRes = await dbClient.query(
+            `SELECT COUNT(*) FROM user_tasks WHERE telegram_id::text = $1 AND status = 'approved'`,
+            [tidStr]
+        );
+        if (parseInt(approvedTasksRes.rows[0]?.count || '0', 10) < 1) return 0;
+
+        const dogsSettingsRes = await dbClient.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
+        const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100 };
+        const dogsReward = Number(dogsCfg.reward_per_referral ?? 100);
+        if (dogsCfg.active === false || dogsReward <= 0) return 0;
+
+        const dogsIns = await dbClient.query(
+            `INSERT INTO dogs_referral_rewards (referrer_telegram_id, referred_telegram_id, dogs_amount)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (referred_telegram_id) DO NOTHING
+             RETURNING id`,
+            [String(referred_by), tidStr, dogsReward]
+        );
+
+        if (dogsIns.rowCount > 0) {
+            await dbClient.query(
+                `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id::text = $2`,
+                [dogsReward, String(referred_by)]
+            );
+
+            if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+                const name = referredUser.username ? `@${referredUser.username}` : (referredUser.first_name || 'Your friend');
+                bot.sendMessage(
+                    String(referred_by),
+                    `🦴 <b>+${dogsReward} DOGS Unlocked!</b>\n\n` +
+                    `👤 <b>${name}</b> completed their first task!\n` +
+                    `💰 <b>+${dogsReward} DOGS</b> has been added to your floating DOGS Campaign vault.\n\n` +
+                    `Open the 🦴 <b>DOGS</b> campaign bubble in Tasky to track & claim automatically!`,
+                    { parse_mode: 'HTML' }
+                ).catch(() => {});
+            }
+            return dogsReward;
+        }
+        return 0;
+    } catch (err) {
+        console.warn('[Referral] creditDogsReferralOnTaskComplete warning:', err.message);
+        return 0;
+    }
+}
+
 async function checkReferralValidity(client, telegram_id, referred_by) {
     if (!referred_by) return;
 
@@ -40,44 +108,16 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
             if (referrerRes.rowCount > 0 && !isPaused) {
                 await client.query(`UPDATE users SET balance = balance + $1, valid_referrals = valid_referrals + 1, spins_available = spins_available + $3 WHERE telegram_id = $2`, [rules.reward_per_referral, referred_by, rules.spin_reward_per_referral]);
 
-                // Credit DOGS Campaign Referral Reward (e.g. +100 DOGS per valid referral)
-                let dogsCredited = 0;
-                try {
-                    const dogsSettingsRes = await client.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
-                    const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100 };
-                    const dogsReward = Number(dogsCfg.reward_per_referral ?? 100);
-                    if (dogsCfg.active !== false && dogsReward > 0) {
-                        const dogsIns = await client.query(
-                            `INSERT INTO dogs_referral_rewards (referrer_telegram_id, referred_telegram_id, dogs_amount)
-                             VALUES ($1, $2, $3)
-                             ON CONFLICT (referred_telegram_id) DO NOTHING
-                             RETURNING id`,
-                            [referred_by, telegram_id, dogsReward]
-                        );
-                        if (dogsIns.rowCount > 0) {
-                            await client.query(
-                                `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
-                                [dogsReward, referred_by]
-                            );
-                            dogsCredited = dogsReward;
-                        }
-                    }
-                } catch (dogsErr) {
-                    console.warn('[Referral] DOGS campaign credit warning:', dogsErr.message);
-                }
-
                 if (bot && bot.sendMessage) {
                     const userRes = await client.query('SELECT username, first_name FROM users WHERE telegram_id = $1', [telegram_id]);
                     const u = userRes.rows[0] || {};
                     const name = u.username ? `@${u.username}` : (u.first_name || 'Your referral');
-                    const dogsLine = dogsCredited > 0 ? `➕ <b>+${dogsCredited} DOGS 🦴</b>\n` : '';
                     const message = `💰 <b>Referral Reward Unlocked!</b>\n\n` +
                                     `👤 <b>${name}</b> is now active!\n\n` +
                                     `🎁 <b>You received:</b>\n` +
-                                    dogsLine +
                                     `➕ <b>+${rules.reward_per_referral} TASKY</b>\n` +
                                     `➕ <b>+${rules.spin_reward_per_referral} Spin Wheel Ticket${rules.spin_reward_per_referral > 1 ? 's' : ''}</b>\n\n` +
-                                    `Let's keep the streak going! Invite more friends to unlock DOGS withdrawals! 🚀`;
+                                    `Let's keep the streak going! 🚀`;
                     try { bot.sendMessage(referred_by, message, { parse_mode: 'HTML' }); } catch (e) {}
                 }
             }
@@ -87,4 +127,4 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
     }
 }
 
-module.exports = { checkReferralValidity };
+module.exports = { checkReferralValidity, creditDogsReferralOnTaskComplete };

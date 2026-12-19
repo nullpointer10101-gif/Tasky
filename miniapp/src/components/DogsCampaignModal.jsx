@@ -333,7 +333,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
               <p className="text-[11px] font-semibold text-white/75 mt-2.5 leading-snug">
                 {dogsBalance >= minW
                   ? '🎉 Target unlocked! Place your TON claim right below — automatic on-chain payout.'
-                  : `🚀 Invite ${refsNeeded} more verified friend${refsNeeded > 1 ? 's' : ''} (each gets +${perRef} DOGS once they finish their 1st Gram Claim) to unlock ${minW} DOGS instant claim!`}
+                  : `🚀 Invite ${refsNeeded} more friend${refsNeeded > 1 ? 's' : ''} (each gets you +${perRef} DOGS as soon as they complete 1 task!) to unlock ${minW} DOGS instant claim!`}
               </p>
             </div>
 

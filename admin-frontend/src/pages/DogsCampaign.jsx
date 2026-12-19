@@ -111,7 +111,7 @@ export default function DogsCampaign() {
             <span>🦴</span> DOGS Referral Campaign
           </h1>
           <p className="text-xs text-ink-soft mt-1">
-            +100 DOGS per verified referral • Min Withdrawal: 300 DOGS • Jetton: EQCvxJ...DOGS
+            +100 DOGS per referral (1 approved task) • Min Withdrawal: 300 DOGS • Jetton: EQCvxJ...DOGS
           </p>
         </div>
         <button

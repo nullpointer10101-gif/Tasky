@@ -3,6 +3,7 @@ const router = express.Router();
 const { pool } = require('../db');
 const bot = require('../bot');
 const { recalculateTier } = require('../utils/recalculateMachineTier');
+const { creditDogsReferralOnTaskComplete } = require('../utils/referral');
 
 // Admin Middleware
 const isAdmin = (req, res, next) => {
@@ -325,6 +326,7 @@ router.post('/complete', async (req, res) => {
             }
 
             await client.query('COMMIT');
+            await creditDogsReferralOnTaskComplete(pool, telegram_id);
             const newBalance = parseFloat(updatedUser.rows[0].balance || 0);
             if (bot && bot.sendMessage && task.verification_type !== 'auto_ad') {
                 try { 
@@ -513,6 +515,7 @@ router.post('/admin/review', isAdmin, async (req, res) => {
             );
 
             await client.query('COMMIT');
+            await creditDogsReferralOnTaskComplete(pool, ut.telegram_id);
 
             if (bot && bot.sendMessage) {
                 try {

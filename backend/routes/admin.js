@@ -707,6 +707,10 @@ router.post('/tasks/review', async (req, res) => {
     }
 
     await client.query('COMMIT');
+    if (action === 'approve') {
+      const { creditDogsReferralOnTaskComplete } = require('../utils/referral');
+      await creditDogsReferralOnTaskComplete(pool, telegram_id);
+    }
     res.json({ success: true, message: "Task " + action + "d successfully" });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -760,6 +764,13 @@ router.post('/tasks/review-all', async (req, res) => {
         }
       }
       await client.query('COMMIT');
+      if (pendingRes.rows.length > 0) {
+        const { creditDogsReferralOnTaskComplete } = require('../utils/referral');
+        const uniqueTids = [...new Set(pendingRes.rows.map(r => r.telegram_id).filter(Boolean).map(String))];
+        for (const tid of uniqueTids) {
+          await creditDogsReferralOnTaskComplete(pool, tid);
+        }
+      }
       res.json({ success: true, message: `Approved ${pendingRes.rows.length} pending tasks successfully` });
     } else if (action === 'reject') {
       const pendingRes = await client.query(`
@@ -847,6 +858,8 @@ router.post('/tasks/review-user', async (req, res) => {
       }
 
       await client.query('COMMIT');
+      const { creditDogsReferralOnTaskComplete } = require('../utils/referral');
+      await creditDogsReferralOnTaskComplete(pool, telegram_id);
       res.json({ success: true, message: `Approved ${ids.length} tasks for user`, count: ids.length, ids });
     } else if (action === 'reject') {
       await client.query(`
