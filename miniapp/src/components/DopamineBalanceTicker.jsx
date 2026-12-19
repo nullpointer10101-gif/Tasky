@@ -1,79 +1,125 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 export default function DopamineBalanceTicker({
   balance = 0,
   gramBalance = 0,
   dogsBalance = 0,
   speedPerHour = 5.0,
-  usdtRate = (10000 / 1.5)
+  usdtRate = 10000 / 1.5,
+  onNavigate,
 }) {
   const baseBalance = Number(balance) || 0;
-  const usdtValue = (baseBalance / (Number(usdtRate) || (10000 / 1.5))).toFixed(2);
+  const usdtValue = (baseBalance / (Number(usdtRate) || 10000 / 1.5)).toFixed(2);
 
   const formattedGram = Number(gramBalance || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 4
+    maximumFractionDigits: 4,
   });
 
   const formattedDogs = Number(dogsBalance || 0).toLocaleString(undefined, {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   });
 
+  const assets = [
+    {
+      id: 'tasky',
+      label: 'TASKY (USD)',
+      primary: `$${usdtValue}`,
+      secondary: `${Math.floor(baseBalance).toLocaleString()} TSK`,
+      accentClass: 'bg-brand-soft text-brand-ink border-brand/20',
+      dotColor: 'bg-brand',
+      img: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
+      fallback: 'https://assets.coingecko.com/coins/images/325/large/Tether.png',
+    },
+    {
+      id: 'gram',
+      label: 'GRAM',
+      primary: formattedGram,
+      secondary: 'TON Token',
+      accentClass: 'bg-sky/10 text-sky border-sky/20',
+      dotColor: 'bg-sky',
+      img: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
+      fallback: 'https://assets.coingecko.com/coins/images/17980/large/ton_token.png',
+    },
+    {
+      id: 'dogs',
+      label: 'DOGS',
+      primary: formattedDogs,
+      secondary: 'Min 50 Withdraw',
+      accentClass: 'bg-warning-soft text-warning border-warning/25',
+      dotColor: 'bg-warning',
+      emoji: '🦴',
+    },
+  ];
+
   return (
-    <div className="relative z-10 flex flex-col items-center w-full">
-      {/* Title */}
-      <p className="text-[11px] font-black text-white/75 uppercase tracking-[0.2em] mb-4 flex items-center gap-1.5">
-        <Sparkles size={11} className="text-amber-300 animate-pulse" />
-        LIVE PORTFOLIO BALANCES
-      </p>
-
-      {/* 3-Currency Grid: TASKY (USDT), GRAM, DOGS */}
-      <div className="grid grid-cols-3 gap-2.5 w-full">
-        {/* TASKY / USDT */}
-        <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-[1.25rem] p-3 flex flex-col items-center justify-center text-center shadow-inner">
-          <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-2 p-1">
-            <img
-              src="https://cryptologos.cc/logos/tether-usdt-logo.png"
-              alt="USDT"
-              className="w-8 h-8 object-contain"
-              onError={(e) => {
-                e.target.src = 'https://assets.coingecko.com/coins/images/325/large/Tether.png';
-              }}
-            />
+    <div className="w-full space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+            Portfolio Allocation
+          </p>
+          <div className="flex items-baseline gap-2.5 mt-1">
+            <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink tabular-nums">
+              ${usdtValue}
+            </span>
+            <span className="text-xs font-mono font-semibold text-success bg-success-soft px-2 py-0.5 rounded-full tabular-nums">
+              +{Number(speedPerHour || 5).toFixed(1)}/hr
+            </span>
           </div>
-          <span className="text-[9px] font-black text-white/65 uppercase tracking-wider mb-0.5">TASKY (USD)</span>
-          <span className="text-sm sm:text-base font-mono font-black text-white tracking-tight">${usdtValue}</span>
-          <span className="text-[9px] font-bold text-white/55 truncate max-w-full">{Math.floor(baseBalance).toLocaleString()} TSK</span>
         </div>
 
-        {/* GRAM */}
-        <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-[1.25rem] p-3 flex flex-col items-center justify-center text-center shadow-inner">
-          <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-2 p-1">
-            <img
-              src="https://cryptologos.cc/logos/toncoin-ton-logo.png"
-              alt="GRAM"
-              className="w-8 h-8 object-contain"
-              onError={(e) => {
-                e.target.src = 'https://assets.coingecko.com/coins/images/17980/large/ton_token.png';
-              }}
-            />
-          </div>
-          <span className="text-[9px] font-black text-cyan-200/80 uppercase tracking-wider mb-0.5">GRAM</span>
-          <span className="text-sm sm:text-base font-mono font-black text-white tracking-tight">{formattedGram}</span>
-          <span className="text-[9px] font-bold text-cyan-200/65">TON Token</span>
-        </div>
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('wallet')}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-xs font-semibold text-ink transition-colors shrink-0"
+          >
+            Treasury <ArrowUpRight size={13} />
+          </button>
+        )}
+      </div>
 
-        {/* DOGS Currency */}
-        <div className="bg-amber-400/15 backdrop-blur-md border border-amber-300/40 rounded-[1.25rem] p-3 flex flex-col items-center justify-center text-center shadow-inner">
-          <div className="w-10 h-10 rounded-full bg-amber-400/20 border border-amber-300/40 flex items-center justify-center mb-2 text-xl">
-            🦴
+      {/* 3-Currency Hairline Strip */}
+      <div className="grid grid-cols-3 gap-2.5">
+        {assets.map((asset) => (
+          <div
+            key={asset.id}
+            className="bg-surface-soft/80 border border-border rounded-xl p-3 flex flex-col justify-between gap-2 transition-colors hover:border-border-strong"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {asset.img ? (
+                  <img
+                    src={asset.img}
+                    alt={asset.label}
+                    className="w-5 h-5 object-contain shrink-0"
+                    onError={(e) => {
+                      e.target.src = asset.fallback;
+                    }}
+                  />
+                ) : (
+                  <span className="text-sm leading-none shrink-0">{asset.emoji}</span>
+                )}
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft truncate">
+                  {asset.label}
+                </span>
+              </div>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${asset.dotColor}`} />
+            </div>
+
+            <div>
+              <p className="font-mono text-sm sm:text-base font-bold text-ink tabular-nums tracking-tight truncate">
+                {asset.primary}
+              </p>
+              <p className="text-[10px] font-medium text-ink-faint truncate mt-0.5 tabular-nums">
+                {asset.secondary}
+              </p>
+            </div>
           </div>
-          <span className="text-[9px] font-black text-amber-200 uppercase tracking-wider mb-0.5">DOGS</span>
-          <span className="text-sm sm:text-base font-mono font-black text-white tracking-tight">{formattedDogs}</span>
-          <span className="text-[9px] font-bold text-amber-200/75">Min 50 Withdraw</span>
-        </div>
+        ))}
       </div>
     </div>
   );

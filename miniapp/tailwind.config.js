@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['class', '[data-theme="dark"]'],
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,33 +8,44 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Space Grotesk"', '"Plus Jakarta Sans"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
-        bg: '#090615',
-        surface: '#120f26',
-        'surface-soft': '#1e1a3a',
-        border: '#2a264f',
-        ink: '#ffffff',
-        'ink-soft': '#94a3b8',
-        'ink-faint': '#475569',
-        success: '#10b981',
-        'success-soft': '#064e3b',
-        danger: '#ef4444',
-        'danger-soft': '#7f1d1d',
-        warning: '#f59e0b',
-        'warning-soft': '#78350f',
+        bg: 'var(--bg)',
+        surface: 'var(--surface)',
+        'surface-soft': 'var(--surface-muted)',
+        'surface-hover': 'var(--surface-hover)',
+        border: 'var(--border)',
+        'border-strong': 'var(--border-strong)',
+        ink: 'var(--ink)',
+        'ink-soft': 'var(--ink-soft)',
+        'ink-faint': 'var(--ink-muted)',
+        brand: 'var(--accent)',
+        'brand-soft': 'var(--accent-soft)',
+        'brand-ink': 'var(--accent-ink)',
+        success: 'var(--mint)',
+        'success-soft': 'var(--mint-soft)',
+        danger: 'var(--rose)',
+        'danger-soft': 'var(--rose-soft)',
+        warning: 'var(--amber)',
+        'warning-soft': 'var(--amber-soft)',
+        sky: 'var(--sky)',
       },
       backgroundImage: {
-        'gradient-primary': 'linear-gradient(135deg, #3b82f6, #8b5cf6, #d946ef)',
-        'gradient-blue': 'linear-gradient(135deg, #3b82f6, #06b6d4)',
+        'gradient-primary': 'linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%)',
+        'gradient-blue': 'linear-gradient(135deg, #2563EB 0%, #06B6D4 100%)',
+        'gradient-emerald': 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
       },
       borderRadius: {
         '2xl': '16px',
+        '3xl': '22px',
         'pill': '999px',
       },
       boxShadow: {
-        'soft': '0 4px 20px rgba(0, 0, 0, 0.15)',
+        'soft': 'var(--shadow-card)',
+        'float': 'var(--shadow-float)',
       }
     },
   },

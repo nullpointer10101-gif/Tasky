@@ -1,531 +1,459 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, Zap, Sparkles, Copy, Check, Share2, ExternalLink,
-  Lock, Unlock, Users, ShieldCheck, ArrowUpRight, Flame, RefreshCw
+  X,
+  Copy,
+  Check,
+  Share2,
+  Users,
+  Wallet,
+  ArrowUpRight,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
-import triggerConfetti from '../confetti';
 import { getDogsStatus, requestDogsWithdrawal } from '../api';
 import { useToast } from '../App';
+import triggerConfetti from '../confetti';
 
-/**
- * Sticky Floating Side Bubble for 1-Tap Access to the DOGS Referral Campaign
- */
 export function DogsCampaignFloatingBubble({ user, onOpen }) {
-  const dogsBal = parseFloat(user?.dogs_balance || 0);
-  const readyToClaim = dogsBal >= 300;
+  if (!user) return null;
 
   return (
-    <div
-      className="fixed z-40 flex flex-col items-end gap-1.5 pointer-events-auto select-none"
-      style={{ bottom: '88px', right: '12px' }}
+    <motion.button
+      type="button"
+      onClick={onOpen}
+      initial={{ opacity: 0, scale: 0.9, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      whileTap={{ scale: 0.95 }}
+      className="fixed z-40 bottom-[88px] right-3 md:bottom-6 md:right-6 flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface border border-border-strong shadow-lg hover:bg-surface-hover transition-colors"
+      aria-label="Open DOGS Referral Campaign"
     >
-      {/* Floating Dopamine Reward Pill */}
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black text-black whitespace-nowrap shadow-lg border border-amber-200/80 active:scale-95 transition-transform"
-        style={{
-          background: readyToClaim
-            ? 'linear-gradient(135deg, #34d399 0%, #fbbf24 100%)'
-            : 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
-          boxShadow: readyToClaim
-            ? '0 4px 16px rgba(52, 211, 153, 0.45)'
-            : '0 4px 14px rgba(245, 158, 11, 0.4)'
-        }}
-      >
-        <span className={`w-2 h-2 rounded-full ${readyToClaim ? 'bg-black animate-pulse' : 'bg-emerald-700 animate-pulse'}`} />
-        <span className="tracking-wide uppercase">
-          {readyToClaim
-            ? `⚡ Claim ${dogsBal.toFixed(0)} DOGS`
-            : dogsBal > 0
-            ? `🦴 ${dogsBal.toFixed(0)} / 300`
-            : '🔥 +100 DOGS'}
-        </span>
-      </button>
-
-      {/* Crisp Glowing Orb Button (lightweight for mobile WebViews) */}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label="Open DOGS Referral Campaign"
-        className="relative flex items-center justify-center p-[2px] rounded-2xl cursor-pointer shadow-2xl active:scale-90 transition-transform"
-        style={{
-          width: '54px',
-          height: '54px',
-          background: 'linear-gradient(135deg, #fbbf24, #f59e0b, #22d3ee, #a855f7)',
-          boxShadow: '0 6px 20px rgba(251, 191, 36, 0.4), 0 8px 16px rgba(0, 0, 0, 0.65)'
-        }}
-      >
-        <div
-          className="relative w-full h-full rounded-[14px] flex flex-col items-center justify-center overflow-hidden"
-          style={{
-            background: 'linear-gradient(180deg, #1b1434 0%, #090c1a 100%)',
-            border: '1px solid rgba(255, 255, 255, 0.16)'
-          }}
-        >
-          <div
-            className="absolute top-0 inset-x-0 h-1/2 opacity-25 pointer-events-none rounded-t-[14px]"
-            style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 100%)' }}
-          />
-          <span className="text-[22px] leading-none select-none">🦴</span>
-          <span className="text-[8px] font-black tracking-widest text-amber-300 uppercase mt-0.5 font-mono leading-none">
-            DOGS
-          </span>
-        </div>
-      </button>
-    </div>
+      <span className="relative flex h-2 w-2">
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75" />
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-warning" />
+      </span>
+      <span className="text-sm leading-none" aria-hidden="true">
+        🦴
+      </span>
+      <div className="text-left leading-tight">
+        <span className="text-[11px] font-display font-bold text-ink block">100 DOGS</span>
+        <span className="text-[9px] font-mono text-ink-faint block">Per Friend</span>
+      </div>
+    </motion.button>
   );
 }
 
-/**
- * High-Dopamine Floating Campaign Modal
- * All DOGS Referral tracking and Instant Automatic DOGS Withdrawals happen strictly inside this campaign.
- */
 export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refreshUser }) {
   const { showToast } = useToast();
-  const [dogsData, setDogsData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [walletInput, setWalletInput] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [activityTab, setActivityTab] = useState('claims');
-  const didPrefillWalletRef = useRef(false);
+  const telegramId = user?.telegram_id || tgUser?.id;
 
-  const tid = String(user?.telegram_id || tgUser?.id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '');
-
-  const showToastRef = useRef(showToast);
-  showToastRef.current = showToast;
-  const refreshUserRef = useRef(refreshUser);
-  refreshUserRef.current = refreshUser;
-  const savedWalletFallbackRef = useRef(user?.gram_wallet_address || user?.wallet_address || '');
-  savedWalletFallbackRef.current = user?.gram_wallet_address || user?.wallet_address || '';
-  const dogsDataRef = useRef(null);
+  const [status, setStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [walletAddress, setWalletAddress] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [activeTab, setActiveTab] = useState('claims'); // 'claims' | 'friends'
+  const [copied, setCopied] = useState(false);
 
   const loadCampaign = useCallback(async (silent = false) => {
-    if (!tid) return;
+    if (!telegramId) return;
     if (!silent) setLoading(true);
     try {
-      const { data } = await getDogsStatus(tid);
-      if (data) {
-        const prevLatest = dogsDataRef.current?.withdrawals?.[0];
-        const nextLatest = data?.withdrawals?.[0];
-        const becamePaid = Boolean(
-          prevLatest &&
-          nextLatest &&
-          prevLatest.id === nextLatest.id &&
-          (prevLatest.status === 'pending' || prevLatest.status === 'processing') &&
-          nextLatest.status === 'approved'
-        );
-
-        dogsDataRef.current = data;
-        setDogsData(data);
-
-        if (becamePaid) {
-          triggerConfetti();
-          showToastRef.current?.(`⚡ ${parseFloat(nextLatest.dogs_amount).toFixed(0)} DOGS sent automatically to your TON wallet!`, 'success');
-          refreshUserRef.current?.();
-        }
-
-        if (!didPrefillWalletRef.current) {
-          const savedWallet = data.wallet_address || savedWalletFallbackRef.current || '';
-          if (savedWallet) {
-            setWalletInput(savedWallet);
-            didPrefillWalletRef.current = true;
-          }
+      const { data, error } = await getDogsStatus(telegramId);
+      if (!error && data) {
+        setStatus(data);
+        if (data.wallet_address) {
+          setWalletAddress((prev) => prev || data.wallet_address);
         }
       }
-    } catch (_) {
+    } catch (err) {
+      console.error('Failed to fetch DOGS campaign status:', err);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [tid]);
+  }, [telegramId]);
 
   useEffect(() => {
-    if (isOpen) {
-      didPrefillWalletRef.current = Boolean(walletInput);
+    if (isOpen && telegramId) {
       loadCampaign(false);
     }
-  }, [isOpen, loadCampaign]);
+  }, [isOpen, telegramId, loadCampaign]);
 
-  const withdrawals = dogsData?.withdrawals || [];
-  const hasInFlight = withdrawals.some(w => w.status === 'pending' || w.status === 'processing');
+  const withdrawals = status?.withdrawals || [];
+  const hasInFlight = withdrawals.some(
+    (w) => w.status === 'pending' || w.status === 'processing'
+  );
 
-  // Auto-poll every 4s while an automatic payout is in flight so user sees live confirmation & confetti
   useEffect(() => {
-    if (!isOpen || !hasInFlight) return;
-    const iv = setInterval(() => {
+    if (!isOpen || !hasInFlight || !telegramId) return;
+    const interval = setInterval(() => {
       loadCampaign(true);
     }, 4000);
-    return () => clearInterval(iv);
-  }, [isOpen, hasInFlight, loadCampaign]);
+    return () => clearInterval(interval);
+  }, [isOpen, hasInFlight, telegramId, loadCampaign]);
 
-  const dogsBalance = parseFloat(dogsData?.dogs_balance ?? user?.dogs_balance ?? 0);
-  const perRef = Number(dogsData?.reward_per_referral || 100);
-  const minW = Number(dogsData?.min_withdrawal || 300);
-  const autoPayout = dogsData?.auto_payout !== false;
-  const campaignActive = dogsData?.active !== false;
-  const pct = Math.min(100, Math.round((dogsBalance / minW) * 100));
-  const refsNeeded = Math.max(0, Math.ceil((minW - dogsBalance) / perRef));
-  const canWithdraw = campaignActive && dogsBalance >= minW && !hasInFlight;
+  const dogsBalance = Number(status?.dogs_balance ?? user?.dogs_balance ?? 0);
+  const minWithdrawal = Number(status?.min_withdrawal ?? 300);
+  const rewardPerReferral = Number(status?.reward_per_referral ?? 100);
+  const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
+  const totalReferrals = Number(status?.total_referrals ?? 0);
+  const recentRewards = status?.recent_rewards || [];
+  const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight;
 
-  const refCode = dogsData?.referral_code || user?.referral_code || tid;
-  const refLink = dogsData?.referral_link || `https://t.me/TaskyAppbot?start=${refCode}`;
-  const recentRewards = dogsData?.recent_rewards || [];
+  const referralLink = `https://t.me/TaskyAppbot?start=${user?.referral_code || telegramId || ''}`;
 
-  const handleCopyInvite = () => {
+  const handleCopyLink = async () => {
     try {
-      navigator.clipboard.writeText(refLink);
-      setCopiedLink(true);
-      showToast('Referral link copied! Invite friends for +100 DOGS each 🦴', 'success');
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch (_) {
+      await navigator.clipboard.writeText(referralLink);
+      setCopied(true);
+      showToast('Invite link copied!', 'success');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
       showToast('Could not copy link', 'error');
     }
   };
 
-  const handleTelegramShare = () => {
-    const shareText = `🦴 Join Tasky & earn real DOGS + TON rewards! Complete 1 quick task using my link:`;
-    const url = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(shareText)}`;
-    if (window.Telegram?.WebApp?.openTelegramLink) {
-      window.Telegram.WebApp.openTelegramLink(url);
-    } else {
-      window.open(url, '_blank');
+  const handleShare = () => {
+    const shareText = `Earn ${rewardPerReferral} DOGS per friend & daily DOGS rewards on Tasky! Join via my link:`;
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(shareText)}`;
+    try {
+      if (window.Telegram?.WebApp?.openTelegramLink) {
+        window.Telegram.WebApp.openTelegramLink(shareUrl);
+      } else {
+        window.open(shareUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      window.open(shareUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
-  const handleClaimInsideCampaign = async () => {
-    if (!tid) return showToast('Telegram user ID missing', 'error');
-    if (!campaignActive) return showToast('DOGS campaign withdrawals are temporarily paused.', 'error');
-    if (hasInFlight) return showToast('Your DOGS claim is already being processed!', 'info');
-    if (dogsBalance < minW) {
-      return showToast(`Need ${minW} DOGS to claim (${refsNeeded} more friend${refsNeeded > 1 ? 's' : ''})!`, 'info');
+  const handleWithdraw = async () => {
+    const cleanWallet = walletAddress.trim();
+    if (!cleanWallet || cleanWallet.length < 15) {
+      showToast('Enter a valid TON wallet address for DOGS payout.', 'error');
+      return;
+    }
+    if (dogsBalance < minWithdrawal) {
+      showToast(`Minimum campaign withdrawal is ${minWithdrawal} DOGS.`, 'error');
+      return;
     }
 
-    const cleanWallet = (walletInput || '').trim();
-    if (!cleanWallet || cleanWallet.length < 10) {
-      return showToast('Enter a valid TON wallet address (UQ... / EQ...) first.', 'error');
-    }
-
-    setSubmitting(true);
+    setWithdrawing(true);
     try {
-      const { data, error } = await requestDogsWithdrawal(tid, dogsBalance, cleanWallet);
-      if (error) {
-        showToast(error, 'error');
-      } else if (data?.success) {
-        triggerConfetti();
-        showToast(data.message || `⚡ Auto-sending ${dogsBalance.toFixed(0)} DOGS to your TON wallet!`, 'success');
-        await loadCampaign(true);
-        if (refreshUser) refreshUser();
+      const { data, error } = await requestDogsWithdrawal(
+        telegramId,
+        dogsBalance,
+        cleanWallet,
+        'campaign'
+      );
+      if (error || !data?.success) {
+        showToast(error || data?.error || 'Withdrawal request failed.', 'error');
+        return;
       }
-    } catch (_) {
-      showToast('Failed to place DOGS claim', 'error');
+
+      triggerConfetti({ particleCount: 100, spread: 75, origin: { y: 0.6 } });
+      showToast(data.message || 'DOGS automatic payout queued!', 'success');
+      await loadCampaign(true);
+      if (refreshUser) refreshUser();
+    } catch (err) {
+      console.error('DOGS campaign withdraw error:', err);
+      showToast('Network error submitting withdrawal.', 'error');
     } finally {
-      setSubmitting(false);
+      setWithdrawing(false);
     }
   };
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
-          key="dogs-campaign-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
           onClick={onClose}
-          className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm p-0 sm:p-4"
         >
           <motion.div
-            key="dogs-campaign-sheet"
-            initial={{ y: 50, opacity: 0, scale: 0.97 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 50, opacity: 0, scale: 0.97 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 300 }}
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.98 }}
+            transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md max-h-[90vh] overflow-y-auto overflow-x-hidden hide-scrollbar rounded-t-[2rem] sm:rounded-[2rem] border-2 border-amber-400/50 shadow-[0_0_45px_rgba(251,191,36,0.25)] text-white"
-            style={{
-              background: 'radial-gradient(circle at 50% 0%, #2a194a 0%, #120c26 48%, #070913 100%)',
-              WebkitOverflowScrolling: 'touch'
-            }}
+            className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
           >
-            {/* Clipped Neon Top Shimmer Sweep (never overflows horizontally) */}
-            <div className="absolute inset-0 overflow-hidden rounded-t-[2rem] sm:rounded-[2rem] pointer-events-none">
-              <motion.div
-                animate={{ x: ['-120%', '220%'] }}
-                transition={{ repeat: Infinity, duration: 3.4, ease: 'linear', repeatDelay: 1.5 }}
-                className="absolute top-0 left-0 h-28 w-1/2 bg-gradient-to-r from-transparent via-amber-300/15 to-transparent skew-x-12"
-              />
-            </div>
-
-            {/* Sticky Top Bar */}
-            <div className="sticky top-0 z-20 flex items-center justify-between px-5 pt-4 pb-3 bg-[#140d28]/95 backdrop-blur-md border-b border-white/10 rounded-t-[1.9rem]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 p-[2px] shadow-lg shadow-amber-500/30 shrink-0">
-                  <div className="w-full h-full rounded-[14px] bg-[#120b24] flex items-center justify-center text-xl">
-                    🦴
-                  </div>
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-warning/10 border border-warning/25 flex items-center justify-center text-lg">
+                  🦴
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="text-sm font-black uppercase tracking-wider text-white truncate">DOGS Campaign</h2>
-                    {autoPayout && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[9px] font-black uppercase flex items-center gap-0.5 shrink-0">
-                        <Zap size={9} /> AUTO-PAY
-                      </span>
-                    )}
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-base font-bold text-ink">DOGS Sprint</h2>
+                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20">
+                      Auto Payout
+                    </span>
                   </div>
-                  <p className="text-[10.5px] font-bold text-amber-300/90 truncate">
-                    +{perRef} DOGS / Friend (1 Task) • Min {minW} DOGS
+                  <p className="text-xs text-ink-faint">
+                    +{rewardPerReferral} DOGS per friend (1 task completed)
                   </p>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => loadCampaign(false)}
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 transition-all"
-                  title="Refresh"
-                >
-                  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 transition-all"
-                  aria-label="Close"
-                >
-                  <X size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-xl text-ink-soft hover:text-ink hover:bg-surface-soft transition-colors"
+                aria-label="Close DOGS Campaign"
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <div className="p-5 space-y-4 pb-8 relative z-10">
-              {/* 1. HIGH-DOPAMINE DOGS VAULT METER */}
-              <div className="relative rounded-3xl p-4 border border-amber-400/35 bg-black/40 overflow-hidden shadow-inner">
-                <div className="flex items-center justify-between mb-2">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-300/80 flex items-center gap-1">
-                      <Flame size={11} className="text-amber-400" /> Campaign Vault Balance
-                    </p>
-                    <div className="flex items-baseline gap-1.5 mt-0.5">
-                      <span className="text-3xl font-black tracking-tight text-white font-mono">
-                        {dogsBalance.toFixed(0)}
+            {/* Body */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
+              {loading ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-ink-faint">
+                  <Loader2 size={22} className="animate-spin text-brand" />
+                  <span className="text-xs font-mono">Loading campaign telemetry...</span>
+                </div>
+              ) : (
+                <>
+                  {/* Stats Bento */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3.5 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[11px] font-medium text-ink-faint block">
+                        Campaign Balance
                       </span>
-                      <span className="text-xs font-black text-amber-300">DOGS</span>
+                      <div className="flex items-baseline gap-1 mt-1">
+                        <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                          {dogsBalance.toLocaleString()}
+                        </span>
+                        <span className="text-xs font-mono font-semibold text-warning">DOGS</span>
+                      </div>
+                      <span className="text-[10px] font-mono text-ink-faint mt-1 block">
+                        Min payout: {minWithdrawal} DOGS
+                      </span>
                     </div>
-                  </div>
 
-                  <div className={`px-3 py-1.5 rounded-2xl border text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
-                    dogsBalance >= minW
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40 shadow-[0_0_15px_rgba(52,211,153,0.3)]'
-                      : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
-                  }`}>
-                    {dogsBalance >= minW ? <Unlock size={12} /> : <Lock size={12} />}
-                    {pct}% TO CLAIM
-                  </div>
-                </div>
-
-                {/* Animated Neon Progress Track */}
-                <div className="relative w-full h-3.5 bg-white/10 rounded-full overflow-hidden border border-white/10 p-0.5 my-2.5">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ duration: 0.7, ease: 'easeOut' }}
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400"
-                  />
-                </div>
-
-                {/* Milestone Ticks */}
-                <div className="flex items-center justify-between text-[10px] font-black text-white/55 px-0.5">
-                  <span className={dogsBalance >= 100 ? 'text-amber-300' : ''}>100 🦴</span>
-                  <span className={dogsBalance >= 200 ? 'text-amber-300' : ''}>200 🦴</span>
-                  <span className={dogsBalance >= minW ? 'text-emerald-300' : ''}>{minW} ⚡ CLAIM!</span>
-                </div>
-
-                <p className="text-[11px] font-semibold text-white/75 mt-2.5 leading-snug">
-                  {dogsBalance >= minW
-                    ? '🎉 Target unlocked! Place your TON claim right below — automatic on-chain payout.'
-                    : `🚀 Invite ${refsNeeded} more friend${refsNeeded > 1 ? 's' : ''} (each gets you +${perRef} DOGS as soon as they complete 1 task!) to unlock ${minW} DOGS instant claim!`}
-                </p>
-              </div>
-
-              {/* 2. INVITE FRIENDS BOOSTER */}
-              <div className="rounded-3xl p-4 bg-gradient-to-br from-indigo-950/70 via-[#191233] to-black/60 border border-indigo-400/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Users size={15} className="text-cyan-300" />
-                    <span className="text-xs font-black uppercase tracking-wider text-white">Invite & Stack +{perRef} DOGS</span>
-                  </div>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
-                    {dogsData?.dogs_referrals_count ?? 0} Paid Refs
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-5 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleTelegramShare}
-                    className="col-span-3 py-2.5 px-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg shadow-cyan-500/25 active:scale-95 transition-all"
-                  >
-                    <Share2 size={14} /> Share Invite
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyInvite}
-                    className="col-span-2 py-2.5 px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all"
-                  >
-                    {copiedLink ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                    {copiedLink ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. IN-CAMPAIGN AUTOMATIC DOGS WITHDRAWAL TERMINAL */}
-              <div className="rounded-3xl p-4 bg-black/50 border border-emerald-400/35 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck size={15} className="text-emerald-400" />
-                    <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
-                      In-Campaign Auto Claim
-                    </h3>
-                  </div>
-                  <span className="text-[10px] font-bold text-white/55">TON Jetton (DOGS)</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/65">
-                    Your TON Wallet Address
-                  </label>
-                  <input
-                    type="text"
-                    value={walletInput}
-                    onChange={(e) => setWalletInput(e.target.value)}
-                    placeholder="Enter TON address (UQ... or EQ...)"
-                    className="w-full bg-white/5 border border-white/15 rounded-2xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-amber-400 transition-colors"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleClaimInsideCampaign}
-                  disabled={submitting || (!canWithdraw && !hasInFlight)}
-                  className={`w-full py-3.5 px-4 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-                    hasInFlight
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40 animate-pulse'
-                      : canWithdraw
-                      ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 text-black shadow-[0_0_24px_rgba(251,191,36,0.45)] active:scale-95'
-                      : 'bg-white/10 text-white/45 border border-white/10'
-                  }`}
-                >
-                  {submitting ? (
-                    '⚡ Submitting Auto-Claim...'
-                  ) : hasInFlight ? (
-                    '⚡ Sending DOGS Automatically On-Chain...'
-                  ) : canWithdraw ? (
-                    <>
-                      <Sparkles size={15} />
-                      Claim {dogsBalance.toFixed(0)} DOGS Instantly
-                      <ArrowUpRight size={15} />
-                    </>
-                  ) : !campaignActive ? (
-                    'Campaign Paused'
-                  ) : (
-                    `🔒 Need ${Math.max(0, minW - dogsBalance).toFixed(0)} More DOGS to Claim`
-                  )}
-                </button>
-
-                <p className="text-[10px] text-white/45 text-center font-medium">
-                  DOGS claims can only be placed inside this campaign modal and pay out automatically to your TON wallet.
-                </p>
-              </div>
-
-              {/* 4. ACTIVITY TABS (CLAIMS / REWARDED FRIENDS) */}
-              <div className="space-y-2.5">
-                <div className="flex bg-white/5 p-1 rounded-2xl border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setActivityTab('claims')}
-                    className={`flex-1 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${
-                      activityTab === 'claims' ? 'bg-amber-400 text-black' : 'text-white/60'
-                    }`}
-                  >
-                    Claims ({withdrawals.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivityTab('friends')}
-                    className={`flex-1 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${
-                      activityTab === 'friends' ? 'bg-amber-400 text-black' : 'text-white/60'
-                    }`}
-                  >
-                    Rewarded Friends ({recentRewards.length})
-                  </button>
-                </div>
-
-                {activityTab === 'claims' ? (
-                  withdrawals.length === 0 ? (
-                    <div className="text-center py-4 text-xs text-white/45 bg-white/5 rounded-2xl border border-white/5">
-                      No DOGS claims placed yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {withdrawals.slice(0, 6).map((w) => (
-                        <div key={w.id} className="flex items-center justify-between bg-white/5 rounded-2xl px-3.5 py-2.5 border border-white/10 text-xs">
-                          <div>
-                            <p className="font-black text-white">{parseFloat(w.dogs_amount).toFixed(0)} DOGS</p>
-                            <p className="text-[10px] text-white/45">{new Date(w.requested_at).toLocaleString()}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                              w.status === 'approved' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' :
-                              w.status === 'rejected' ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30' :
-                              w.status === 'processing' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 animate-pulse' :
-                              'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                            }`}>
-                              {w.status === 'approved' ? 'PAID' : w.status}
-                            </span>
-                            {w.tx_hash && (
-                              <a
-                                href={w.tx_hash.startsWith('http') ? w.tx_hash : `https://tonviewer.com/transaction/${w.tx_hash}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-cyan-300 hover:text-cyan-200"
-                              >
-                                <ExternalLink size={13} />
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                ) : recentRewards.length === 0 ? (
-                  <div className="text-center py-4 text-xs text-white/45 bg-white/5 rounded-2xl border border-white/5">
-                    No referrals credited yet. Share your link above!
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {recentRewards.slice(0, 8).map((r) => (
-                      <div key={r.id} className="flex items-center justify-between bg-white/5 rounded-2xl px-3.5 py-2.5 border border-white/10 text-xs">
-                        <div>
-                          <p className="font-bold text-white">
-                            {r.username ? `@${r.username}` : (r.first_name || `User ${r.referred_telegram_id}`)}
-                          </p>
-                          <p className="text-[10px] text-white/45">{new Date(r.credited_at).toLocaleDateString()}</p>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-black text-[11px]">
-                          +{parseFloat(r.dogs_amount).toFixed(0)} DOGS 🦴
+                    <div className="p-3.5 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[11px] font-medium text-ink-faint block">
+                        Qualified Friends
+                      </span>
+                      <div className="flex items-baseline gap-1.5 mt-1">
+                        <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                          {validReferrals}
+                        </span>
+                        <span className="text-xs font-mono text-ink-faint">
+                          / {totalReferrals} joined
                         </span>
                       </div>
-                    ))}
+                      <span className="text-[10px] font-mono text-success mt-1 block">
+                        1 task = +{rewardPerReferral} DOGS
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {/* Progress toward Min Withdrawal */}
+                  <div className="p-3.5 rounded-2xl bg-surface-soft border border-border">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="font-medium text-ink-soft">Claim Threshold</span>
+                      <span className="font-mono font-semibold text-ink tabular-nums">
+                        {Math.min(dogsBalance, minWithdrawal)} / {minWithdrawal} DOGS
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-surface border border-border overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          dogsBalance >= minWithdrawal ? 'bg-success' : 'bg-brand'
+                        }`}
+                        style={{
+                          width: `${Math.min(100, (dogsBalance / Math.max(1, minWithdrawal)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Invite Share Row */}
+                  <div className="p-4 rounded-2xl bg-surface-soft border border-border space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                        <Users size={14} className="text-brand" />
+                        Campaign Referral Link
+                      </span>
+                      <span className="text-[10px] font-mono text-ink-faint">Instant credit</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 px-3 py-2 rounded-xl bg-surface border border-border text-xs font-mono text-ink-soft truncate">
+                        {referralLink}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyLink}
+                        className="p-2.5 rounded-xl bg-surface border border-border hover:bg-surface-hover text-ink transition-colors shrink-0"
+                        aria-label="Copy link"
+                      >
+                        {copied ? <Check size={15} className="text-success" /> : <Copy size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleShare}
+                        className="px-3.5 py-2.5 rounded-xl bg-brand text-brand-ink text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:opacity-95"
+                      >
+                        <Share2 size={14} />
+                        Invite
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Campaign Withdrawal Form */}
+                  <div className="p-4 rounded-2xl bg-surface-soft border border-border space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                        <Wallet size={14} className="text-warning" />
+                        TON Wallet for DOGS
+                      </label>
+                      {hasInFlight && (
+                        <span className="text-[10px] font-mono text-brand inline-flex items-center gap-1">
+                          <RefreshCw size={10} className="animate-spin" />
+                          Syncing payout...
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={walletAddress}
+                      onChange={(e) => setWalletAddress(e.target.value)}
+                      placeholder="UQ... or EQ... TON wallet address"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleWithdraw}
+                      disabled={!canWithdraw || withdrawing}
+                      className={`w-full py-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
+                        canWithdraw && !withdrawing
+                          ? 'bg-brand text-brand-ink hover:opacity-95 active:scale-[0.99]'
+                          : 'bg-surface border border-border text-ink-faint cursor-not-allowed'
+                      }`}
+                    >
+                      {withdrawing ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          Processing Auto-Payout...
+                        </>
+                      ) : hasInFlight ? (
+                        <>
+                          <Clock size={14} />
+                          Payout In Progress...
+                        </>
+                      ) : dogsBalance < minWithdrawal ? (
+                        <>Need {minWithdrawal - dogsBalance} more DOGS to withdraw</>
+                      ) : (
+                        <>
+                          <Sparkles size={14} />
+                          Claim {dogsBalance.toLocaleString()} DOGS Now
+                          <ArrowUpRight size={14} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Activity Tabs */}
+                  <div>
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-surface-soft border border-border mb-3">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('claims')}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          activeTab === 'claims'
+                            ? 'bg-surface text-ink shadow-sm border border-border'
+                            : 'text-ink-faint hover:text-ink'
+                        }`}
+                      >
+                        Payouts ({withdrawals.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('friends')}
+                        className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          activeTab === 'friends'
+                            ? 'bg-surface text-ink shadow-sm border border-border'
+                            : 'text-ink-faint hover:text-ink'
+                        }`}
+                      >
+                        Credits ({recentRewards.length})
+                      </button>
+                    </div>
+
+                    {activeTab === 'claims' ? (
+                      withdrawals.length === 0 ? (
+                        <p className="text-center text-xs text-ink-faint py-4">
+                          No DOGS campaign payouts yet.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {withdrawals.slice(0, 6).map((w) => (
+                            <div
+                              key={w.id}
+                              className="px-3.5 py-2.5 rounded-xl bg-surface-soft border border-border flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-mono text-xs font-bold text-ink block tabular-nums">
+                                  {Number(w.dogs_amount || 0).toLocaleString()} DOGS
+                                </span>
+                                <span className="font-mono text-[10px] text-ink-faint truncate block">
+                                  {w.wallet_address}
+                                </span>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
+                                  w.status === 'paid' || w.status === 'approved'
+                                    ? 'bg-success/10 text-success'
+                                    : w.status === 'rejected' || w.status === 'failed'
+                                    ? 'bg-danger/10 text-danger'
+                                    : 'bg-warning/10 text-warning'
+                                }`}
+                              >
+                                {w.status === 'paid' || w.status === 'approved' ? (
+                                  <CheckCircle2 size={10} />
+                                ) : w.status === 'rejected' || w.status === 'failed' ? (
+                                  <AlertCircle size={10} />
+                                ) : (
+                                  <Clock size={10} />
+                                )}
+                                {w.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    ) : recentRewards.length === 0 ? (
+                      <p className="text-center text-xs text-ink-faint py-4">
+                        Invite friends to earn +{rewardPerReferral} DOGS when they complete 1 task.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {recentRewards.slice(0, 8).map((r, i) => (
+                          <div
+                            key={r.id || i}
+                            className="px-3.5 py-2.5 rounded-xl bg-surface-soft border border-border flex items-center justify-between"
+                          >
+                            <span className="text-xs font-medium text-ink truncate">
+                              {r.referred_username ? `@${r.referred_username}` : `Friend #${i + 1}`}
+                            </span>
+                            <span className="font-mono text-xs font-bold text-success tabular-nums">
+                              +{Number(r.amount || rewardPerReferral)} DOGS
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </motion.div>
-        </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );

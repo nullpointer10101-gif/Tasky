@@ -1,17 +1,17 @@
-import React, { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { Home, ListChecks, Users, Wallet, Gem, Sparkles } from 'lucide-react'
-import { useTranslation } from '../i18n/I18nContext'
-import { getGramStatus } from '../api'
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { LayoutGrid, CheckSquare, Users, Wallet, Cpu, Sparkles } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
+import { getGramStatus } from '../api';
 
 const NAV_ITEMS = [
-  { id: 'home',     key: 'nav.home',     Icon: Home },
-  { id: 'rig',      key: 'nav.rig',      Icon: Gem },
-  { id: 'tasks',    key: 'nav.tasks',    Icon: ListChecks },
-  { id: 'gram',     key: 'Gram',         Icon: Sparkles },
+  { id: 'home', key: 'nav.home', Icon: LayoutGrid },
+  { id: 'tasks', key: 'nav.tasks', Icon: CheckSquare },
+  { id: 'rig', key: 'nav.rig', Icon: Cpu },
+  { id: 'gram', key: 'Gram', Icon: Sparkles },
   { id: 'referral', key: 'nav.referral', Icon: Users },
-  { id: 'wallet',   key: 'nav.wallet',   Icon: Wallet },
-]
+  { id: 'wallet', key: 'nav.wallet', Icon: Wallet },
+];
 
 export default function BottomNav({ active, onChange, user }) {
   const { t } = useTranslation();
@@ -19,70 +19,62 @@ export default function BottomNav({ active, onChange, user }) {
 
   useEffect(() => {
     if (user?.telegram_id) {
-      const fetchGram = async () => {
-        try {
-          const res = await getGramStatus(user.telegram_id);
-          if (res.data) {
-            setGramStatus(res.data);
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      };
-      // Fetch once on mount — no interval needed for a cosmetic dot indicator
-      fetchGram();
+      getGramStatus(user.telegram_id)
+        .then((res) => {
+          if (res.data) setGramStatus(res.data);
+        })
+        .catch(() => {});
     }
   }, [user?.telegram_id]);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 bg-surface border-t border-border pb-safe">
-      <div className="flex items-stretch h-16">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-2.5 pb-2.5 pt-1 pointer-events-none">
+      <div className="pointer-events-auto bg-surface/92 backdrop-blur-xl border border-border-strong rounded-2xl shadow-float flex items-stretch h-[58px] px-1">
         {NAV_ITEMS.map(({ id, key, Icon }) => {
           const isActive = active === id;
           const showDot = id === 'gram' && gramStatus && !gramStatus.claimed_in_last_24h;
           const label = key.startsWith('nav.') ? t(key) : key;
 
           return (
-            <motion.button
+            <button
               key={id}
+              type="button"
               onClick={() => {
-                try { window.Telegram?.WebApp?.HapticFeedback?.selectionChanged(); } catch(e){}
+                try {
+                  window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
+                } catch (_) {}
                 onChange(id);
               }}
-              whileTap={{ scale: 0.90 }}
-              transition={{ type: 'spring', stiffness: 450, damping: 25 }}
-              className="flex-1 flex flex-col items-center justify-center gap-0.5 focus:outline-none relative py-1 cursor-pointer"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 focus:outline-none relative rounded-xl my-1 transition-colors"
             >
               {isActive && (
                 <motion.span
-                  layoutId="nav-indicator"
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-pill bg-brand"
-                  transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                  layoutId="dock-pill"
+                  className="absolute inset-0.5 rounded-xl bg-brand-soft border border-brand/20"
+                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
                 />
               )}
-              
-              <div className="relative">
+              <div className="relative z-10">
                 <Icon
-                  size={20}
+                  size={18}
                   strokeWidth={isActive ? 2.2 : 1.8}
-                  className={isActive ? 'text-brand' : 'text-ink-faint'}
+                  className={isActive ? 'text-brand-ink' : 'text-ink-soft'}
                 />
-                {id === 'gram' && showDot && (
-                  <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-surface shadow-sm animate-pulse" />
+                {showDot && (
+                  <span className="absolute -top-0.5 -right-1 w-2 h-2 bg-danger rounded-full border border-surface" />
                 )}
               </div>
-
-              <span 
-                className={`text-[9px] font-bold tracking-tight transition-colors truncate max-w-full ${
-                  isActive ? 'text-indigo-400' : 'text-ink-faint'
+              <span
+                className={`relative z-10 text-[9.5px] font-semibold tracking-tight truncate max-w-full ${
+                  isActive ? 'text-brand-ink' : 'text-ink-soft'
                 }`}
               >
                 {label}
               </span>
-            </motion.button>
-          )
+            </button>
+          );
         })}
       </div>
     </nav>
-  )
+  );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { showRewardedAd } from '../adUtils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Calendar, Sparkles } from 'lucide-react';
+import { Check, Calendar } from 'lucide-react';
 import Card from './Card';
 import Button from './Button';
 import { checkin } from '../api';
@@ -110,127 +110,114 @@ export default function DailyCheckin({ user, refreshUser }) {
   };
 
   return (
-    <Card className="mb-4 bg-surface relative overflow-hidden border-amber-400/35 border p-0 rounded-3xl">
-      <div className="absolute inset-0 bg-gradient-to-br from-[#19122e] via-[#130d24] to-surface opacity-95 z-0" />
-
-      <div className="relative z-10 p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex flex-col">
-            <h2 className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-400 uppercase tracking-wide flex items-center gap-2">
-              <Calendar size={18} className="text-amber-300" />
-              7-Day DOGS Check-In
-            </h2>
-            <p className="text-xs text-ink-soft">Check in 7 days continuously to stack up to 100 DOGS 🦴</p>
+    <Card padding="p-4 sm:p-5" className="relative">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
+            <Calendar size={17} />
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[10px] font-black uppercase">
-            Day {checkedInToday ? currentLoopDay : nextDayToClaim}/7
-          </span>
+          <div>
+            <h2 className="text-sm font-bold text-ink leading-tight">7-Day DOGS Check-In</h2>
+            <p className="text-[11px] text-ink-soft">
+              Continuous 7-day cycle totaling 100 DOGS 🦴
+            </p>
+          </div>
         </div>
-
-        <div className="relative min-h-[150px]">
-          <AnimatePresence mode="wait">
-            {!reward ? (
-              <motion.div
-                key="calendar"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 0.94 }}
-                className="flex flex-col"
-              >
-                <div className="grid grid-cols-7 gap-1.5 mb-4">
-                  {DOGS_CHECKIN_REWARDS.map((dogsAmt, idx) => {
-                    const day = idx + 1;
-                    let state = 'upcoming';
-                    if (checkedInToday) {
-                      if (day <= currentLoopDay) state = 'claimed';
-                    } else {
-                      if (day < nextDayToClaim) state = 'claimed';
-                      if (day === nextDayToClaim) state = 'current';
-                    }
-
-                    return (
-                      <div key={day} className="flex flex-col items-center">
-                        <div
-                          className={`w-full py-2 rounded-2xl flex flex-col items-center justify-center border transition-all duration-300 relative ${
-                            state === 'claimed'
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                              : state === 'current'
-                              ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-amber-200 text-black scale-105 shadow-md shadow-amber-500/30 z-10'
-                              : 'bg-white/5 border-white/10 text-white/60'
-                          }`}
-                        >
-                          <span className="text-[9px] font-black uppercase opacity-80">D{day}</span>
-                          {state === 'claimed' ? (
-                            <Check size={14} strokeWidth={3.5} className="my-0.5" />
-                          ) : (
-                            <span className="text-xs font-black leading-tight mt-0.5">+{dogsAmt}</span>
-                          )}
-                          <span className="text-[8px] font-black opacity-85">🦴</span>
-                          {state === 'current' && (
-                            <Sparkles size={10} className="absolute -top-1 -right-1 text-white" />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="bg-amber-400/10 border border-amber-400/25 rounded-2xl px-3.5 py-2 mb-3 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-white/80">
-                    {checkedInToday
-                      ? '🔥 Streak active! Return tomorrow without breaking 48h.'
-                      : '⚡ Min Wallet Withdraw: 50 DOGS (Day 5 unlocks 50 total!)'}
-                  </span>
-                  <span className="text-xs font-black text-amber-300 shrink-0 ml-2">
-                    +{nextRewardDogs} DOGS
-                  </span>
-                </div>
-
-                <Button
-                  className={`w-full font-black text-sm uppercase tracking-wider py-3.5 rounded-2xl transition-all ${
-                    checkedInToday
-                      ? 'bg-surface-soft border-border text-ink-faint shadow-none'
-                      : 'bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 text-black border-none active:scale-95 shadow-lg shadow-amber-500/25'
-                  }`}
-                  onClick={handleClaim}
-                  disabled={claiming || checkedInToday}
-                >
-                  {claiming
-                    ? 'CLAIMING...'
-                    : checkedInToday
-                    ? (timeRemaining ? `NEXT CHECK-IN IN ${timeRemaining}` : 'CLAIMED TODAY ✓')
-                    : `🦴 CLAIM +${nextRewardDogs} DOGS (DAY ${nextDayToClaim})`}
-                </Button>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="reward"
-                initial={{ scale: 0.85, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', bounce: 0.5 }}
-                className="flex flex-col items-center justify-center w-full py-2"
-              >
-                <div className="w-24 h-24 rounded-[28px] bg-gradient-to-br from-amber-300 to-emerald-400 border-4 border-white/30 flex flex-col items-center justify-center mb-3 shadow-xl">
-                  <span className="text-2xl font-black text-black">+{reward.bonus_earned}</span>
-                  <span className="text-[10px] font-black text-black uppercase">DOGS 🦴</span>
-                </div>
-                <h3 className="text-lg font-black text-amber-300 mb-1 tracking-wider">
-                  DAY {reward.day_in_cycle || 1} CHECK-IN COMPLETE!
-                </h3>
-                <p className="text-xs text-ink-soft mb-4 font-medium">
-                  Continuous Streak: {reward.new_streak} day(s). Come back tomorrow!
-                </p>
-                <Button
-                  onClick={() => setReward(null)}
-                  className="bg-gradient-to-r from-amber-400 to-emerald-400 text-black font-black border-none px-10 rounded-full py-2.5 active:scale-95"
-                >
-                  AWESOME
-                </Button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface-soft border border-border text-ink tabular-nums shrink-0">
+          Day {checkedInToday ? currentLoopDay : nextDayToClaim}/7
+        </span>
       </div>
+
+      <AnimatePresence mode="wait">
+        {!reward ? (
+          <motion.div
+            key="calendar"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            className="space-y-3.5"
+          >
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {DOGS_CHECKIN_REWARDS.map((dogsAmt, idx) => {
+                const day = idx + 1;
+                let state = 'upcoming';
+                if (checkedInToday) {
+                  if (day <= currentLoopDay) state = 'claimed';
+                } else {
+                  if (day < nextDayToClaim) state = 'claimed';
+                  if (day === nextDayToClaim) state = 'current';
+                }
+
+                return (
+                  <div
+                    key={day}
+                    className={`py-2.5 px-1 rounded-xl flex flex-col items-center justify-center border transition-all tabular-nums ${
+                      state === 'claimed'
+                        ? 'bg-success-soft border-success/30 text-success'
+                        : state === 'current'
+                        ? 'bg-brand-soft border-brand text-brand-ink shadow-sm'
+                        : 'bg-surface-soft border-border text-ink-faint'
+                    }`}
+                  >
+                    <span className="text-[9.5px] font-mono font-semibold uppercase">D{day}</span>
+                    {state === 'claimed' ? (
+                      <Check size={14} strokeWidth={2.75} className="my-1" />
+                    ) : (
+                      <span className="font-mono text-xs font-bold mt-0.5">+{dogsAmt}</span>
+                    )}
+                    <span className="text-[9px] opacity-80">🦴</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+              <div className="text-[11px] text-ink-soft flex items-center justify-between sm:justify-start gap-2 bg-surface-soft border border-border rounded-xl px-3 py-2 flex-1">
+                <span>
+                  {checkedInToday
+                    ? 'Streak secured — check back after timer resets.'
+                    : 'Min Wallet withdrawal: 50 DOGS (Day 5 unlocks 50 total)'}
+                </span>
+                <span className="font-mono font-bold text-warning shrink-0">+{nextRewardDogs} DOGS</span>
+              </div>
+
+              <Button
+                variant={checkedInToday ? 'secondary' : 'primary'}
+                onClick={handleClaim}
+                disabled={claiming || checkedInToday}
+                className="sm:w-auto w-full shrink-0 font-mono text-xs uppercase tracking-wide py-2.5 px-5"
+              >
+                {claiming
+                  ? 'Claiming...'
+                  : checkedInToday
+                  ? (timeRemaining ? `Next in ${timeRemaining}` : 'Claimed Today ✓')
+                  : `Claim +${nextRewardDogs} DOGS`}
+              </Button>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="reward"
+            initial={{ scale: 0.94, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="flex flex-col items-center justify-center py-4 text-center"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-success-soft border border-success/30 flex flex-col items-center justify-center mb-3 text-success">
+              <span className="font-mono text-xl font-bold leading-none">+{reward.bonus_earned}</span>
+              <span className="text-[9px] font-bold uppercase mt-0.5">DOGS</span>
+            </div>
+            <h3 className="text-base font-bold text-ink mb-1">
+              Day {reward.day_in_cycle || 1} Check-In Recorded
+            </h3>
+            <p className="text-xs text-ink-soft mb-4">
+              Active streak: {reward.new_streak} day{reward.new_streak === 1 ? '' : 's'}.
+            </p>
+            <Button variant="primary" size="sm" onClick={() => setReward(null)}>
+              Continue
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </Card>
   );
 }

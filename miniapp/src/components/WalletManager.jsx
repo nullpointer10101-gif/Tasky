@@ -18,17 +18,18 @@ export default function WalletManager({ user, refreshUser }) {
   useEffect(() => {
     let isMounted = true;
 
-    // Track disconnects
     if (prevWalletAddress && !walletAddress) {
-      // Wallet was disconnected
       disconnectWallet(user?.telegram_id || '123456').catch(console.error);
     }
 
     if (walletAddress && walletAddress !== prevWalletAddress) {
-      // A new wallet was connected (or first time)
       const bindWallet = async () => {
         try {
-          const { data, error } = await saveWalletAddress(user?.telegram_id || '123456', walletAddress, false);
+          const { data, error } = await saveWalletAddress(
+            user?.telegram_id || '123456',
+            walletAddress,
+            false
+          );
           if (error) {
             if (!isMounted) return;
             showToast(error, 'error');
@@ -60,13 +61,19 @@ export default function WalletManager({ user, refreshUser }) {
 
     setPrevWalletAddress(walletAddress);
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [walletAddress, user?.telegram_id]);
 
   const handleConfirmRebind = async () => {
     setIsProcessing(true);
     try {
-      const { data, error } = await saveWalletAddress(user?.telegram_id || '123456', pendingWallet, true);
+      const { data, error } = await saveWalletAddress(
+        user?.telegram_id || '123456',
+        pendingWallet,
+        true
+      );
       if (error) {
         showToast(error, 'error');
         tonConnectUI.disconnect();
@@ -93,39 +100,41 @@ export default function WalletManager({ user, refreshUser }) {
   if (!showConfirmModal) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 ">
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
-        <div className="p-6">
-          <div className="w-12 h-12 bg-amber-500/20 rounded-full flex items-center justify-center mb-4 text-amber-400">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <h3 className="text-xl font-black text-ink tracking-tight mb-2">Warning: Progress Reset</h3>
-          <p className="text-sm text-ink-soft mb-4">
-            You already have a wallet linked to this account: <span className="font-mono text-xs bg-bg px-1 py-0.5 rounded text-white">{oldWallet?.slice(0,6)}...{oldWallet?.slice(-4)}</span>. 
-          </p>
-          <p className="text-sm text-ink-soft mb-6 font-medium text-amber-400/80">
-            Connecting a new wallet will <strong className="text-amber-400">reset your mining progress</strong> (level, efficiency, and vault history) to zero. Your off-chain TASKY balance will remain safe.
-          </p>
-          <p className="text-sm text-ink-soft font-bold mb-6">
-            Do you want to continue?
-          </p>
-          
-          <div className="flex gap-3">
-            <button 
-              onClick={handleCancelRebind}
-              disabled={isProcessing}
-              className="flex-1 py-3 px-4 rounded-xl font-bold text-sm bg-bg border border-border text-ink-soft active:scale-95 transition-transform"
-            >
-              Cancel
-            </button>
-            <button 
-              onClick={handleConfirmRebind}
-              disabled={isProcessing}
-              className="flex-1 py-3 px-4 rounded-xl font-bold text-sm bg-amber-500 text-white shadow-lg shadow-amber-500/30 active:scale-95 transition-transform disabled:opacity-50"
-            >
-              {isProcessing ? 'Resetting...' : 'Yes, Reset'}
-            </button>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="bg-surface border border-border rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl p-6">
+        <div className="w-11 h-11 bg-warning/10 border border-warning/25 rounded-2xl flex items-center justify-center mb-4 text-warning">
+          <AlertTriangle className="w-5 h-5" />
+        </div>
+        <h3 className="font-display text-lg font-bold text-ink tracking-tight mb-2">
+          Confirm Wallet Rebind
+        </h3>
+        <p className="text-xs text-ink-soft leading-relaxed mb-3">
+          You already have a wallet linked:{' '}
+          <span className="font-mono text-xs bg-surface-soft border border-border px-1.5 py-0.5 rounded text-ink">
+            {oldWallet?.slice(0, 6)}...{oldWallet?.slice(-4)}
+          </span>
+        </p>
+        <p className="text-xs text-warning leading-relaxed mb-4 p-3 rounded-2xl bg-warning/10 border border-warning/20">
+          Connecting a new wallet resets your mining rig level and efficiency to zero. Your TASKY, DOGS, and GRAM balances remain intact.
+        </p>
+
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={handleCancelRebind}
+            disabled={isProcessing}
+            className="flex-1 py-3 px-4 rounded-2xl font-semibold text-xs bg-surface-soft border border-border text-ink-soft hover:text-ink transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmRebind}
+            disabled={isProcessing}
+            className="flex-1 py-3 px-4 rounded-2xl font-semibold text-xs bg-warning text-black hover:opacity-95 transition-opacity disabled:opacity-50"
+          >
+            {isProcessing ? 'Resetting...' : 'Yes, Rebind'}
+          </button>
         </div>
       </div>
     </div>

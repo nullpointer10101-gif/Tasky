@@ -156,17 +156,17 @@ export default function PromoCodes() {
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
-            <Gift size={22} className="text-white" />
+          <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand">
+            <Gift size={20} />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-ink">Bounty Codes</h1>
-            <p className="text-ink-soft text-sm">Manage promo codes and their redemptions</p>
+            <h1 className="font-display text-2xl font-bold text-ink">Daily Bounty Codes</h1>
+            <p className="text-ink-soft text-xs">Manage daily 50 DOGS drops and custom codes</p>
           </div>
         </div>
         <button 
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-indigo-500/20"
+          className="flex items-center gap-2 px-4 py-2.5 bg-brand text-brand-ink font-semibold text-xs rounded-xl hover:opacity-95 transition-opacity"
         >
           <Plus size={18} />
           Create Code

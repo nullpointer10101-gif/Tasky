@@ -25,7 +25,7 @@ import LeaderboardRewards from './pages/LeaderboardRewards';
 import ChampionshipPayouts from './pages/ChampionshipPayouts';
 import TreasuryAndSystem from './pages/TreasuryAndSystem';
 import DogsCampaign from './pages/DogsCampaign';
-
+import { ThemeProvider } from './ThemeContext';
 
 import api from './api';
 import { Toaster } from 'react-hot-toast';
@@ -54,49 +54,74 @@ function App() {
   }, []);
 
   if (loading) {
-    return <div className="h-screen bg-surface flex items-center justify-center text-ink">Loading Vault...</div>;
+    return (
+      <ThemeProvider>
+        <div className="h-screen bg-bg flex flex-col items-center justify-center gap-3 text-ink">
+          <div className="w-8 h-8 rounded-full border-2 border-border border-t-brand animate-spin" />
+          <span className="font-mono text-xs uppercase tracking-widest text-ink-faint">
+            Verifying Vault Session...
+          </span>
+        </div>
+      </ThemeProvider>
+    );
   }
 
-  const basename = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') ? '/admin' : '/';
+  const basename =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? '/admin'
+      : '/';
 
   return (
-    <BrowserRouter basename={basename}>
-      <Toaster position="top-right" toastOptions={{ style: { background: '#1e293b', color: '#fff' } }} />
-      <Routes>
-        <Route path="/login" element={!auth ? <Login setAuth={setAuth} /> : <Navigate to="/" />} />
-        
-        {auth ? (
-          <Route path="/" element={<Layout setAuth={setAuth} />}>
-            <Route index element={<Dashboard />} />
-            <Route path="live-activity" element={<LiveActivity />} />
-            <Route path="ads" element={<Ads />} />
-            <Route path="settings" element={<DynamicSettings />} />
-            <Route path="tasks" element={<TaskManagement />} />
-            <Route path="reviews" element={<TaskReviews />} />
-            <Route path="withdrawals" element={<Withdrawals />} />
-            <Route path="gram-claims" element={<GramClaims />} />
-            <Route path="gram-watchers" element={<GramWatchers />} />
-            <Route path="gram-withdrawals" element={<GramWithdrawals />} />
-            <Route path="reactor-claims" element={<ReactorClaims />} />
-            <Route path="nft-holders" element={<NftHolders />} />
-            <Route path="gram-deposits" element={<GramDeposits />} />
-            <Route path="treasury-status" element={<TreasuryAndSystem />} />
-            <Route path="dogs-campaign" element={<DogsCampaign />} />
-            <Route path="leaderboard-rewards" element={<LeaderboardRewards />} />
-            <Route path="championship-payouts" element={<ChampionshipPayouts />} />
+    <ThemeProvider>
+      <BrowserRouter basename={basename}>
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: 'var(--surface)',
+              color: 'var(--ink)',
+              border: '1px solid var(--border)',
+              borderRadius: '14px',
+              fontSize: '13px',
+            },
+          }}
+        />
+        <Routes>
+          <Route path="/login" element={!auth ? <Login setAuth={setAuth} /> : <Navigate to="/" />} />
 
-            <Route path="users" element={<Users />} />
-            <Route path="broadcast" element={<Broadcast />} />
-            <Route path="machines" element={<Machines />} />
-            <Route path="special-offers" element={<SpecialOffers />} />
-            <Route path="promocodes" element={<PromoCodes />} />
-            <Route path="system-settings" element={<Settings />} />
-          </Route>
-        ) : (
-          <Route path="*" element={<Navigate to="/login" />} />
-        )}
-      </Routes>
-    </BrowserRouter>
+          {auth ? (
+            <Route path="/" element={<Layout setAuth={setAuth} />}>
+              <Route index element={<Dashboard />} />
+              <Route path="live-activity" element={<LiveActivity />} />
+              <Route path="ads" element={<Ads />} />
+              <Route path="settings" element={<DynamicSettings />} />
+              <Route path="tasks" element={<TaskManagement />} />
+              <Route path="reviews" element={<TaskReviews />} />
+              <Route path="withdrawals" element={<Withdrawals />} />
+              <Route path="gram-claims" element={<GramClaims />} />
+              <Route path="gram-watchers" element={<GramWatchers />} />
+              <Route path="gram-withdrawals" element={<GramWithdrawals />} />
+              <Route path="reactor-claims" element={<ReactorClaims />} />
+              <Route path="nft-holders" element={<NftHolders />} />
+              <Route path="gram-deposits" element={<GramDeposits />} />
+              <Route path="treasury-status" element={<TreasuryAndSystem />} />
+              <Route path="dogs-campaign" element={<DogsCampaign />} />
+              <Route path="leaderboard-rewards" element={<LeaderboardRewards />} />
+              <Route path="championship-payouts" element={<ChampionshipPayouts />} />
+
+              <Route path="users" element={<Users />} />
+              <Route path="broadcast" element={<Broadcast />} />
+              <Route path="machines" element={<Machines />} />
+              <Route path="special-offers" element={<SpecialOffers />} />
+              <Route path="promocodes" element={<PromoCodes />} />
+              <Route path="system-settings" element={<Settings />} />
+            </Route>
+          ) : (
+            <Route path="*" element={<Navigate to="/login" />} />
+          )}
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 

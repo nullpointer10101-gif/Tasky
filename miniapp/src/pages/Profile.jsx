@@ -1,19 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '../i18n/I18nContext';
+import { useTheme } from '../ThemeContext';
 import {
-  Flame, CheckCircle2, Calendar, Star,
-  Users, Coins, TrendingUp, Trophy, Copy,
-  Zap, Shield, Crown, Award, Target,
-  MessageCircle, Globe, ChevronRight, HelpCircle,
-  FileText, Lock, Bell, Languages, ExternalLink, X, RotateCw
+  Flame,
+  CheckCircle2,
+  Calendar,
+  Star,
+  Users,
+  Zap,
+  MessageCircle,
+  Globe,
+  ChevronRight,
+  HelpCircle,
+  FileText,
+  Lock,
+  Bell,
+  Languages,
+  X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import Card from '../components/Card';
+import Button from '../components/Button';
 import { useToast } from '../App';
 import ProfileGenesisCard from '../components/ProfileGenesisCard';
-import { useIsAdmin } from '../AdminContext';
-
-const TASKY_PER_USDT = 10000 / 1.5;
 
 const LANGUAGES = [
   { code: 'en', label: 'English', flag: '🇺🇸' },
@@ -26,17 +37,9 @@ const LANGUAGES = [
   { code: 'id', label: 'Bahasa', flag: '🇮🇩' },
 ];
 
-const getRank = (totalEarned) => {
-  const t = Number(totalEarned || 0);
-  if (t >= 100000) return { label: 'Diamond', icon: Crown, color: '#67e8f9', next: null, progress: 100 };
-  if (t >= 50000)  return { label: 'Platinum', icon: Shield, color: '#c4b5fd', next: 100000, progress: ((t-50000)/50000)*100 };
-  if (t >= 20000)  return { label: 'Gold', icon: Trophy, color: '#fbbf24', next: 50000, progress: ((t-20000)/30000)*100 };
-  if (t >= 5000)   return { label: 'Silver', icon: Award, color: '#94a3b8', next: 20000, progress: ((t-5000)/15000)*100 };
-  return { label: 'Bronze', icon: Target, color: '#fb923c', next: 5000, progress: (t/5000)*100 };
-};
-
 function Profile({ user }) {
   const { lang, changeLanguage, t } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
   const [showLangPicker, setShowLangPicker] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(() => localStorage.getItem('tasky_notifs') !== 'off');
@@ -44,7 +47,7 @@ function Profile({ user }) {
   const [showWhitepaper, setShowWhitepaper] = useState(false);
   const [showFaq, setShowFaq] = useState(false);
 
-  const currentLangObj = LANGUAGES.find(l => l.code === lang) || LANGUAGES[0];
+  const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
   const handleSelectLang = (code, label) => {
     changeLanguage(code);
@@ -60,466 +63,463 @@ function Profile({ user }) {
 
   if (!user) {
     return (
-      <div className="p-4 space-y-4 ">
-        <div className="h-48 bg-surface-soft rounded-3xl w-full" />
-        <div className="h-28 bg-surface-soft rounded-3xl w-full" />
-        <div className="h-36 bg-surface-soft rounded-3xl w-full" />
+      <div className="p-4 space-y-4">
+        <div className="h-44 bg-surface-soft rounded-2xl w-full skeleton-pulse" />
+        <div className="h-28 bg-surface-soft rounded-2xl w-full skeleton-pulse" />
       </div>
     );
   }
-
-  const initials = user.first_name ? user.first_name.charAt(0).toUpperCase() : '?';
-  const balance = Number(user.balance || 0);
-  const totalEarned = Number(user.total_earned || 0);
-  const rank = getRank(totalEarned);
-  const RankIcon = rank.icon;
-  const joinedDate = new Date(user.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
-
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(String(user.telegram_id));
-    showToast(t('profile.idCopied'));
-  };
 
   const openLink = (url) => {
     if (window.Telegram?.WebApp) window.Telegram.WebApp.openLink(url);
     else window.open(url, '_blank');
   };
 
-
-
   return (
     <motion.div
-      className="pb-20 min-h-full relative"
+      className="p-4 md:p-6 space-y-5 pb-24 md:pb-10"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-        <div className="p-4 pb-0">
-          <ProfileGenesisCard
-            user={user}
-            totalEarned={user?.total_earned || 0}
-            balance={user?.balance || 0}
-          />
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Column: Genesis Rank Card & Achievements */}
+        <div className="lg:col-span-5 space-y-4">
+          <ProfileGenesisCard user={user} totalEarned={user?.total_earned || 0} balance={user?.balance || 0} />
 
-      {/* Old Hero Banner Removed to fix double profile rendering */}
+          <Card>
+            <h3 className="text-sm font-bold text-ink mb-3">{t('profile.achievements')}</h3>
+            <div className="flex gap-2 flex-wrap">
+              {user.genesis_member && (
+                <span className="inline-flex items-center gap-1.5 bg-warning-soft border border-warning/25 px-3 py-1.5 rounded-full text-[11px] font-semibold text-warning">
+                  <Star size={12} /> {t('profile.genesis')}
+                </span>
+              )}
+              {(user.total_referrals || 0) >= 1 && (
+                <span className="inline-flex items-center gap-1.5 bg-brand-soft border border-brand/25 px-3 py-1.5 rounded-full text-[11px] font-semibold text-brand-ink">
+                  <Users size={12} /> {t('profile.referrer')}
+                </span>
+              )}
+              {(user.streak_days || 0) >= 7 && (
+                <span className="inline-flex items-center gap-1.5 bg-warning-soft border border-warning/25 px-3 py-1.5 rounded-full text-[11px] font-semibold text-warning">
+                  <Flame size={12} /> {t('profile.streak')}
+                </span>
+              )}
+              {(user.tasks_done || 0) >= 1 && (
+                <span className="inline-flex items-center gap-1.5 bg-success-soft border border-success/25 px-3 py-1.5 rounded-full text-[11px] font-semibold text-success">
+                  <CheckCircle2 size={12} /> {t('profile.taskCompleter')}
+                </span>
+              )}
+              {!user.genesis_member &&
+                (user.total_referrals || 0) < 1 &&
+                (user.streak_days || 0) < 7 &&
+                (user.tasks_done || 0) < 1 && (
+                  <p className="text-xs text-ink-soft">{t('profile.unlockBadges')}</p>
+                )}
+            </div>
+          </Card>
 
-      <div className="p-4 space-y-3">
-        {/* ── Achievements ── */}
-        <Card className="rounded-2xl border-border p-4">
-          <h3 className="text-sm font-black text-ink mb-3">{t('profile.achievements')}</h3>
-          <div className="flex gap-2 flex-wrap">
-            {user.genesis_member && <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-full"><Star size={12} className="text-amber-400 fill-amber-400" /><span className="text-[11px] font-black text-amber-500">{t('profile.genesis')}</span></div>}
-            {(user.total_referrals||0) >= 1 && <div className="flex items-center gap-1.5 bg-indigo-500/10 border border-indigo-500/30 px-3 py-1.5 rounded-full"><Users size={12} className="text-indigo-400" /><span className="text-[11px] font-black text-indigo-500">{t('profile.referrer')}</span></div>}
-            {(user.streak_days||0) >= 7 && <div className="flex items-center gap-1.5 bg-orange-500/10 border border-orange-500/30 px-3 py-1.5 rounded-full"><Flame size={12} className="text-orange-400" /><span className="text-[11px] font-black text-orange-500">{t('profile.streak')}</span></div>}
-            {(user.tasks_done||0) >= 1 && <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-full"><CheckCircle2 size={12} className="text-emerald-400" /><span className="text-[11px] font-black text-emerald-500">{t('profile.taskCompleter')}</span></div>}
-            {!(user.genesis_member) && (user.total_referrals||0) < 1 && (user.streak_days||0) < 7 && (user.tasks_done||0) < 1 && <p className="text-xs text-ink-faint">{t('profile.unlockBadges')}</p>}
-          </div>
-        </Card>
-
-        {/* ── Settings ── */}
-        <div>
-          <p className="text-[10px] font-black text-ink-faint uppercase tracking-widest px-1 mb-2">{t('profile.settings')}</p>
-          <Card className="rounded-2xl border-border p-0 overflow-hidden divide-y divide-border">
-
-            {/* Language */}
-            <button onClick={() => setShowLangPicker(true)} className="flex items-center gap-3 p-4 w-full hover:bg-surface-soft transition-colors">
-              <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                <Languages size={15} className="text-blue-400" />
+          {/* Feedback Card */}
+          <Card className="space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-brand-soft border border-brand/20 flex items-center justify-center text-brand-ink shrink-0">
+                <MessageCircle size={17} />
               </div>
-              <span className="text-sm text-ink font-medium flex-1 text-left">{t('profile.language')}</span>
-              <div className="flex items-center gap-2">
-                <span className="text-sm">{currentLangObj.flag}</span>
-                <span className="text-xs text-ink-soft font-medium">{currentLangObj.label}</span>
-                <ChevronRight size={14} className="text-ink-faint" />
+              <div>
+                <h4 className="text-sm font-bold text-ink">{t('profile.haveSuggestion')}</h4>
+                <p className="text-xs text-ink-soft mt-0.5">{t('profile.feedbackDesc')}</p>
               </div>
-            </button>
-
-            {/* Notifications */}
-            <div className="flex items-center gap-3 p-4">
-              <div className="w-8 h-8 rounded-xl bg-purple-500/10 flex items-center justify-center flex-shrink-0">
-                <Bell size={15} className="text-purple-400" />
-              </div>
-              <span className="text-sm text-ink font-medium flex-1">{t('profile.notifications')}</span>
-              <button
-                onClick={() => { setNotificationsOn(v => !v); handleToggleNotifs(); }}
-                className={`relative w-11 h-6 rounded-full transition-colors ${notificationsOn ? 'bg-indigo-500' : 'bg-surface-soft border border-border'}`}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                id="feedback-input"
+                placeholder={t('profile.feedbackPlaceholder')}
+                className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand"
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  const input = document.getElementById('feedback-input');
+                  if (input?.value.trim()) {
+                    showToast('Thank you for your feedback!');
+                    input.value = '';
+                  }
+                }}
               >
-                <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${notificationsOn ? 'left-5' : 'left-0.5'}`} />
-              </button>
-            </div>
-
-            {/* Joined */}
-            <div className="flex items-center gap-3 p-4">
-              <div className="w-8 h-8 rounded-xl bg-slate-500/10 flex items-center justify-center flex-shrink-0">
-                <Calendar size={15} className="text-slate-400" />
-              </div>
-              <span className="text-sm text-ink font-medium flex-1">Member Since</span>
-              <span className="text-xs font-bold text-ink-soft">{new Date(user.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            </div>
-
-            {/* Spins */}
-            <div className="flex items-center gap-3 p-4">
-              <div className="w-8 h-8 rounded-xl bg-yellow-500/10 flex items-center justify-center flex-shrink-0">
-                <Zap size={15} className="text-yellow-400" />
-              </div>
-              <span className="text-sm text-ink font-medium flex-1">Spins Available</span>
-              <span className="text-xs font-black text-yellow-500">{user.spins_available || 0} spins</span>
+                {t('profile.send')}
+              </Button>
             </div>
           </Card>
         </div>
 
-        {/* ── Feedback ── */}
-        <div className="mb-2">
-          <p className="text-[10px] font-black text-ink-faint uppercase tracking-widest px-1 mb-2">{t('profile.feedback')}</p>
-          <Card className="rounded-3xl border-0 p-0 overflow-hidden relative shadow-lg">
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 to-purple-600 opacity-90" />
-            
-            <div className="relative z-10 p-5 flex flex-col gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center  flex-shrink-0 border border-white/20 shadow-inner">
-                  <MessageCircle size={20} className="text-white" />
+        {/* Right Column: Preferences, Account & Documentation */}
+        <div className="lg:col-span-7 space-y-4">
+          <div>
+            <p className="font-mono text-[10px] font-semibold text-ink-soft uppercase tracking-widest px-1 mb-2">
+              {t('profile.settings')}
+            </p>
+            <Card padding="p-0" className="divide-y divide-border">
+              {/* Theme Switcher */}
+              <div className="flex items-center gap-3 p-4">
+                <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
+                  {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
                 </div>
-                <div>
-                  <h4 className="text-base font-black text-white leading-tight mb-1">{t('profile.haveSuggestion')}</h4>
-                  <p className="text-[11px] text-indigo-100 leading-relaxed font-medium">{t('profile.feedbackDesc')}</p>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-ink">Appearance Theme</p>
+                  <p className="text-[11px] text-ink-soft">
+                    {theme === 'dark' ? 'Obsidian Slate (Dark)' : 'Alabaster Paper (Light)'}
+                  </p>
                 </div>
-              </div>
-              <div className="flex bg-black/20 p-1.5 rounded-2xl  border border-white/10 focus-within:bg-black/30 transition-colors shadow-inner">
-                <input 
-                  type="text" 
-                  id="feedback-input"
-                  placeholder={t('profile.feedbackPlaceholder')}
-                  className="flex-1 bg-transparent px-3 py-1.5 text-sm text-white placeholder:text-white/50 focus:outline-none"
-                />
-                <button 
-                  onClick={() => {
-                    const input = document.getElementById('feedback-input');
-                    if(input.value.trim()){
-                      showToast('Thank you for your feedback! 💖');
-                      input.value = '';
-                    }
-                  }}
-                  className="bg-white text-indigo-600 px-4 py-2 rounded-xl text-xs font-black shadow hover:scale-105 active:scale-95 transition-all"
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="px-3 py-1.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-xs font-semibold text-ink transition-colors"
                 >
-                  {t('profile.send')}
+                  Switch to {theme === 'dark' ? 'Light' : 'Dark'}
                 </button>
               </div>
-            </div>
-          </Card>
-        </div>
 
-        {/* ── Support & Legal ── */}
-        <div>
-          <p className="text-[10px] font-black text-ink-faint uppercase tracking-widest px-1 mb-2">{t('profile.supportLegal')}</p>
-          <Card className="rounded-2xl border-border p-0 overflow-hidden divide-y divide-border">
-            {[
-              { icon: MessageCircle, label: t('profile.liveSupport'), sub: t('profile.liveSupportSub'), color: '#22d3ee', action: () => openLink('https://t.me/Bonkcs99') },
-              { icon: HelpCircle, label: t('profile.faq'), sub: t('profile.faqSub'), color: '#818cf8', action: () => setShowFaq(true) },
-              { icon: Globe, label: t('profile.community'), sub: t('profile.communitySub'), color: '#34d399', action: () => openLink('https://t.me/TaskyOfficialCommunity') },
-              { icon: Globe, label: t('profile.officialChannel'), sub: t('profile.officialChannelSub'), color: '#f59e0b', action: () => openLink('https://t.me/Tasky_Official') },
-              { icon: FileText, label: t('profile.whitePaper'), sub: t('profile.whitePaperSub'), color: '#6366f1', action: () => setShowWhitepaper(true) },
-              { icon: Lock, label: t('profile.privacyPolicy'), sub: t('profile.privacyPolicySub'), color: '#94a3b8', action: () => setShowPrivacy(true) },
-            ].map((item, i) => {
-              const Icon = item.icon;
-              return (
-                <button key={i} onClick={item.action} className="flex items-center gap-3 p-4 w-full hover:bg-surface-soft transition-colors">
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${item.color}18` }}>
-                    <Icon size={15} style={{ color: item.color }} />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <p className="text-sm text-ink font-medium">{item.label}</p>
-                    {item.sub && <p className="text-[10px] text-ink-faint">{item.sub}</p>}
-                  </div>
+              {/* Language */}
+              <button
+                type="button"
+                onClick={() => setShowLangPicker(true)}
+                className="flex items-center gap-3 p-4 w-full hover:bg-surface-soft transition-colors"
+              >
+                <div className="w-9 h-9 rounded-xl bg-brand-soft border border-brand/20 flex items-center justify-center text-brand-ink shrink-0">
+                  <Languages size={16} />
+                </div>
+                <span className="text-sm text-ink font-semibold flex-1 text-left">{t('profile.language')}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">{currentLangObj.flag}</span>
+                  <span className="text-xs text-ink-soft font-medium">{currentLangObj.label}</span>
                   <ChevronRight size={14} className="text-ink-faint" />
-                </button>
-              );
-            })}
-          </Card>
-        </div>
+                </div>
+              </button>
 
-        <p className="text-center text-[10px] text-ink-faint pb-2">Tasky v1.0.0 · Built with ❤️</p>
+              {/* Notifications */}
+              <div className="flex items-center gap-3 p-4">
+                <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
+                  <Bell size={16} />
+                </div>
+                <span className="text-sm text-ink font-semibold flex-1">{t('profile.notifications')}</span>
+                <button
+                  type="button"
+                  onClick={handleToggleNotifs}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${
+                    notificationsOn ? 'bg-brand' : 'bg-surface-soft border border-border-strong'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
+                      notificationsOn ? 'left-5' : 'left-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Joined */}
+              <div className="flex items-center gap-3 p-4">
+                <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
+                  <Calendar size={16} />
+                </div>
+                <span className="text-sm text-ink font-semibold flex-1">Member Since</span>
+                <span className="font-mono text-xs font-semibold text-ink-soft">
+                  {new Date(user.created_at).toLocaleDateString('en-US', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
+
+              {/* Spins */}
+              <div className="flex items-center gap-3 p-4">
+                <div className="w-9 h-9 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
+                  <Zap size={16} />
+                </div>
+                <span className="text-sm text-ink font-semibold flex-1">Spins Available</span>
+                <span className="font-mono text-xs font-bold text-warning tabular-nums">
+                  {user.spins_available || 0} spins
+                </span>
+              </div>
+            </Card>
+          </div>
+
+          {/* Support & Legal */}
+          <div>
+            <p className="font-mono text-[10px] font-semibold text-ink-soft uppercase tracking-widest px-1 mb-2">
+              {t('profile.supportLegal')}
+            </p>
+            <Card padding="p-0" className="divide-y divide-border">
+              {[
+                {
+                  icon: MessageCircle,
+                  label: t('profile.liveSupport'),
+                  sub: t('profile.liveSupportSub'),
+                  action: () => openLink('https://t.me/Bonkcs99'),
+                },
+                { icon: HelpCircle, label: t('profile.faq'), sub: t('profile.faqSub'), action: () => setShowFaq(true) },
+                {
+                  icon: Globe,
+                  label: t('profile.community'),
+                  sub: t('profile.communitySub'),
+                  action: () => openLink('https://t.me/TaskyOfficialCommunity'),
+                },
+                {
+                  icon: Globe,
+                  label: t('profile.officialChannel'),
+                  sub: t('profile.officialChannelSub'),
+                  action: () => openLink('https://t.me/Tasky_Official'),
+                },
+                {
+                  icon: FileText,
+                  label: t('profile.whitePaper'),
+                  sub: t('profile.whitePaperSub'),
+                  action: () => setShowWhitepaper(true),
+                },
+                {
+                  icon: Lock,
+                  label: t('profile.privacyPolicy'),
+                  sub: t('profile.privacyPolicySub'),
+                  action: () => setShowPrivacy(true),
+                },
+              ].map((item, i) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={item.action}
+                    className="flex items-center gap-3 p-4 w-full hover:bg-surface-soft transition-colors"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
+                      <Icon size={16} />
+                    </div>
+                    <div className="flex-1 text-left">
+                      <p className="text-sm text-ink font-semibold">{item.label}</p>
+                      {item.sub && <p className="text-[11px] text-ink-soft">{item.sub}</p>}
+                    </div>
+                    <ChevronRight size={14} className="text-ink-faint" />
+                  </button>
+                );
+              })}
+            </Card>
+          </div>
+
+          <p className="text-center font-mono text-[10px] text-ink-faint pt-1">
+            Tasky Workspace v2.0 · @TaskyAppbot
+          </p>
+        </div>
       </div>
 
-
-
-      {/* ── Language Modal ── */}
+      {/* Language Modal */}
       <AnimatePresence>
         {showLangPicker && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{ background: 'rgba(0,0,0,0.8)' }}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-sm p-0 md:p-4"
+            onClick={() => setShowLangPicker(false)}
           >
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="mt-auto w-full bg-surface rounded-t-3xl border-t border-border flex flex-col"
-              style={{ maxHeight: '88vh' }}
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-md bg-surface rounded-t-3xl md:rounded-3xl border border-border-strong flex flex-col max-h-[85vh] shadow-float"
             >
-              <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0 border-b border-border">
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <Languages size={16} className="text-indigo-400" />
-                  <h3 className="text-base font-black text-ink">{t('profile.language') || 'Language'}</h3>
+                  <Languages size={16} className="text-brand-ink" />
+                  <h3 className="text-base font-bold text-ink">{t('profile.language') || 'Language'}</h3>
                 </div>
-                <button onClick={() => setShowLangPicker(false)} className="p-1.5 rounded-full hover:bg-surface-soft"><X size={18} className="text-ink-soft" /></button>
+                <button onClick={() => setShowLangPicker(false)} className="p-1.5 rounded-xl hover:bg-surface-soft">
+                  <X size={18} className="text-ink-soft" />
+                </button>
               </div>
               <div className="overflow-y-auto flex-1 px-5 py-4 space-y-2 hide-scrollbar">
                 {LANGUAGES.map((l) => (
                   <button
                     key={l.code}
                     onClick={() => handleSelectLang(l.code, l.label)}
-                    className={`w-full flex items-center justify-between p-4 rounded-2xl transition-colors ${lang === l.code ? 'bg-indigo-500/10 border border-indigo-500/30' : 'bg-surface-soft border border-border hover:bg-black/10'}`}
+                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-colors ${
+                      lang === l.code
+                        ? 'bg-brand-soft border-brand/30 text-brand-ink'
+                        : 'bg-surface-soft border-border text-ink hover:bg-surface-hover'
+                    }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-2xl">{l.flag}</span>
-                      <span className={`text-base font-medium ${lang === l.code ? 'text-indigo-400 font-bold' : 'text-ink'}`}>{l.label}</span>
+                      <span className="text-xl">{l.flag}</span>
+                      <span className="text-sm font-semibold">{l.label}</span>
                     </div>
-                    {lang === l.code && <CheckCircle2 size={18} className="text-indigo-500" />}
+                    {lang === l.code && <CheckCircle2 size={16} />}
                   </button>
                 ))}
-                <div className="pb-6" />
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── FAQ Modal ── */}
+      {/* FAQ Modal */}
       <AnimatePresence>
         {showFaq && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{ background: 'rgba(0,0,0,0.8)' }}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-sm p-0 md:p-4"
+            onClick={() => setShowFaq(false)}
           >
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="mt-auto w-full bg-surface rounded-t-3xl border-t border-border flex flex-col"
-              style={{ maxHeight: '88vh' }}
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-lg bg-surface rounded-t-3xl md:rounded-3xl border border-border-strong flex flex-col max-h-[85vh] shadow-float"
             >
-              <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0 border-b border-border">
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <HelpCircle size={16} className="text-indigo-400" />
-                  <h3 className="text-base font-black text-ink">Frequently Asked Questions</h3>
+                  <HelpCircle size={16} className="text-brand-ink" />
+                  <h3 className="text-base font-bold text-ink">Frequently Asked Questions</h3>
                 </div>
-                <button onClick={() => setShowFaq(false)} className="p-1.5 rounded-full hover:bg-surface-soft"><X size={18} className="text-ink-soft" /></button>
+                <button onClick={() => setShowFaq(false)} className="p-1.5 rounded-xl hover:bg-surface-soft">
+                  <X size={18} className="text-ink-soft" />
+                </button>
               </div>
-              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-6 hide-scrollbar">
-
+              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5 hide-scrollbar">
                 {[
                   {
-                    q: 'What does a "valid referral" mean?',
-                    a: 'A referral is only considered valid when the user you invited signs up using your link and successfully completes at least 1 task on the platform. Once they do, you will automatically receive your TASKY referral reward and a free spin on the wheel!'
+                    q: 'How do DOGS task & referral rewards work?',
+                    a: 'Each completed mission pays +10 DOGS. Inviting a friend who completes 1 task unlocks +100 DOGS in the DOGS Campaign Vault. Wallet withdrawals start at 50 DOGS.',
                   },
                   {
-                    q: 'How do I earn TASKY tokens?',
-                    a: 'You can earn TASKY by completing daily tasks, weekly tasks, and one-time social bounties. You can also earn heavily by referring friends and spinning the daily wheel.'
+                    q: 'How do I earn daily 50 DOGS codes?',
+                    a: 'Every day at 17:00 IST, a new 50 DOGS bounty code is posted in @Tasky_Official and @TaskyOfficialCommunity. Enter it inside Redeem Bounty Code.',
                   },
                   {
-                    q: 'When can I withdraw my tokens?',
-                    a: 'Withdrawals to your TON Wallet will be enabled soon during our Token Generation Event (TGE). Keep stacking your TASKY until then!'
+                    q: 'Why is my submitted task pending?',
+                    a: 'Manual URL/screenshot tasks await review and non-YouTube submissions auto-approve after 1 hour.',
                   },
                   {
-                    q: 'My task is stuck on pending. Why?',
-                    a: 'Some tasks require manual verification or backend checks (like YouTube videos or Telegram group joins). Our system periodically verifies these, so please be patient!'
-                  }
+                    q: 'How do GRAM withdrawals work?',
+                    a: 'Complete 50 daily ads in the Gram tab, add | Tasky 🐾 to your Telegram name, connect your TON wallet, and request withdrawal.',
+                  },
                 ].map((faq, i) => (
                   <div key={i}>
                     <h4 className="text-sm font-bold text-ink mb-1">{faq.q}</h4>
-                    <p className="text-sm text-ink-soft leading-relaxed">{faq.a}</p>
+                    <p className="text-xs text-ink-soft leading-relaxed">{faq.a}</p>
                   </div>
                 ))}
-                
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Privacy Policy Modal ── */}
+      {/* Privacy Policy Modal */}
       <AnimatePresence>
         {showPrivacy && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{ background: 'rgba(0,0,0,0.8)' }}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-sm p-0 md:p-4"
+            onClick={() => setShowPrivacy(false)}
           >
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="mt-auto w-full bg-surface rounded-t-3xl border-t border-border flex flex-col"
-              style={{ maxHeight: '88vh' }}
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-lg bg-surface rounded-t-3xl md:rounded-3xl border border-border-strong flex flex-col max-h-[85vh] shadow-float"
             >
-              <div className="flex items-center justify-between px-5 pt-5 pb-3 flex-shrink-0 border-b border-border">
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <Lock size={16} className="text-indigo-400" />
-                  <h3 className="text-base font-black text-ink">Privacy Policy</h3>
+                  <Lock size={16} className="text-brand-ink" />
+                  <h3 className="text-base font-bold text-ink">Privacy Policy</h3>
                 </div>
-                <button onClick={() => setShowPrivacy(false)} className="p-1.5 rounded-full hover:bg-surface-soft"><X size={18} className="text-ink-soft" /></button>
+                <button onClick={() => setShowPrivacy(false)} className="p-1.5 rounded-xl hover:bg-surface-soft">
+                  <X size={18} className="text-ink-soft" />
+                </button>
               </div>
-              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5 hide-scrollbar">
-                <p className="text-[10px] text-ink-faint">Last updated: June 2025</p>
-
+              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4 hide-scrollbar">
                 {[
                   {
                     title: '1. Information We Collect',
-                    body: `Tasky collects the following information when you use our Telegram Mini App:\n\n• Telegram User ID, first name, last name, and username (provided by Telegram)
-• Task completion activity and submission timestamps
-• Referral relationships and counts
-• Spin and check-in activity logs
-• Withdrawal wallet addresses you voluntarily provide
-
-We do NOT collect passwords, email addresses, or payment card information.`
+                    body: 'Tasky collects your Telegram User ID, first name, username, task activity, referral counts, and wallet addresses you voluntarily submit for payouts. We never collect passwords or payment cards.',
                   },
                   {
-                    title: '2. How We Use Your Information',
-                    body: `• To operate and deliver the Tasky rewards platform
-• To calculate and credit TASKY token balances
-• To process withdrawals to your provided BSC wallet address
-• To prevent fraud, abuse, and multiple-account exploitation
-• To improve the platform based on usage patterns
-
-We do not sell, rent, or share your personal data with third-party advertisers.`
-                  },
-                  {
-                    title: '3. Data Storage & Security',
-                    body: `Your data is stored on secured servers with industry-standard encryption at rest and in transit. Wallet addresses are stored only to process your requested withdrawals. We apply rate-limiting, transaction locking, and fraud detection mechanisms to protect your account.`
-                  },
-                  {
-                    title: '4. Withdrawals & Wallet Addresses',
-                    body: `When you submit a withdrawal request, your BSC wallet address is stored and associated with the transaction. You are solely responsible for providing a correct BEP20 USDT-compatible wallet address. Tasky is not liable for funds sent to incorrect addresses provided by users.`
-                  },
-                  {
-                    title: '5. Third-Party Services',
-                    body: `Tasky operates inside Telegram's Mini App environment. By using Tasky, you also agree to Telegram's Privacy Policy. We use Telegram's WebApp API solely to authenticate your identity. No data is shared with any other third party.`
-                  },
-                  {
-                    title: '6. Your Rights',
-                    body: `• You may request deletion of your account and associated data at any time by contacting support
-• You may request a copy of data we hold about you
-• You may withdraw consent by discontinuing use of the platform
-
-To exercise any of these rights, contact us via the Live Support channel.`
-                  },
-                  {
-                    title: '7. Changes to This Policy',
-                    body: `We may update this Privacy Policy from time to time. When we do, we will post the updated version with a revised date. Continued use of Tasky after changes constitutes your acceptance of the updated policy.`
-                  },
-                  {
-                    title: '8. Contact',
-                    body: `For any privacy-related questions or requests, please reach us via our official Telegram support channel: @Bonkcs99`
+                    title: '2. Usage & Security',
+                    body: 'Data is used strictly to credit balances, run anti-fraud verification, and execute TON/USDT withdrawals. Contact @Bonkcs99 for account inquiries.',
                   },
                 ].map((section, i) => (
                   <div key={i}>
-                    <h4 className="text-sm font-black text-ink mb-1.5">{section.title}</h4>
-                    <p className="text-xs text-ink-soft leading-relaxed whitespace-pre-line">{section.body}</p>
+                    <h4 className="text-sm font-bold text-ink mb-1">{section.title}</h4>
+                    <p className="text-xs text-ink-soft leading-relaxed">{section.body}</p>
                   </div>
                 ))}
-                <div className="pb-6" />
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── White Paper Modal ── */}
+      {/* White Paper Modal */}
       <AnimatePresence>
         {showWhitepaper && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{ background: 'rgba(0,0,0,0.8)' }}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/65 backdrop-blur-sm p-0 md:p-4"
+            onClick={() => setShowWhitepaper(false)}
           >
-            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="mt-auto w-full rounded-t-3xl border-t border-border flex flex-col overflow-hidden"
-              style={{ maxHeight: '88vh', background: 'linear-gradient(160deg, #0f172a 0%, #1e1b4b 100%)' }}
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-lg bg-surface rounded-t-3xl md:rounded-3xl border border-border-strong flex flex-col max-h-[85vh] shadow-float"
             >
-              {/* Top accent */}
-              <div className="h-1 w-full flex-shrink-0" style={{ background: 'linear-gradient(90deg, #6366f1, #a78bfa, #6366f1)' }} />
-              <div className="flex items-center justify-between px-5 pt-4 pb-3 flex-shrink-0 border-b border-white/10">
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <FileText size={16} className="text-indigo-400" />
+                  <FileText size={16} className="text-brand-ink" />
                   <div>
-                    <h3 className="text-base font-black text-white leading-tight">White Paper</h3>
-                    <p className="text-[10px] text-slate-400">TASKY Token — v1.0</p>
+                    <h3 className="text-base font-bold text-ink leading-tight">White Paper</h3>
+                    <p className="text-[10px] font-mono text-ink-soft">Tasky Ecosystem · v2.0</p>
                   </div>
                 </div>
-                <button onClick={() => setShowWhitepaper(false)} className="p-1.5 rounded-full hover:bg-white/10"><X size={18} className="text-slate-400" /></button>
+                <button onClick={() => setShowWhitepaper(false)} className="p-1.5 rounded-xl hover:bg-surface-soft">
+                  <X size={18} className="text-ink-soft" />
+                </button>
               </div>
-              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-6 hide-scrollbar">
-
-                {/* Abstract */}
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-4">
-                  <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-2">Abstract</p>
-                  <p className="text-xs text-slate-300 leading-relaxed">Tasky is a decentralized, task-based micro-earning platform built on Telegram. Users earn TASKY tokens by completing verified social and promotional tasks, referring friends, and maintaining daily activity streaks. TASKY tokens are redeemable for USDT on the Binance Smart Chain (BEP20).</p>
+              <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4 hide-scrollbar">
+                <div className="bg-surface-soft border border-border rounded-2xl p-4">
+                  <p className="font-mono text-[10px] font-bold text-brand-ink uppercase tracking-widest mb-1.5">
+                    Abstract
+                  </p>
+                  <p className="text-xs text-ink-soft leading-relaxed">
+                    Tasky bridges everyday Telegram users to TON micro-earnings through verified missions (+10 DOGS), daily check-ins, 50-ad GRAM quests, NFT compute miners, and automated Jetton payouts.
+                  </p>
                 </div>
-
                 {[
                   {
-                    title: '1. Vision',
-                    color: '#818cf8',
-                    body: `Our mission is to bridge the gap between everyday internet users and the decentralized economy. Tasky enables anyone with a Telegram account to earn real crypto rewards through simple, verifiable tasks — no technical knowledge required. We believe the next billion crypto users will enter through micro-earning platforms, not exchanges.`
+                    title: 'Multi-Asset Utility',
+                    body: '• DOGS: Earned from missions (+10 DOGS), 7-day check-ins, daily bounty codes (+50 DOGS), and referrals (+100 DOGS).\n• GRAM: Earned via 50-Ad daily quests and NFT Digital Miners.\n• TASKY: Platform loyalty credits redeemable in the Treasury.',
                   },
                   {
-                    title: '2. TASKY Token',
-                    color: '#fbbf24',
-                    body: `TASKY is an off-chain reward token that tracks user earnings within the platform.\n\n• Ticker: TASKY
-• Standard: BEP20 (BSC)
-• Conversion Rate: 33,333 TASKY = 1 USDT
-• Minimum Withdrawal: Configurable by admin
-• Platform Fee: Applied at withdrawal (configurable)
-
-TASKY tokens have no speculative value and are not tradeable on exchanges. They represent confirmed task-based earnings redeemable as USDT.`
-                  },
-                  {
-                    title: '3. How Earning Works',
-                    color: '#34d399',
-                    body: `• Task Rewards: Complete social/promotional tasks to earn TASKY instantly
-• Daily Check-in: Log in daily to receive streak-based bonus rewards (up to 7-day cycle)
-• Spin Wheel: Earn 1 spin per successful referral (up to 5 spins/day), win bonus TASKY
-• Referrals: Earn 200 TASKY + 1 spin for every verified referral
-
-All reward mechanisms include anti-abuse controls including server-side locking, daily caps, and proof verification.`
-                  },
-                  {
-                    title: '4. Withdrawal & Payout',
-                    color: '#22d3ee',
-                    body: `• Payouts are made exclusively in USDT on the Binance Smart Chain (BEP20)
-• Processing time: Under 3 minutes after request submission
-• Minimum withdrawal threshold is set and adjustable by admin
-• A platform fee percentage is deducted from each withdrawal
-• Users must provide a valid 0x BSC wallet address
-
-Tasky is not responsible for funds lost due to incorrect wallet addresses or wrong networks provided by the user.`
-                  },
-                  {
-                    title: '5. Anti-Fraud & Security',
-                    color: '#f87171',
-                    body: `• All task submissions are verified server-side before rewards are credited
-• Daily spin and check-in limits are enforced via database-level transaction locks
-• Referral rewards are only granted for unique, verified new users
-• Multiple-account abuse is detected and accounts may be suspended
-• Withdrawal requests are reviewed and processed through secure backend pipelines`
-                  },
-                  {
-                    title: '6. Roadmap',
-                    color: '#a78bfa',
-                    body: `• Q1 2025: Platform launch on Telegram Mini Apps
-• Q2 2025: Task marketplace expansion, multi-language support
-• Q3 2025: Leaderboard & competitive rewards system
-• Q4 2025: TASKY token on-chain deployment on BSC
-• 2026: DEX listing, NFT achievement badges, partner integrations`
-                  },
-                  {
-                    title: '7. Disclaimer',
-                    color: '#94a3b8',
-                    body: `TASKY tokens are utility-based reward points and do not constitute a financial instrument, security, or investment. Tasky makes no guarantees regarding the future value or exchange rate of TASKY tokens. Users participate at their own discretion.`
+                    title: 'Anti-Fraud & Automated Settlement',
+                    body: 'Database-level transaction locking, Telegram suffix checks, and automated on-chain TON Jetton transfers guarantee fair reward distribution.',
                   },
                 ].map((section, i) => (
                   <div key={i}>
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-1 h-4 rounded-full flex-shrink-0" style={{ background: section.color }} />
-                      <h4 className="text-sm font-black text-white">{section.title}</h4>
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed whitespace-pre-line pl-3">{section.body}</p>
+                    <h4 className="text-sm font-bold text-ink mb-1">{section.title}</h4>
+                    <p className="text-xs text-ink-soft leading-relaxed whitespace-pre-line">{section.body}</p>
                   </div>
                 ))}
-                <div className="pb-6" />
               </div>
             </motion.div>
           </motion.div>
@@ -548,10 +548,10 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-8 h-full flex items-center justify-center text-center bg-black">
-          <div className="text-red-500 p-4 border border-red-500 bg-red-900/20 rounded-xl overflow-auto w-full">
-            <h2 className="font-bold mb-2">Profile Render Error:</h2>
-            <pre className="text-xs text-left text-red-300">{this.state.error?.toString()}</pre>
+        <div className="p-8 h-full flex items-center justify-center text-center bg-bg">
+          <div className="text-danger p-4 border border-danger/30 bg-danger-soft rounded-xl overflow-auto w-full max-w-md">
+            <h2 className="font-bold mb-2">Profile Render Error</h2>
+            <pre className="text-xs text-left">{this.state.error?.toString()}</pre>
           </div>
         </div>
       );

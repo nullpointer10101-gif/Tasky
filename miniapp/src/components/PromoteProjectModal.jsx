@@ -1,23 +1,50 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { Rocket, Send, Bot, Globe, Copy, Check, Sparkles, ShieldCheck, AlertCircle, RefreshCw, Zap, CreditCard, ChevronRight, X, ExternalLink, Wallet } from 'lucide-react';
+import {
+  Rocket,
+  Send,
+  Bot,
+  Globe,
+  Copy,
+  Check,
+  ShieldCheck,
+  AlertCircle,
+  RefreshCw,
+  Zap,
+  CreditCard,
+  ChevronRight,
+  X,
+  ExternalLink,
+  Wallet,
+} from 'lucide-react';
 import { useTonConnectUI } from '@tonconnect/ui-react';
 import { useToast } from '../App';
 import { BACKEND_URL } from '../api';
 
 const ADMIN_WALLET = 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
 
-export default function PromoteProjectModal({ isOpen, onClose, userGramBalance = 0, telegramId, onSuccess }) {
-  const { addToast } = useToast();
+export default function PromoteProjectModal({
+  isOpen,
+  onClose,
+  userGramBalance = 0,
+  telegramId,
+  user,
+  onSuccess,
+}) {
+  const { addToast, showToast } = useToast();
+  const notify = addToast || showToast;
   const [tonConnectUI] = useTonConnectUI();
+
+  const resolvedTelegramId = telegramId || user?.telegram_id;
+  const resolvedGramBalance = Number(userGramBalance || user?.gram_balance || 0);
 
   const [step, setStep] = useState('configure'); // 'configure' | 'payment'
   const [promotionType, setPromotionType] = useState('channel'); // 'channel' | 'bot' | 'link'
   const [title, setTitle] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
   const [targetUsers, setTargetUsers] = useState(1000);
-  
+
   const [loading, setLoading] = useState(false);
   const [campaign, setCampaign] = useState(null);
 
@@ -28,19 +55,24 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
 
   // Rate: 500 users = 0.5 GRAM => 0.001 GRAM per user
   const requiredGram = (targetUsers / 500) * 0.5;
-  const canPayInternal = userGramBalance >= requiredGram;
+  const canPayInternal = resolvedGramBalance >= requiredGram;
 
   const handleCreateInvoice = async () => {
     if (!title.trim()) {
-      addToast('Please enter your project title', 'error');
+      notify('Please enter your project title', 'error');
       return;
     }
-    if (!targetUrl.trim() || (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://') && !targetUrl.startsWith('t.me/'))) {
-      addToast('Please enter a valid link (e.g. https://t.me/yourchannel)', 'error');
+    if (
+      !targetUrl.trim() ||
+      (!targetUrl.startsWith('http://') &&
+        !targetUrl.startsWith('https://') &&
+        !targetUrl.startsWith('t.me/'))
+    ) {
+      notify('Please enter a valid link (e.g. https://t.me/yourchannel)', 'error');
       return;
     }
     if (targetUsers < 1000) {
-      addToast('Minimum target is 1,000 users', 'error');
+      notify('Minimum target is 1,000 users', 'error');
       return;
     }
 
@@ -50,12 +82,14 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          telegram_id: telegramId,
+          telegram_id: resolvedTelegramId,
           promotion_type: promotionType,
           title: title.trim(),
-          target_url: targetUrl.trim().startsWith('t.me/') ? `https://${targetUrl.trim()}` : targetUrl.trim(),
-          target_users: targetUsers
-        })
+          target_url: targetUrl.trim().startsWith('t.me/')
+            ? `https://${targetUrl.trim()}`
+            : targetUrl.trim(),
+          target_users: targetUsers,
+        }),
       });
 
       const data = await res.json();
@@ -66,7 +100,7 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
       setCampaign(data.campaign);
       setStep('payment');
     } catch (err) {
-      addToast(err.message, 'error');
+      notify(err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -80,9 +114,9 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          telegram_id: telegramId,
-          campaign_id: campaign.id
-        })
+          telegram_id: resolvedTelegramId,
+          campaign_id: campaign.id,
+        }),
       });
 
       const data = await res.json();
@@ -90,11 +124,11 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
         throw new Error(data.error || 'Payment failed');
       }
 
-      addToast(data.message || 'Campaign launched successfully!', 'success');
+      notify(data.message || 'Campaign launched successfully!', 'success');
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
-      addToast(err.message, 'error');
+      notify(err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -106,15 +140,15 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
     const nanoAmount = Math.round(price * 1e9);
     const memo = campaign.memo;
 
-    // Automatically copy memo to clipboard
     try {
       await navigator.clipboard.writeText(memo);
-      addToast('Memo copied! Opening wallet...', 'info');
-    } catch (e) {}
+      notify('Memo copied! Opening wallet...', 'info');
+    } catch {}
 
-    const tonkeeperUrl = `https://app.tonkeeper.com/transfer/${ADMIN_WALLET}?amount=${nanoAmount}&text=${encodeURIComponent(memo)}`;
+    const tonkeeperUrl = `https://app.tonkeeper.com/transfer/${ADMIN_WALLET}?amount=${nanoAmount}&text=${encodeURIComponent(
+      memo
+    )}`;
 
-    // Try TON Connect UI transaction if connected
     if (tonConnectUI && tonConnectUI.connected) {
       try {
         setLoading(true);
@@ -123,13 +157,13 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
           messages: [
             {
               address: ADMIN_WALLET,
-              amount: nanoAmount.toString()
-            }
-          ]
+              amount: nanoAmount.toString(),
+            },
+          ],
         });
-        addToast('Transaction sent via wallet! Click Verify once confirmed.', 'success');
+        notify('Transaction sent via wallet! Click Verify once confirmed.', 'success');
       } catch (err) {
-        console.warn('[TonConnect] Send transaction cancelled or error, falling back to deep link:', err?.message);
+        console.warn('[TonConnect] fallback to deep link:', err?.message);
         if (window.Telegram?.WebApp?.openLink) {
           window.Telegram.WebApp.openLink(tonkeeperUrl);
         } else {
@@ -139,7 +173,6 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
         setLoading(false);
       }
     } else {
-      // Direct deep link fallback for Tonkeeper / Telegram Wallet
       if (window.Telegram?.WebApp?.openLink) {
         window.Telegram.WebApp.openLink(tonkeeperUrl);
       } else {
@@ -156,9 +189,9 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          telegram_id: telegramId,
-          campaign_id: campaign.id
-        })
+          telegram_id: resolvedTelegramId,
+          campaign_id: campaign.id,
+        }),
       });
 
       const data = await res.json();
@@ -167,14 +200,17 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
       }
 
       if (data.success && data.status === 'active') {
-        addToast(data.message, 'success');
+        notify(data.message, 'success');
         if (onSuccess) onSuccess();
         onClose();
       } else {
-        addToast(data.message || 'Payment not detected yet. Please check your wallet transfer.', 'error');
+        notify(
+          data.message || 'Payment not detected yet. Please check your wallet transfer.',
+          'error'
+        );
       }
     } catch (err) {
-      addToast(err.message, 'error');
+      notify(err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -189,52 +225,53 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
       setCopiedMemo(true);
       setTimeout(() => setCopiedMemo(false), 2000);
     }
-    addToast(`Copied ${type} to clipboard!`, 'info');
+    notify(`Copied ${type} to clipboard!`, 'info');
   };
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm"
+        onClick={onClose}
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 20 }}
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          className="w-full max-w-md bg-[#121420] border border-indigo-500/30 rounded-3xl p-6 text-white shadow-2xl relative overflow-hidden max-h-[90vh] flex flex-col"
+          exit={{ opacity: 0, scale: 0.96, y: 16 }}
+          transition={{ duration: 0.2 }}
+          onClick={(e) => e.stopPropagation()}
+          className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 text-ink shadow-2xl relative overflow-hidden max-h-[90vh] flex flex-col"
         >
-          {/* Background Glow */}
-          <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Close button */}
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+            className="absolute top-5 right-5 p-2 rounded-xl text-ink-faint hover:text-ink hover:bg-surface-soft transition-colors"
+            aria-label="Close"
           >
             <X size={18} />
           </button>
 
           {/* Header */}
-          <div className="flex items-center gap-3 mb-5 shrink-0">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
-              <Rocket size={24} />
+          <div className="flex items-center gap-3 mb-5 shrink-0 pr-8">
+            <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand shrink-0">
+              <Rocket size={20} />
             </div>
             <div>
-              <h2 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
-                Promote Your Project
-              </h2>
-              <p className="text-xs text-indigo-300/80 font-medium">
-                {step === 'configure' ? 'Set up campaign & target users' : 'Complete automatic payment'}
+              <h2 className="font-display text-lg font-bold text-ink">Promote Your Project</h2>
+              <p className="text-xs text-ink-faint">
+                {step === 'configure'
+                  ? 'Configure partner campaign & reach'
+                  : 'Complete instant settlement'}
               </p>
             </div>
           </div>
 
-          {/* Body content scrollable */}
+          {/* Scrollable Body */}
           <div className="overflow-y-auto pr-1 space-y-4 flex-1">
             {step === 'configure' ? (
               <>
-                {/* Type Selection */}
                 <div>
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">
+                  <label className="text-[11px] font-mono font-semibold text-ink-soft uppercase tracking-wider block mb-2">
                     1. Promotion Type
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -252,21 +289,20 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
                           onClick={() => setPromotionType(type.id)}
                           className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all ${
                             active
-                              ? 'bg-indigo-600/20 border-indigo-500 text-indigo-300 shadow-md shadow-indigo-500/20'
-                              : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'
+                              ? 'bg-brand-soft border-brand text-brand'
+                              : 'bg-surface-soft border-border text-ink-soft hover:bg-surface-hover'
                           }`}
                         >
-                          <Icon size={20} className="mb-1" />
-                          <span className="text-xs font-bold">{type.label}</span>
+                          <Icon size={18} className="mb-1" />
+                          <span className="text-xs font-semibold">{type.label}</span>
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Title */}
                 <div>
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+                  <label className="text-[11px] font-mono font-semibold text-ink-soft uppercase tracking-wider block mb-1.5">
                     2. Project Name / Title
                   </label>
                   <input
@@ -274,13 +310,12 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
                     placeholder="e.g. AlphaDrop Daily"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                    className="w-full bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand transition-colors"
                   />
                 </div>
 
-                {/* Target Link */}
                 <div>
-                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+                  <label className="text-[11px] font-mono font-semibold text-ink-soft uppercase tracking-wider block mb-1.5">
                     3. Target Link / URL
                   </label>
                   <input
@@ -288,17 +323,16 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
                     placeholder="https://t.me/yourchannel"
                     value={targetUrl}
                     onChange={(e) => setTargetUrl(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                    className="w-full bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand transition-colors"
                   />
                 </div>
 
-                {/* Target Users / Preset Selector */}
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                      4. Target Members / Users
+                    <label className="text-[11px] font-mono font-semibold text-ink-soft uppercase tracking-wider">
+                      4. Target Members
                     </label>
-                    <span className="text-xs font-black text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                    <span className="text-[11px] font-mono font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded-full border border-brand/20">
                       500 users = 0.5 GRAM
                     </span>
                   </div>
@@ -311,12 +345,14 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
                         onClick={() => setTargetUsers(num)}
                         className={`p-2.5 rounded-xl border text-left transition-all ${
                           targetUsers === num
-                            ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                            : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'
+                            ? 'bg-brand-soft border-brand text-ink'
+                            : 'bg-surface-soft border-border text-ink-soft hover:bg-surface-hover'
                         }`}
                       >
-                        <div className="text-sm font-bold text-white">{num.toLocaleString()} Users</div>
-                        <div className="text-xs font-semibold text-indigo-400">
+                        <div className="text-sm font-semibold text-ink tabular-nums">
+                          {num.toLocaleString()} Users
+                        </div>
+                        <div className="text-xs font-mono font-semibold text-brand tabular-nums">
                           {((num / 500) * 0.5).toFixed(1)} GRAM
                         </div>
                       </button>
@@ -332,133 +368,144 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
                     onChange={(e) => setTargetUsers(parseInt(e.target.value, 10))}
                     className="w-full accent-indigo-500 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[11px] text-gray-500 mt-1 font-mono">
-                    <span>1,000 (Min 1.0 GRAM)</span>
+                  <div className="flex justify-between text-[11px] text-ink-faint mt-1 font-mono tabular-nums">
+                    <span>1,000 (1.0 GRAM)</span>
                     <span>20,000 (20.0 GRAM)</span>
                   </div>
                 </div>
 
-                {/* Price Breakdown Banner */}
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-surface-soft border border-border flex items-center justify-between">
                   <div>
-                    <span className="text-xs text-gray-400 font-medium block">Total Price</span>
-                    <span className="text-2xl font-black text-white">{requiredGram.toFixed(1)} GRAM</span>
+                    <span className="text-xs text-ink-faint block">Total Cost</span>
+                    <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                      {requiredGram.toFixed(1)} GRAM
+                    </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-xs text-indigo-300 font-bold block">{targetUsers.toLocaleString()} Users</span>
-                    <span className="text-[11px] text-gray-400">~0.001 GRAM / user</span>
+                    <span className="text-xs font-semibold text-brand block tabular-nums">
+                      {targetUsers.toLocaleString()} Users
+                    </span>
+                    <span className="text-[11px] font-mono text-ink-faint">0.001 GRAM / user</span>
                   </div>
                 </div>
               </>
             ) : (
-              /* PAYMENT STEP */
               <>
-                {/* Summary Banner */}
-                <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex justify-between items-center">
-                  <div>
-                    <h4 className="font-bold text-white text-sm">{campaign?.title}</h4>
-                    <p className="text-xs text-indigo-300 font-medium">{campaign?.target_users.toLocaleString()} Target Users</p>
+                <div className="p-4 rounded-2xl bg-brand-soft border border-brand/25 flex justify-between items-center">
+                  <div className="min-w-0 pr-2">
+                    <h4 className="font-semibold text-ink text-sm truncate">{campaign?.title}</h4>
+                    <p className="text-xs text-ink-soft font-mono tabular-nums">
+                      {campaign?.target_users.toLocaleString()} Target Users
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-lg font-black text-amber-400">{campaign?.price_gram} GRAM</span>
+                  <div className="text-right shrink-0">
+                    <span className="font-mono text-lg font-bold text-warning tabular-nums">
+                      {campaign?.price_gram} GRAM
+                    </span>
                   </div>
                 </div>
 
-                {/* Option 1: Pay with Vault Balance */}
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Zap size={14} className="text-amber-400" /> Option A: Pay from Vault
+                {/* Option 1 */}
+                <div className="p-4 rounded-2xl bg-surface-soft border border-border space-y-2.5">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                      <Zap size={14} className="text-warning" /> Option A: Vault Balance
                     </span>
-                    <span className="text-xs text-gray-400">
-                      Balance: <strong className="text-white">{parseFloat(userGramBalance || 0).toFixed(4)} GRAM</strong>
+                    <span className="text-xs font-mono text-ink-faint tabular-nums">
+                      Bal: <strong className="text-ink">{resolvedGramBalance.toFixed(4)}</strong>
                     </span>
                   </div>
 
                   <button
+                    type="button"
                     onClick={handlePayInternal}
                     disabled={!canPayInternal || loading}
-                    className={`w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full py-3 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-2 ${
                       canPayInternal
-                        ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-black shadow-lg shadow-amber-500/20'
-                        : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
+                        ? 'bg-warning text-black hover:opacity-95'
+                        : 'bg-surface border border-border text-ink-faint cursor-not-allowed'
                     }`}
                   >
                     {loading ? (
-                      <RefreshCw size={16} className="animate-spin" />
+                      <RefreshCw size={15} className="animate-spin" />
                     ) : canPayInternal ? (
-                      <>⚡ Pay {campaign?.price_gram} GRAM Instantly</>
+                      <>Pay {campaign?.price_gram} GRAM Instantly</>
                     ) : (
                       <>Insufficient Vault Balance</>
                     )}
                   </button>
                 </div>
 
-                {/* Option 2: Pay On-Chain with Wallet & Memo */}
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
-                  <span className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <CreditCard size={14} className="text-indigo-400" /> Option B: Pay On-Chain (TON)
+                {/* Option 2 */}
+                <div className="p-4 rounded-2xl bg-surface-soft border border-border space-y-3">
+                  <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                    <CreditCard size={14} className="text-brand" /> Option B: On-Chain TON
                   </span>
 
-                  {/* Auto-Open Wallet Button */}
                   <button
+                    type="button"
                     onClick={handleAutoOpenWallet}
                     disabled={loading}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-500 via-indigo-600 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-black text-sm shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-2 transition-all group"
+                    className="w-full py-3 rounded-xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-xs flex items-center justify-center gap-2 transition-all"
                   >
-                    <Wallet size={18} className="group-hover:scale-110 transition-transform" />
-                    <span>Pay {campaign?.price_gram} TON via Wallet (Auto-Open)</span>
-                    <ExternalLink size={14} />
+                    <Wallet size={15} />
+                    <span>Pay {campaign?.price_gram} TON via Wallet</span>
+                    <ExternalLink size={13} />
                   </button>
 
-                  {/* Manual Details Fallback */}
-                  <div className="pt-2 border-t border-white/10 space-y-2">
-                    {/* Wallet Address */}
+                  <div className="pt-2 border-t border-border space-y-2">
                     <div>
-                      <label className="text-[11px] text-gray-400 font-semibold block mb-1">Admin Wallet Address</label>
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-gray-300">
+                      <label className="text-[11px] text-ink-faint font-medium block mb-1">
+                        Treasury Wallet Address
+                      </label>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface border border-border text-xs font-mono text-ink-soft">
                         <span className="truncate pr-2">{ADMIN_WALLET}</span>
                         <button
+                          type="button"
                           onClick={() => copyToClipboard(ADMIN_WALLET, 'wallet')}
-                          className="p-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300 transition-colors shrink-0"
+                          className="p-1.5 rounded-lg bg-brand-soft text-brand shrink-0"
                         >
-                          {copiedWallet ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedWallet ? <Check size={13} /> : <Copy size={13} />}
                         </button>
                       </div>
                     </div>
 
-                    {/* Memo Code */}
                     <div>
-                      <label className="text-[11px] text-amber-400 font-bold block mb-1">
-                        Required Deposit Memo / Comment (CRITICAL)
+                      <label className="text-[11px] text-warning font-semibold block mb-1">
+                        Required Memo / Comment
                       </label>
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-mono text-amber-300">
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-warning/10 border border-warning/25 text-xs font-mono text-warning">
                         <span className="font-bold tracking-wider">{campaign?.memo}</span>
                         <button
+                          type="button"
                           onClick={() => copyToClipboard(campaign?.memo, 'memo')}
-                          className="p-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 transition-colors shrink-0"
+                          className="p-1.5 rounded-lg bg-warning/15 text-warning shrink-0"
                         >
-                          {copiedMemo ? <Check size={14} /> : <Copy size={14} />}
+                          {copiedMemo ? <Check size={13} /> : <Copy size={13} />}
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-200 flex items-start gap-2">
-                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                    <span>Send <strong>{campaign?.price_gram} TON/GRAM</strong> with the exact Memo code in your transfer comment!</span>
+                  <div className="p-2.5 rounded-xl bg-warning/10 border border-warning/20 text-[11px] text-ink-soft flex items-start gap-2">
+                    <AlertCircle size={14} className="text-warning shrink-0 mt-0.5" />
+                    <span>
+                      Send <strong className="text-ink">{campaign?.price_gram} TON/GRAM</strong> with
+                      the exact Memo above.
+                    </span>
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleVerifyOnchain}
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2"
+                    className="w-full py-3 rounded-xl bg-surface border border-border-strong hover:bg-surface-hover text-ink font-semibold text-xs transition-all flex items-center justify-center gap-2"
                   >
                     {loading ? (
-                      <RefreshCw size={16} className="animate-spin" />
+                      <RefreshCw size={15} className="animate-spin" />
                     ) : (
                       <>
-                        <ShieldCheck size={16} /> Verify On-Chain Payment
+                        <ShieldCheck size={15} className="text-success" /> Verify On-Chain Payment
                       </>
                     )}
                   </button>
@@ -467,22 +514,30 @@ export default function PromoteProjectModal({ isOpen, onClose, userGramBalance =
             )}
           </div>
 
-          {/* Footer Actions */}
-          <div className="pt-4 mt-2 border-t border-white/10 shrink-0">
+          {/* Footer */}
+          <div className="pt-4 mt-2 border-t border-border shrink-0">
             {step === 'configure' ? (
               <button
+                type="button"
                 onClick={handleCreateInvoice}
                 disabled={loading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold text-sm transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm transition-all flex items-center justify-center gap-2"
               >
-                {loading ? <RefreshCw size={16} className="animate-spin" /> : <>Continue to Payment <ChevronRight size={16} /></>}
+                {loading ? (
+                  <RefreshCw size={16} className="animate-spin" />
+                ) : (
+                  <>
+                    Continue to Payment <ChevronRight size={16} />
+                  </>
+                )}
               </button>
             ) : (
               <button
+                type="button"
                 onClick={() => setStep('configure')}
-                className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 text-xs font-bold transition-colors"
+                className="w-full py-2.5 rounded-xl bg-surface-soft border border-border hover:bg-surface-hover text-ink-soft text-xs font-semibold transition-colors"
               >
-                ← Back to Campaign Details
+                Back to Campaign Details
               </button>
             )}
           </div>

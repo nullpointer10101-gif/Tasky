@@ -1,9 +1,25 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Coins, Wallet, CheckCircle2, Clock, AlertCircle, Loader2, Sparkles, 
-  Play, Lock, ArrowUpRight, Gem, Wifi, Trophy, Copy, RefreshCw, 
-  ShieldCheck, Flame, ExternalLink, X, ChevronRight, Check, Users
+import {
+  Coins,
+  Wallet,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Loader2,
+  Sparkles,
+  Play,
+  Lock,
+  Gem,
+  Trophy,
+  Copy,
+  RefreshCw,
+  ShieldCheck,
+  Flame,
+  ExternalLink,
+  X,
+  Check,
+  Users,
 } from 'lucide-react';
 import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
 import { useToast } from '../App';
@@ -11,42 +27,18 @@ import { getGramStatus, claimGramReward, watchGramAd, startWatchGramAd, verifyGr
 import triggerConfetti from '../confetti';
 import { showRewardedAd, prefetchGramAd } from '../adUtils';
 import Card from '../components/Card';
+import Button from '../components/Button';
 
 const SUFFIX = '| Tasky 🐾';
 
-function getAdsLeft(count, total = 50) {
-  const left = Math.max(0, total - count);
-  if (count >= total) return null;
-  if (left <= 1) return { text: '🏆 1 AD LEFT!', urgency: 'ultra' };
-  if (left <= 3) return { text: `⭐ Only ${left} ads left!`, urgency: 'high' };
-  if (left <= 5) return { text: `🎯 ${left} ads left — almost there!`, urgency: 'medium' };
-  if (left <= 10) return { text: `🚀 ${left} ads left — keep going!`, urgency: 'normal' };
-  return { text: `⚡ ${left} ads remaining`, urgency: 'low' };
-}
-
-function getProgressColor(count, total = 50) {
-  const pct = (count / total) * 100;
-  if (pct >= 100) return 'from-emerald-400 to-teal-400';
-  if (pct >= 80) return 'from-pink-400 to-rose-500';
-  if (pct >= 60) return 'from-violet-400 to-purple-500';
-  if (pct >= 40) return 'from-cyan-400 to-blue-500';
-  if (pct >= 20) return 'from-yellow-400 to-amber-500';
-  return 'from-indigo-400 to-purple-500';
-}
-
-export default function Gram({ user, refreshUser, navigate }) {
+export default function Gram({ user, refreshUser }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWatchingAd, setIsWatchingAd] = useState(false);
-  const [watchingProvider, setWatchingProvider] = useState(null); // 'adexium' | null
-  const [adLoadingStage, setAdLoadingStage] = useState(0);
   const adStageTimerRef = useRef(null);
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showCompletionBurst, setShowCompletionBurst] = useState(false);
   const [claimCountdown, setClaimCountdown] = useState('');
-  const [milestoneToast, setMilestoneToast] = useState(null);
-  const [adPulse, setAdPulse] = useState(false);
   const [streakCount, setStreakCount] = useState(0);
   const [rewardCelebration, setRewardCelebration] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -56,7 +48,7 @@ export default function Gram({ user, refreshUser, navigate }) {
   const refLink = `https://t.me/TaskyAppbot?start=${refCode}`;
 
   const handleShareReferral = () => {
-    const text = encodeURIComponent("🚀 Join Tasky & claim free 0.02 GRAM daily directly to your TON wallet! Tap below to start now 💎");
+    const text = encodeURIComponent('Join Tasky & claim free 0.02 GRAM daily directly to your TON wallet!');
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${text}`;
     if (window.Telegram?.WebApp?.openTelegramLink) {
       window.Telegram.WebApp.openTelegramLink(shareUrl);
@@ -66,59 +58,63 @@ export default function Gram({ user, refreshUser, navigate }) {
   };
 
   const handleCopyReferral = () => {
-    navigator.clipboard.writeText(refLink).then(() => {
-      setCopiedRef(true);
-      showToast('Referral link copied!', 'success');
-      setTimeout(() => setCopiedRef(false), 2500);
-    }).catch(() => showToast('Failed to copy link', 'error'));
+    navigator.clipboard
+      .writeText(refLink)
+      .then(() => {
+        setCopiedRef(true);
+        showToast('Referral link copied!', 'success');
+        setTimeout(() => setCopiedRef(false), 2500);
+      })
+      .catch(() => showToast('Failed to copy link', 'error'));
   };
 
-  // ── NAME SUFFIX STATE ──
   const [suffixOk, setSuffixOk] = useState(false);
   const [suffixChecking, setSuffixChecking] = useState(false);
   const [suffixCopied, setSuffixCopied] = useState(false);
   const [suffixError, setSuffixError] = useState('');
   const [showSuffixErrorModal, setShowSuffixErrorModal] = useState(false);
 
-  const checkSuffix = useCallback(async (silent = false) => {
-    if (!user?.telegram_id) return false;
-    setSuffixChecking(true);
-    if (!silent) setSuffixError('');
-    try {
-      const { data, error } = await verifyGramSuffix(user.telegram_id);
-      if (error) {
-        setSuffixOk(false);
-        if (!silent) setSuffixError(error);
-        return false;
-      }
-      const ok = !!data?.has_suffix;
-      setSuffixOk(ok);
-      if (!silent) {
-        if (ok) {
-          showToast('✅ Name suffix confirmed! Ready to claim.', 'success');
-        } else {
-          setSuffixError("Suffix not found in your Telegram name. Please add '| Tasky 🐾' to the end of your name in Telegram Settings.");
+  const checkSuffix = useCallback(
+    async (silent = false) => {
+      if (!user?.telegram_id) return false;
+      setSuffixChecking(true);
+      if (!silent) setSuffixError('');
+      try {
+        const { data, error } = await verifyGramSuffix(user.telegram_id);
+        if (error) {
+          setSuffixOk(false);
+          if (!silent) setSuffixError(error);
+          return false;
         }
+        const ok = !!data?.has_suffix;
+        setSuffixOk(ok);
+        if (!silent) {
+          if (ok) showToast('Name suffix confirmed! Ready to claim.', 'success');
+          else setSuffixError("Suffix not found in your Telegram name. Please add '| Tasky 🐾' to the end of your name.");
+        }
+        return ok;
+      } catch {
+        setSuffixOk(false);
+        if (!silent) setSuffixError('Could not verify name. Please try again.');
+        return false;
+      } finally {
+        setSuffixChecking(false);
       }
-      return ok;
-    } catch (e) {
-      setSuffixOk(false);
-      if (!silent) setSuffixError('Could not verify name. Please try again.');
-      return false;
-    } finally {
-      setSuffixChecking(false);
-    }
-  }, [user?.telegram_id]);
+    },
+    [user?.telegram_id]
+  );
 
-  useEffect(() => { checkSuffix(true); }, [checkSuffix]);
-  useEffect(() => { prefetchGramAd(); }, []);
+  useEffect(() => {
+    checkSuffix(true);
+  }, [checkSuffix]);
+  useEffect(() => {
+    prefetchGramAd();
+  }, []);
 
-  // Safety auto-unfreeze timer if ad network hangs indefinitely
   useEffect(() => {
     if (!isWatchingAd) return;
     const t = setTimeout(() => {
       setIsWatchingAd(false);
-      setWatchingProvider(null);
       showToast('Ad session ended. Tap to try again.', 'info');
     }, 80000);
     return () => clearTimeout(t);
@@ -127,10 +123,13 @@ export default function Gram({ user, refreshUser, navigate }) {
   const recheckName = useCallback(() => checkSuffix(false), [checkSuffix]);
 
   const copySuffix = () => {
-    navigator.clipboard.writeText(SUFFIX).then(() => {
-      setSuffixCopied(true);
-      setTimeout(() => setSuffixCopied(false), 2500);
-    }).catch(() => showToast('Copy failed – paste manually: | Tasky 🐾', 'error'));
+    navigator.clipboard
+      .writeText(SUFFIX)
+      .then(() => {
+        setSuffixCopied(true);
+        setTimeout(() => setSuffixCopied(false), 2500);
+      })
+      .catch(() => showToast('Copy failed – paste manually: | Tasky 🐾', 'error'));
   };
 
   const tonAddress = useTonAddress();
@@ -155,26 +154,20 @@ export default function Gram({ user, refreshUser, navigate }) {
 
   const reqAdexium = 50;
   const totalAdsNeeded = 50;
-
   const currentAdexium = Math.min(reqAdexium, status?.adexium_ads_watched_today ?? status?.monetag_ads_watched_today ?? 0);
-  const totalCount = currentAdexium;
-  const isReadyToClaim = currentAdexium >= reqAdexium;
 
-  // Countdown timer for 24h reset
   useEffect(() => {
     const claimTimeStr = status?.last_claim_time || status?.recent_claim?.requested_at;
     if (!status?.claimed_in_last_24h || !claimTimeStr) {
       setClaimCountdown('');
       return;
     }
-    // Use a ref so the interval callback can clear itself when the countdown expires
     let intervalId;
     const updateTimer = () => {
       const claimTime = new Date(claimTimeStr).getTime();
       const unlockTime = claimTime + 24 * 60 * 60 * 1000;
       const diff = unlockTime - Date.now();
       if (diff <= 0) {
-        // Stop the interval FIRST — prevents fetchStatus() being called every second
         clearInterval(intervalId);
         setClaimCountdown('');
         fetchStatus();
@@ -182,7 +175,7 @@ export default function Gram({ user, refreshUser, navigate }) {
         const h = Math.floor(diff / (1000 * 60 * 60));
         const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
         const s = Math.floor((diff % (1000 * 60)) / 1000);
-        setClaimCountdown(`${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`);
+        setClaimCountdown(`${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`);
       }
     };
     updateTimer();
@@ -194,28 +187,20 @@ export default function Gram({ user, refreshUser, navigate }) {
     if (status?.last_ad_time) {
       const secs = (Date.now() - new Date(status.last_ad_time).getTime()) / 1000;
       if (secs < 1) {
-        showToast(`Wait a second before next ad.`, 'info');
+        showToast('Wait a second before next ad.', 'info');
         return;
       }
     }
 
     if (currentAdexium >= reqAdexium) {
-      showToast(`You have already completed all ${reqAdexium} Adexium ads today!`, 'info');
+      showToast(`You have already completed all ${reqAdexium} ads today!`, 'info');
       return;
     }
 
     setIsWatchingAd(true);
-    setWatchingProvider('adexium');
-    setAdLoadingStage(1);
-
     try {
-      try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('medium'); } catch(e){}
-      
-      // Start server session token in background (zero UI latency)
       const startPromise = startWatchGramAd(user?.telegram_id, 'adexium').catch(() => null);
-
       const adResult = await showRewardedAd('adexium');
-
       if (!adResult.success) {
         showToast(adResult.error || 'You must watch the entire ad to get progress.', 'error');
         return;
@@ -223,7 +208,6 @@ export default function Gram({ user, refreshUser, navigate }) {
 
       const startRes = await startPromise;
       const sessionToken = startRes?.data?.session_token || null;
-
       const networkName = adResult.network === 'miniads' ? 'Mini Ads' : adResult.network === 'gigapub' ? 'GigaPub' : 'Adexium';
 
       const res = await watchGramAd(user?.telegram_id, adResult.network || 'adexium', sessionToken);
@@ -233,52 +217,23 @@ export default function Gram({ user, refreshUser, navigate }) {
       if (resError) {
         showToast(resError, 'error');
       } else {
-        showToast(`✅ +1 Ad Verified via ${networkName}!`, 'success');
+        showToast(`+1 Ad Verified via ${networkName}!`, 'success');
         const newCount = (status?.ads_watched_today || 0) + 1;
         const newStreak = streakCount + 1;
         setStreakCount(newStreak);
 
-        const serverAdexium = resPayload?.adexium_ads_watched_today !== undefined ? resPayload?.adexium_ads_watched_today : resPayload?.monetag_ads_watched_today;
-        const serverTotal = resPayload?.ads_watched_today;
-
-        setStatus(prev => {
-          if (!prev) return prev;
-          const updatedAdexium = serverAdexium !== undefined 
-            ? serverAdexium 
-            : (prev.adexium_ads_watched_today || prev.monetag_ads_watched_today || 0) + 1;
-          return {
-            ...prev,
-            ads_watched_today: serverTotal || newCount,
-            adexium_ads_watched_today: updatedAdexium,
-            monetag_ads_watched_today: updatedAdexium,
-            last_ad_time: new Date().toISOString()
-          };
-        });
-        
-        try { 
-          window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success'); 
-          window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('heavy');
-        } catch(e){}
-
+        const serverAdexium =
+          resPayload?.adexium_ads_watched_today !== undefined
+            ? resPayload?.adexium_ads_watched_today
+            : resPayload?.monetag_ads_watched_today;
         const updatedAdexium = serverAdexium !== undefined ? serverAdexium : currentAdexium + 1;
         const isComplete = updatedAdexium >= reqAdexium;
 
         if (isComplete) {
-          setShowCompletionBurst(true);
-          triggerConfetti({ particleCount: 250, spread: 120, origin: { y: 0.5 } });
+          triggerConfetti({ particleCount: 200, spread: 100, origin: { y: 0.5 } });
         } else {
-          triggerConfetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
+          triggerConfetti({ particleCount: 60, spread: 60, origin: { y: 0.65 } });
         }
-
-        const getEncouragement = (cnt, strk) => {
-          if (isComplete) return `🏆 ${totalAdsNeeded}/${totalAdsNeeded} MAX REACHED! 0.02 GRAM is ready to claim!`;
-          if (cnt >= Math.floor(totalAdsNeeded * 0.85)) return `⚡ ALMOST THERE! Only ${totalAdsNeeded - cnt} ads left!`;
-          if (cnt >= Math.floor(totalAdsNeeded * 0.65)) return `🔥 Final Stretch! ${totalAdsNeeded - cnt} remaining!`;
-          if (cnt >= Math.floor(totalAdsNeeded * 0.50)) return `💎 HALFWAY MILESTONE! Big rewards getting closer!`;
-          if (cnt >= 15) return `🚀 Unstoppable! ${cnt} ads validated! Keep rolling!`;
-          if (cnt >= 5) return `⚡ Great rhythm! ${strk} in a row streak active!`;
-          return `🌱 +1 Ad Validated via ${networkName}! Keep rolling towards 0.02 GRAM!`;
-        };
 
         setRewardCelebration({
           count: newCount,
@@ -286,23 +241,19 @@ export default function Gram({ user, refreshUser, navigate }) {
           pct: Math.min(100, Math.round((updatedAdexium / totalAdsNeeded) * 100)),
           streak: newStreak,
           network: networkName,
-          message: getEncouragement(updatedAdexium, newStreak)
+          message: isComplete
+            ? `${totalAdsNeeded}/${totalAdsNeeded} reached! 0.02 GRAM is ready to claim.`
+            : `${updatedAdexium} ads completed — ${totalAdsNeeded - updatedAdexium} remaining.`,
         });
 
         await fetchStatus();
         if (refreshUser) refreshUser();
       }
-    } catch (err) {
+    } catch {
       showToast('Failed to log ad completion', 'error');
     } finally {
-      if (Array.isArray(adStageTimerRef.current)) {
-        adStageTimerRef.current.forEach(clearTimeout);
-      } else if (adStageTimerRef.current) {
-        clearTimeout(adStageTimerRef.current);
-      }
+      if (Array.isArray(adStageTimerRef.current)) adStageTimerRef.current.forEach(clearTimeout);
       setIsWatchingAd(false);
-      setWatchingProvider(null);
-      setAdLoadingStage(0);
     }
   };
 
@@ -311,32 +262,30 @@ export default function Gram({ user, refreshUser, navigate }) {
     setSuffixError('');
     try {
       if (status?.requires_referrals && !status?.referral_requirement_met) {
-        showToast(`Invite at least 2 friends to unlock your 0.02 GRAM reward! (${status?.total_referrals || 0}/2 invited)`, 'error');
-        try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error'); } catch(e){}
+        showToast(
+          `Invite at least 2 friends to unlock your 0.02 GRAM reward! (${status?.total_referrals || 0}/2 invited)`,
+          'error'
+        );
         setIsSubmitting(false);
         return;
       }
 
       const ok = await checkSuffix(true);
       if (!ok) {
-        setSuffixError("Suffix not found in your Telegram Last Name. Please make sure to add '| Tasky 🐾' to the end of your name.");
+        setSuffixError("Suffix not found in your Telegram name. Please add '| Tasky 🐾' to the end of your name.");
         setShowSuffixErrorModal(true);
-        try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error'); } catch(e){}
         return;
       }
       const targetWallet = tonAddress || status?.gram_wallet_address || user?.wallet_address || '';
       const { data, error } = await claimGramReward(user?.telegram_id || '123456', targetWallet);
       if (error) {
         showToast(error, 'error');
-        try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error'); } catch(e){}
       } else if (data?.success) {
-        try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success'); } catch(e){}
         triggerConfetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
         setShowSuccessModal(true);
-        setShowCompletionBurst(false);
         fetchStatus();
       }
-    } catch (err) {
+    } catch {
       showToast('Connection error. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
@@ -344,611 +293,293 @@ export default function Gram({ user, refreshUser, navigate }) {
   };
 
   const adexiumCount = Math.min(reqAdexium, status?.adexium_ads_watched_today ?? status?.monetag_ads_watched_today ?? 0);
-  const count = adexiumCount;
   const isQuestFinished = adexiumCount >= reqAdexium;
-  const pct = Math.min(100, (count / totalAdsNeeded) * 100);
-  const adsLeft = getAdsLeft(count, totalAdsNeeded);
-  const progressColor = getProgressColor(count, totalAdsNeeded);
-
+  const pct = Math.min(100, (adexiumCount / totalAdsNeeded) * 100);
   const claimsHistory = status?.claims_history || (status?.recent_claim ? [status.recent_claim] : []);
 
   if (loading) {
     return (
-      <div className="p-4 md:p-10 h-full flex flex-col items-center justify-center min-h-[70vh]">
-        <Loader2 size={36} className="animate-spin text-amber-500" />
+      <div className="p-10 flex items-center justify-center min-h-[60vh]">
+        <Loader2 size={28} className="animate-spin text-brand" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 space-y-5 pb-24 min-h-full relative max-w-md mx-auto">
-      {/* ── HEADER ── */}
-      <div className="text-center space-y-1">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-black uppercase tracking-wider mb-1">
-          <Gem size={14} className="text-emerald-400" /> Daily Sponsor Quest
+    <div className="p-4 md:p-6 space-y-5 pb-24 md:pb-10">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-success">
+            Daily Sponsor Quest
+          </span>
+          <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
+            50-Ad GRAM Quest
+          </h1>
+          <p className="text-xs text-ink-soft mt-0.5">
+            Complete 50 daily sponsor ads to unlock an automated 0.02 GRAM payout on TON.
+          </p>
         </div>
-        <h1 className="text-2xl font-black text-white tracking-tight flex items-center justify-center gap-2">
-          <Coins className="text-amber-400" /> Gram Daily Ads
-        </h1>
-        <p className="text-xs text-indigo-300 font-bold max-w-xs mx-auto leading-relaxed">
-          Watch 50 sponsor ads daily (Adexium) and receive <span className="text-emerald-400 font-black">0.02 GRAM</span> directly to your wallet!
-        </p>
+
+        {/* Linked Wallet Pill */}
+        {status?.gram_wallet_address ? (
+          <div className="inline-flex items-center gap-2.5 bg-surface border border-border rounded-xl px-3.5 py-2">
+            <Wallet size={15} className="text-success" />
+            <span className="font-mono text-xs font-semibold text-ink">
+              {status.gram_wallet_address.slice(0, 6)}...{status.gram_wallet_address.slice(-4)}
+            </span>
+            <span className="text-[10px] font-mono font-bold bg-success-soft text-success px-2 py-0.5 rounded-full">
+              Auto Payout
+            </span>
+          </div>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={() => tonConnectUI.openModal()}>
+            <Wallet size={14} /> Connect TON Wallet
+          </Button>
+        )}
       </div>
 
-
-      {/* ── LINKED WALLET STATUS ── */}
-      {status?.gram_wallet_address ? (
-        <div className="bg-gradient-to-r from-[#130d29] to-[#1a1236] border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between shadow-[0_0_20px_rgba(16,185,129,0.06)]">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400 border border-emerald-500/30">
-              <Wallet size={16} />
-            </div>
-            <div>
-              <p className="text-[10px] text-emerald-400 font-black uppercase tracking-wider leading-none mb-1">Destination Wallet</p>
-              <p className="text-xs font-mono font-black text-white/90 break-all select-all">
-                {status.gram_wallet_address.substring(0, 8)}...{status.gram_wallet_address.substring(status.gram_wallet_address.length - 6)}
-              </p>
-            </div>
-          </div>
-          <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-lg border border-emerald-500/30 flex items-center gap-1">
-            <Check size={10} /> Auto Payout
-          </span>
-        </div>
-      ) : (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400">
-              <AlertCircle size={16} />
-            </div>
-            <div>
-              <p className="text-[10px] text-red-400 font-black uppercase tracking-wider leading-none mb-1">Wallet Disconnected</p>
-              <p className="text-xs font-bold text-red-300">Connect your TON wallet to receive GRAM payouts.</p>
-            </div>
-          </div>
-          <button 
-            onClick={() => { try { tonConnectUI.openModal(); } catch(e){} }}
-            className="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-300 border border-red-500/30 text-xs font-black uppercase hover:bg-red-500/30 transition-colors"
-          >
-            Connect
-          </button>
-        </div>
-      )}
-
-      {/* ── MAIN QUEST & PROGRESS CARD ── */}
-      {claimCountdown ? (
-        /* Already claimed — show countdown */
-        <Card className="p-6 relative overflow-hidden bg-gradient-to-b from-[#180f33]/95 to-[#0a051d]/95 border border-amber-500/20 shadow-[0_0_30px_rgba(245,158,11,0.08)] text-center space-y-4">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 blur-[40px] rounded-full pointer-events-none" />
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.1)]">
-            <Lock size={28} className="animate-pulse" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-white uppercase tracking-tight">Next Reward Unlocks In</h2>
-            <p className="text-xs text-amber-300/80 font-bold uppercase mt-0.5">Daily quota completed</p>
-          </div>
-          <div className="bg-black/50 rounded-2xl p-4 border border-white/10 font-mono text-3xl font-black text-amber-400 tracking-widest shadow-inner">
-            {claimCountdown}
-          </div>
-          <p className="text-[11.5px] text-white/60 font-bold leading-normal px-2">
-            🎉 You completed all 50 ads and claimed your 0.02 GRAM daily reward! Next quest opens in 24 hours.
-          </p>
-        </Card>
-      ) : (
-        <Card className="p-5 relative overflow-hidden bg-gradient-to-b from-[#180f33]/95 to-[#0a051d]/95 border border-amber-500/20 shadow-[0_0_30px_rgba(245,158,11,0.06)]">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 blur-[50px] rounded-full pointer-events-none" />
-
-          <div className="flex flex-col items-center text-center space-y-4">
-            {/* Quest Icon */}
-            <motion.div
-              animate={adPulse ? { scale: [1, 1.3, 1], rotate: [0, 10, -10, 0] } : {}}
-              transition={{ duration: 0.5 }}
-              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(245,158,11,0.3)] border border-amber-300/30 ${isQuestFinished ? 'bg-gradient-to-br from-emerald-400 to-teal-500' : 'bg-gradient-to-br from-amber-400 to-yellow-600'}`}
-            >
-              {isQuestFinished ? <Trophy size={28} className="text-white" /> : <Coins size={28} className="text-white" />}
-            </motion.div>
-
-            <div>
-              <h2 className="text-xl font-black text-white uppercase tracking-tight">Daily Quest</h2>
-              <p className="text-xs text-amber-300 font-bold tracking-wider uppercase mt-0.5">0.02 GRAM Reward Pool</p>
-            </div>
-
-            {/* Combined Progress Block */}
-            <div className="w-full bg-black/40 rounded-2xl p-4 border border-white/5 space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-bold text-white/50 text-xs">Total Quest Progress</span>
-                <motion.span
-                  key={count}
-                  initial={{ scale: 1.4, color: '#facc15' }}
-                  animate={{ scale: 1, color: '#f59e0b' }}
-                  transition={{ duration: 0.4 }}
-                  className="font-black text-amber-400 text-lg leading-none"
-                >
-                  {count}<span className="text-xs text-white/40 font-bold"> / {totalAdsNeeded}</span>
-                </motion.span>
+      {/* Main Quest Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7">
+          {claimCountdown ? (
+            <Card padding="p-6" className="text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-warning-soft border border-warning/25 text-warning flex items-center justify-center mx-auto">
+                <Lock size={24} />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-bold text-ink">Daily Quota Completed</h2>
+                <p className="text-xs text-ink-soft mt-0.5">Next 0.02 GRAM quest unlocks in</p>
+              </div>
+              <div className="bg-surface-soft border border-border rounded-2xl py-4 px-6 font-mono text-3xl font-bold text-ink tabular-nums">
+                {claimCountdown}
+              </div>
+            </Card>
+          ) : (
+            <Card padding="p-5" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${
+                      isQuestFinished ? 'bg-success-soft border-success/25 text-success' : 'bg-brand-soft border-brand/25 text-brand-ink'
+                    }`}
+                  >
+                    {isQuestFinished ? <Trophy size={20} /> : <Coins size={20} />}
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-ink">Daily Quest Progress</h2>
+                    <p className="text-xs text-ink-soft">Reward: 0.02 GRAM</p>
+                  </div>
+                </div>
+                <span className="font-mono text-lg font-bold text-ink tabular-nums">
+                  {adexiumCount} <span className="text-xs text-ink-soft">/ {totalAdsNeeded}</span>
+                </span>
               </div>
 
-              {/* Progress bar */}
-              <div className="w-full bg-white/5 h-3.5 rounded-full overflow-hidden p-0.5 border border-white/5 relative">
+              <div className="w-full h-3 bg-surface-soft rounded-full overflow-hidden border border-border">
                 <motion.div
-                  className={`bg-gradient-to-r ${progressColor} h-full rounded-full shadow-sm`}
+                  className={`h-full rounded-full ${isQuestFinished ? 'bg-success' : 'bg-brand'}`}
                   animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.6, ease: 'easeOut' }}
+                  transition={{ duration: 0.5 }}
                 />
               </div>
 
-              {/* Status text */}
-              <AnimatePresence mode="wait">
-                {!isQuestFinished && adsLeft ? (
-                  <motion.p
-                    key={adsLeft.text}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    className={`text-sm font-black text-center leading-tight ${
-                      adsLeft.urgency === 'ultra' ? 'text-emerald-300 animate-pulse' :
-                      adsLeft.urgency === 'high' ? 'text-pink-400' :
-                      adsLeft.urgency === 'medium' ? 'text-violet-400' :
-                      'text-amber-300'
-                    }`}
+              <div className="flex justify-between items-center px-1">
+                {[10, 20, 30, 40, 50].map((m) => (
+                  <span
+                    key={m}
+                    className={`font-mono text-[10px] font-bold ${adexiumCount >= m ? 'text-success' : 'text-ink-faint'}`}
                   >
-                    {adsLeft.text}
-                  </motion.p>
-                ) : isQuestFinished ? (
-                  <motion.p
-                    key="complete"
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="text-sm font-black text-emerald-400 flex items-center justify-center gap-1.5 animate-pulse"
-                  >
-                    🎉 QUEST COMPLETE! Claim your 0.02 GRAM below!
-                  </motion.p>
-                ) : null}
-              </AnimatePresence>
-
-              {/* Milestone dots */}
-              <div className="flex justify-between items-center px-1 pt-1">
-                {[5, 10, 20, 30, 40].map(m => (
-                  <div key={m} className="flex flex-col items-center gap-0.5">
-                    <div className={`w-2 h-2 rounded-full transition-all duration-500 ${count >= m ? 'bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.8)]' : 'bg-white/10'}`} />
-                    <span className={`text-[8px] font-black ${count >= m ? 'text-amber-400' : 'text-white/20'}`}>{m}</span>
-                  </div>
+                    {m}
+                  </span>
                 ))}
               </div>
 
-              {/* Adexium guideline */}
-              <div className="w-full bg-cyan-500/10 border border-cyan-500/20 rounded-xl p-3 text-left flex items-start gap-2.5">
-                <Sparkles size={16} className="text-cyan-400 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <p className="text-[11px] font-black text-cyan-300 uppercase tracking-wide">
-                    Daily Adexium Quest
-                  </p>
-                  <p className="text-[10.5px] text-white/80 font-semibold leading-relaxed">
-                    Watch <strong className="text-cyan-300">50 Adexium Ads</strong> to unlock your daily 0.02 GRAM claim directly to your wallet.
-                  </p>
+              {!isQuestFinished ? (
+                <Button variant="primary" className="w-full py-3.5" onClick={handleWatchAd} disabled={isWatchingAd}>
+                  {isWatchingAd ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" /> Opening Sponsor Ad...
+                    </>
+                  ) : (
+                    <>
+                      <Play size={15} /> Watch Ad ({reqAdexium - adexiumCount} Left)
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <div className="space-y-3 pt-1">
+                  {!suffixOk && (
+                    <div className="bg-warning-soft border border-warning/25 rounded-2xl p-4 space-y-2.5">
+                      <p className="text-xs font-bold text-warning">Add | Tasky 🐾 to your Telegram Name before claiming</p>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 bg-surface border border-border rounded-xl px-3 py-2 flex items-center justify-between">
+                          <span className="font-mono text-xs font-bold text-ink">{SUFFIX}</span>
+                          <button onClick={copySuffix} className="text-xs font-semibold text-brand-ink">
+                            {suffixCopied ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                        <Button variant="secondary" size="sm" onClick={recheckName} disabled={suffixChecking}>
+                          {suffixChecking ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Recheck
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {status?.requires_referrals && !status?.referral_requirement_met && (
+                    <div className="bg-warning-soft border border-warning/25 rounded-2xl p-4 space-y-2.5">
+                      <p className="text-xs font-bold text-warning">
+                        1-Time Verification: Invite 2 friends ({status?.total_referrals || 0}/2)
+                      </p>
+                      <div className="flex gap-2">
+                        <Button variant="primary" size="sm" className="flex-1" onClick={handleShareReferral}>
+                          <Users size={13} /> Invite Friends
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={handleCopyReferral}>
+                          {copiedRef ? <Check size={13} /> : <Copy size={13} />}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  <Button
+                    variant="emerald"
+                    className="w-full py-3.5"
+                    onClick={handleClaim}
+                    disabled={
+                      !isWalletConnected ||
+                      isSubmitting ||
+                      !suffixOk ||
+                      (status?.requires_referrals && !status?.referral_requirement_met)
+                    }
+                  >
+                    {isSubmitting
+                      ? 'Processing Claim...'
+                      : !isWalletConnected
+                      ? 'Connect TON Wallet First'
+                      : !suffixOk
+                      ? 'Add | Tasky 🐾 Suffix Above'
+                      : status?.requires_referrals && !status?.referral_requirement_met
+                      ? 'Complete 2-Friend Verification Above'
+                      : 'Claim 0.02 GRAM Now'}
+                  </Button>
                 </div>
-              </div>
+              )}
+            </Card>
+          )}
+        </div>
+
+        {/* Right Column: History & Rules */}
+        <div className="lg:col-span-5 space-y-4">
+          <Card padding="p-5" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-ink">Claim History</h3>
+              <span className="font-mono text-[10px] text-ink-soft">Daily 0.02 GRAM</span>
             </div>
 
-            {/* ── ADEXIUM ACTION CARD ── */}
-            {!isQuestFinished && (
-              <div className="w-full space-y-3 pt-1 text-left">
-                <div className={`p-4 rounded-2xl border transition-all ${
-                  adexiumCount >= reqAdexium 
-                    ? 'bg-cyan-950/25 border-emerald-500/40' 
-                    : 'bg-gradient-to-r from-cyan-950/40 to-[#0b1f33]/70 border-cyan-400/50 shadow-[0_0_20px_rgba(6,182,212,0.2)]'
-                }`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-400 font-black text-xs flex items-center justify-center border border-cyan-500/40 shadow-sm">
-                        <Play size={10} fill="currentColor" />
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-black text-white uppercase tracking-wider">Adexium Ads</p>
-                          {adexiumCount < reqAdexium ? (
-                            <span className="text-[8.5px] bg-cyan-500 text-slate-950 font-black px-1.5 py-0.5 rounded uppercase">Daily Sponsor</span>
-                          ) : (
-                            <span className="text-[8.5px] bg-emerald-500/20 text-emerald-400 font-black px-1.5 py-0.5 rounded border border-emerald-500/30 uppercase">Done ✓</span>
-                          )}
-                        </div>
-                        <p className="text-[9.5px] text-cyan-200/60 font-bold">Watch 50 ads to claim 0.02 GRAM</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className={`text-xs font-black ${adexiumCount >= reqAdexium ? 'text-emerald-400' : 'text-cyan-300'}`}>
-                        {adexiumCount} <span className="text-[10px] text-white/40 font-normal">/ {reqAdexium}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden mb-3 border border-white/5">
-                    <div 
-                      className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, (adexiumCount / reqAdexium) * 100)}%` }}
-                    />
-                  </div>
-
-                  {adexiumCount >= reqAdexium ? (
-                    <div className="w-full py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5">
-                      <CheckCircle2 size={14} /> Adexium Completed ({reqAdexium}/{reqAdexium}) ✓
-                    </div>
-                  ) : (
-                    <motion.button
-                      onClick={() => handleWatchAd()}
-                      disabled={isWatchingAd}
-                      whileTap={{ scale: 0.96 }}
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(6,182,212,0.35)] border border-cyan-300/40 disabled:opacity-60 cursor-pointer"
+            {claimsHistory.length > 0 ? (
+              <div className="space-y-2">
+                {claimsHistory.map((claim) => {
+                  const isApproved = claim.status === 'approved' || claim.status === 'done';
+                  const isPending = claim.status === 'pending' || claim.status === 'processing';
+                  return (
+                    <div
+                      key={claim.id}
+                      className="p-3 rounded-xl bg-surface-soft border border-border flex items-center justify-between gap-2 text-xs"
                     >
-                      {isWatchingAd ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin text-white" />
-                          <span>Opening Adexium Ad...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={14} fill="currentColor" />
-                          <span>Watch Adexium Ad — {reqAdexium - adexiumCount} Left</span>
-                        </>
-                      )}
-                    </motion.button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </Card>
-      )}
-
-      {/* ── CLAIM SECTION ── */}
-      {!claimCountdown && (
-        <Card className="p-5 bg-gradient-to-b from-[#180f33]/95 to-[#0a051d]/95 border border-amber-500/20">
-          <div className="space-y-4">
-            {isQuestFinished ? (
-              <div className="space-y-3">
-                {/* Name Suffix Gate */}
-                {!suffixOk && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="bg-amber-500/10 border-2 border-amber-500/40 rounded-2xl p-4 space-y-3"
-                  >
-                    <div className="flex items-start gap-2">
-                      <AlertCircle size={18} className="text-amber-400 shrink-0 mt-0.5 animate-pulse" />
-                      <div>
-                        <p className="text-xs font-black text-amber-400 uppercase tracking-wider">Step Required Before Claiming</p>
-                        <p className="text-[11px] text-white/80 font-bold leading-relaxed mt-1">
-                          Add <strong className="text-white">| Tasky 🐾</strong> to your Telegram <strong>Name</strong>. Copy below, paste in Telegram Settings &rarr; Edit Name, then tap <em>Recheck</em>.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2.5 flex items-center justify-between">
-                        <span className="font-mono font-black text-white text-sm tracking-wide">| Tasky 🐾</span>
-                        <button
-                          onClick={copySuffix}
-                          className={`ml-2 flex items-center gap-1 text-xs font-black px-2.5 py-1 rounded-lg transition-all ${
-                            suffixCopied
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 active:scale-95'
-                          }`}
-                        >
-                          {suffixCopied ? <><CheckCircle2 size={12}/>Copied!</> : <><Copy size={12}/>Copy</>}
-                        </button>
-                      </div>
-                      <button
-                        onClick={recheckName}
-                        disabled={suffixChecking}
-                        className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/70 text-xs font-black hover:bg-white/10 active:scale-95 transition-all whitespace-nowrap disabled:opacity-60"
-                      >
-                        {suffixChecking ? <Loader2 size={12} className="animate-spin"/> : <RefreshCw size={12} />} Recheck
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-
-                {/* 1-Time Account Verification Gate (Anti-Bot & Instant Payout Guarantee) */}
-                {status?.requires_referrals && (
-                  !status?.referral_requirement_met ? (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border-2 border-amber-500/40 rounded-2xl p-4 space-y-3 shadow-lg"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
-                          <ShieldCheck size={18} />
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        {isApproved ? (
+                          <CheckCircle2 size={15} className="text-success shrink-0" />
+                        ) : isPending ? (
+                          <Clock size={15} className="text-warning shrink-0" />
+                        ) : (
+                          <AlertCircle size={15} className="text-danger shrink-0" />
+                        )}
                         <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="text-xs font-black text-amber-400 uppercase tracking-wider">
-                              1-Time Account Verification
-                            </p>
-                            <span className="text-[9px] bg-amber-500/20 text-amber-300 font-black px-2 py-0.5 rounded border border-amber-500/30 uppercase">
-                              {status?.total_referrals || 0}/2 Friends Invited
-                            </span>
-                          </div>
-                          <p className="text-[11.5px] text-white/90 font-bold leading-relaxed mt-1">
-                            To consider your account <strong>valid & verified</strong> and ensure you receive your TON payouts <strong>instantly without any delays or holds</strong>, complete this one-time step by inviting at least <strong className="text-amber-300">2 friends</strong>.
-                          </p>
-                          <p className="text-[10px] text-emerald-400 font-black mt-1.5 flex items-center gap-1">
-                            ⚡ Guarantees instant & automatic TON reward payouts!
+                          <p className="font-mono font-bold text-ink">{claim.amount || '0.02'} GRAM</p>
+                          <p className="text-[10px] text-ink-soft">
+                            {claim.requested_at ? new Date(claim.requested_at).toLocaleDateString() : 'Recent'}
                           </p>
                         </div>
                       </div>
 
-                      {/* Invite & Copy Buttons */}
-                      <div className="flex items-center gap-2 pt-1">
-                        <button
-                          onClick={handleShareReferral}
-                          className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+                      {isApproved && claim.tx_hash ? (
+                        <a
+                          href={`https://tonviewer.com/transaction/${claim.tx_hash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand-ink font-semibold inline-flex items-center gap-1 hover:underline"
                         >
-                          <Users size={13} />
-                          <span>Invite Friends ({2 - Math.min(2, status?.total_referrals || 0)} Remaining)</span>
-                        </button>
-
-                        <button
-                          onClick={handleCopyReferral}
-                          className="px-3 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1 hover:bg-white/20 active:scale-95 transition-all cursor-pointer"
-                          title="Copy Link"
-                        >
-                          {copiedRef ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                        </button>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-2.5 flex items-center gap-2"
-                    >
-                      <ShieldCheck size={16} className="text-emerald-400" />
-                      <p className="text-xs font-black text-emerald-400">Account Verified (1-Time Step) ✓ — Instant Payouts Active! ({status?.total_referrals || 0} friends invited)</p>
-                    </motion.div>
-                  )
-                )}
-
-                {suffixOk && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-2.5 flex items-center gap-2"
-                  >
-                    <ShieldCheck size={16} className="text-emerald-400" />
-                    <p className="text-xs font-black text-emerald-400">Name suffix confirmed ✓ — You're ready to claim!</p>
-                  </motion.div>
-                )}
-
-                <motion.button
-                  onClick={handleClaim}
-                  disabled={!isWalletConnected || isSubmitting || !suffixOk || (status?.requires_referrals && !status?.referral_requirement_met)}
-                  whileTap={{ scale: 0.96 }}
-                  animate={isWalletConnected && suffixOk && (!status?.requires_referrals || status?.referral_requirement_met) ? { boxShadow: ['0 0 25px rgba(16,185,129,0.3)', '0 0 45px rgba(16,185,129,0.6)', '0 0 25px rgba(16,185,129,0.3)'] } : {}}
-                  transition={{ repeat: Infinity, duration: 1.8 }}
-                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-600 text-black font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:active:scale-100 border border-emerald-400/20 cursor-pointer"
-                >
-                  {isSubmitting ? <><Loader2 size={18} className="animate-spin"/>Processing Claim...</> :
-                   !isWalletConnected ? <>Connect TON Wallet First</> :
-                   !suffixOk ? <>Add | Tasky 🐾 to Name First ↑</> :
-                   (status?.requires_referrals && !status?.referral_requirement_met) ? <>Verify Account (Invite 2 Friends) ↑</> :
-                   <><Sparkles size={18} className="animate-pulse"/>Receive 0.02 GRAM Instantly!</>}
-                </motion.button>
+                          TX <ExternalLink size={11} />
+                        </a>
+                      ) : (
+                        <span className="capitalize font-semibold text-ink-soft">{claim.status}</span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <div className="space-y-2">
-                <button disabled className="w-full py-4 rounded-2xl bg-surface text-ink-faint font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 border border-border opacity-50">
-                  <Sparkles size={18} />
-                  Receive 0.02 GRAM ({totalAdsNeeded - count} ads left)
-                </button>
-                <div className="flex justify-between items-center text-[10px] text-white/40 font-bold px-1">
-                  <span>Adexium: {adexiumCount}/{reqAdexium}</span>
-                  <span>Daily Goal: {totalAdsNeeded} Ads</span>
-                </div>
-              </div>
+              <p className="text-xs text-ink-soft py-4 text-center">No claim history yet.</p>
             )}
-          </div>
-        </Card>
-      )}
+          </Card>
 
-      {/* ── RECENT CLAIMS & TRANSACTION DETAILS ── */}
-      <Card className="p-5 bg-gradient-to-b from-[#130d29]/90 to-[#0c081c]/90 border border-white/10 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Coins size={16} className="text-amber-400" />
-            <h3 className="text-xs font-black text-white uppercase tracking-wider">Claim Transactions History</h3>
-          </div>
-          <span className="text-[10px] text-white/40 font-bold">Daily 0.02 GRAM Payouts</span>
-        </div>
-
-        {claimsHistory.length > 0 ? (
-          <div className="space-y-2 pt-1">
-            {claimsHistory.map(claim => {
-              const isApproved = claim.status === 'approved' || claim.status === 'done';
-              const isPending = claim.status === 'pending' || claim.status === 'processing';
-              const isRejected = claim.status === 'rejected';
-
-              const formattedDate = claim.requested_at 
-                ? new Date(claim.requested_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-                : 'Recent';
-
-              return (
-                <div
-                  key={claim.id}
-                  className={`p-3.5 rounded-2xl border transition-all ${
-                    isApproved ? 'bg-emerald-500/10 border-emerald-500/25' :
-                    isPending ? 'bg-amber-500/10 border-amber-500/25' :
-                    'bg-red-500/10 border-red-500/25'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
-                        isApproved ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400' :
-                        isPending ? 'bg-amber-500/20 border-amber-500/30 text-amber-400' :
-                        'bg-red-500/20 border-red-500/30 text-red-400'
-                      }`}>
-                        {isApproved ? <CheckCircle2 size={16} /> :
-                         isPending ? <Clock size={16} /> :
-                         <AlertCircle size={16} />}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-black text-white">{claim.amount || '0.02'} GRAM</span>
-                          <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                            isApproved ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' :
-                            isPending ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' :
-                            'bg-red-500/20 text-red-400 border-red-500/30'
-                          }`}>
-                            {claim.status}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-white/40 font-semibold">{formattedDate}</p>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      {isApproved ? (
-                        claim.tx_hash ? (
-                          <a
-                            href={`https://tonviewer.com/transaction/${claim.tx_hash}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:text-emerald-300 font-black underline"
-                          >
-                            <span>Explorer</span>
-                            <ExternalLink size={10} />
-                          </a>
-                        ) : (
-                          <span className="text-[10px] text-emerald-400 font-bold">Paid to Wallet ✓</span>
-                        )
-                      ) : isPending ? (
-                        <span className="text-[10px] text-amber-300 font-bold animate-pulse">Processing...</span>
-                      ) : (
-                        <span className="text-[10px] text-red-400 font-bold truncate max-w-[120px] block">
-                          {claim.rejection_reason || 'Rejected'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-6 text-center bg-black/30 rounded-2xl border border-white/5 space-y-1">
-            <Coins size={24} className="text-white/20 mx-auto" />
-            <p className="text-xs font-bold text-white/50">No claim history yet</p>
-            <p className="text-[10px] text-white/30">Complete your 60 ads to submit your first claim!</p>
-          </div>
-        )}
-      </Card>
-
-      {/* ── COMPULSORY PROOF RULE ── */}
-      <div className="bg-red-500/15 border-2 border-red-500/30 rounded-2xl p-4 text-left flex gap-3 shadow-[0_0_20px_rgba(239,68,68,0.1)]">
-        <div className="w-9 h-9 rounded-xl bg-red-500/20 flex items-center justify-center text-red-500 shrink-0 mt-0.5">
-          <AlertCircle size={18} className="animate-pulse" />
-        </div>
-        <div className="space-y-1">
-          <h4 className="text-xs font-black text-red-400 uppercase tracking-wider">Compulsory Payment Proof Rule</h4>
-          <p className="text-[11px] font-bold text-white/80 leading-relaxed">
-            After receiving payment, you <span className="text-red-400 font-extrabold underline">MUST</span> share proof of payment in our{' '}
-            <a href="https://t.me/TaskyOfficialCommunity" target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline hover:text-indigo-300 font-black animate-pulse">Community Group</a>{' '}
-            (associated with @TaskyAppbot). If proof is not shared, you will be permanently blacklisted from all future payouts!
-          </p>
+          <Card padding="p-4" className="border-danger/30 bg-danger-soft/40 space-y-1.5">
+            <h4 className="text-xs font-bold text-danger uppercase tracking-wider flex items-center gap-1.5">
+              <AlertCircle size={14} /> Payment Proof Rule
+            </h4>
+            <p className="text-xs text-ink-soft leading-relaxed">
+              Share a screenshot of your payout in{' '}
+              <a
+                href="https://t.me/TaskyOfficialCommunity"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-ink underline font-semibold"
+              >
+                @TaskyOfficialCommunity
+              </a>{' '}
+              after receiving payment.
+            </p>
+          </Card>
         </div>
       </div>
 
-      {/* ── CAMPAIGN RULES ── */}
-      <Card className="p-4 bg-white/5 border border-white/5 space-y-2">
-        <h4 className="text-[11px] font-black text-white/60 uppercase tracking-widest">Quest Guidelines</h4>
-        <ul className="text-xs text-white/40 space-y-1.5 leading-relaxed text-left list-disc list-inside">
-          <li>Complete your daily quota ({reqAdexium} Adexium Ads) within 24 hours.</li>
-          <li>Each claim is automatically processed and sent directly to your connected TON wallet.</li>
-          <li>Automated bots, fake clickers, or skipped sessions will lead to permanent account suspension.</li>
-        </ul>
-      </Card>
-
-      {/* ── SUCCESS MODAL ── */}
+      {/* Modals (Success, Suffix Error, Post-Ad Progress) */}
       {showSuccessModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="bg-[#12082b] border-2 border-emerald-500/40 rounded-3xl p-6 w-full max-w-sm text-center space-y-5 shadow-[0_0_50px_rgba(16,185,129,0.2)]">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto border border-emerald-500/30">
-              <CheckCircle2 size={36} className="animate-bounce" />
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-surface border border-border-strong rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-float">
+            <div className="w-12 h-12 rounded-2xl bg-success-soft text-success flex items-center justify-center mx-auto">
+              <CheckCircle2 size={24} />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-black text-white uppercase tracking-tight">Claim Requested!</h3>
-              <p className="text-xs text-white/60">Your 0.02 GRAM daily reward is being processed to your wallet.</p>
-            </div>
-            <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 text-left space-y-1.5">
-              <h4 className="text-xs font-black text-red-400 uppercase tracking-wider flex items-center gap-1.5"><AlertCircle size={14}/>Compulsory Step</h4>
-              <p className="text-[11px] text-white/80 font-bold leading-normal">
-                Once payment is received, you <span className="text-red-400 font-extrabold underline">MUST</span> share a screenshot in our{' '}
-                <a href="https://t.me/TaskyOfficialCommunity" target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline font-black">Community Group</a>.
-              </p>
-              <p className="text-[10px] text-red-400/80 font-black">🚨 Failure to share proof = immediate permanent blacklist!</p>
-            </div>
-            <button onClick={() => setShowSuccessModal(false)}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-black font-black text-sm uppercase tracking-wide active:scale-95 transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)]">
-              I Understand & Agree
-            </button>
+            <h3 className="font-display text-lg font-bold text-ink">Claim Requested</h3>
+            <p className="text-xs text-ink-soft">
+              Your 0.02 GRAM payout is queued for your TON wallet. Share your proof screenshot in @TaskyOfficialCommunity once received.
+            </p>
+            <Button variant="primary" className="w-full" onClick={() => setShowSuccessModal(false)}>
+              Got it
+            </Button>
           </div>
         </div>
       )}
 
-      {/* ── SUFFIX ERROR MODAL ── */}
       {showSuffixErrorModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
-          <div className="bg-[#12082b] border-2 border-amber-500/40 rounded-3xl p-6 w-full max-w-sm text-center space-y-5 shadow-[0_0_50px_rgba(245,158,11,0.2)]">
-            <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto border border-amber-500/30 animate-pulse">
-              <AlertCircle size={36} />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-black text-white uppercase tracking-tight">Name Suffix Required!</h3>
-              <p className="text-xs text-white/60">
-                You must add the suffix to your Telegram profile name before claiming your 0.02 GRAM reward.
-              </p>
-            </div>
-
-            {suffixError && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl p-3 text-xs font-bold leading-normal text-left">
-                ⚠️ {suffixError}
-              </div>
-            )}
-            
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 text-left space-y-3">
-              <div>
-                <p className="text-xs font-black text-amber-400 uppercase tracking-wider">How to fix this:</p>
-                <p className="text-[11px] text-white/80 font-bold leading-normal mt-1">
-                  1. Copy the suffix block below.<br/>
-                  2. Open Telegram Settings &rarr; Edit Name.<br/>
-                  3. Paste <strong>| Tasky 🐾</strong> at the end of your <strong>Name</strong>.<br/>
-                  4. Save and return here to click <strong>Recheck Name</strong>.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="flex-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
-                  <span className="font-mono font-black text-white text-sm">| Tasky 🐾</span>
-                  <button
-                    onClick={copySuffix}
-                    className={`flex items-center gap-1 text-xs font-black px-2.5 py-1 rounded-lg transition-all ${
-                      suffixCopied
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 active:scale-95'
-                    }`}
-                  >
-                    {suffixCopied ? <><CheckCircle2 size={12}/>Copied!</> : <><Copy size={12}/>Copy</>}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-3">
-              <button onClick={() => { setShowSuffixErrorModal(false); setSuffixError(''); }}
-                className="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-white/70 font-bold text-sm transition-all border border-white/10">
-                Cancel
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-surface border border-border-strong rounded-3xl p-6 w-full max-w-sm space-y-4 shadow-float">
+            <h3 className="font-display text-lg font-bold text-ink text-center">Name Suffix Required</h3>
+            {suffixError && <p className="text-xs text-danger bg-danger-soft p-3 rounded-xl">{suffixError}</p>}
+            <div className="bg-surface-soft border border-border rounded-xl px-3 py-2.5 flex items-center justify-between">
+              <span className="font-mono text-sm font-bold text-ink">{SUFFIX}</span>
+              <button onClick={copySuffix} className="text-xs font-semibold text-brand-ink">
+                {suffixCopied ? 'Copied' : 'Copy'}
               </button>
-              <button
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => setShowSuffixErrorModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                className="flex-1"
                 disabled={suffixChecking}
                 onClick={async () => {
                   const ok = await checkSuffix(false);
@@ -957,125 +588,72 @@ export default function Gram({ user, refreshUser, navigate }) {
                     handleClaim();
                   }
                 }}
-                className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-600 hover:to-yellow-700 text-slate-950 font-black text-sm uppercase tracking-wide active:scale-95 transition-all shadow-[0_0_20px_rgba(245,158,11,0.2)] disabled:opacity-60 flex items-center justify-center gap-2">
-                {suffixChecking ? <><Loader2 size={14} className="animate-spin"/>Checking...</> : <>Recheck Name</>}
-              </button>
+              >
+                {suffixChecking ? 'Checking...' : 'Recheck'}
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── ENGAGING POST-AD CELEBRATION MODAL ── */}
       <AnimatePresence>
         {rewardCelebration && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
             <motion.div
-              initial={{ opacity: 0, scale: 0.8, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.85, y: -20 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-              className="bg-gradient-to-b from-[#1c1236] via-[#100924] to-[#080414] border-2 border-indigo-500/40 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-[0_0_50px_rgba(99,102,241,0.35)] relative overflow-hidden"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              className="bg-surface border border-border-strong rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-float relative"
             >
-              <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 bg-indigo-500/20 rounded-full blur-[40px] pointer-events-none" />
-
               <button
                 onClick={() => setRewardCelebration(null)}
-                className="absolute top-4 right-4 p-2 text-white/40 hover:text-white rounded-full bg-white/5 hover:bg-white/10 transition-colors"
+                className="absolute top-4 right-4 p-2 text-ink-soft rounded-xl bg-surface-soft"
               >
                 <X size={16} />
               </button>
-
-              <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 12, ease: 'linear' }}
-                  className="absolute inset-0 rounded-full border-2 border-dashed border-amber-400/40"
-                />
-                <motion.div
-                  animate={{ scale: [1, 1.15, 1] }}
-                  transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-                  className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-yellow-500 flex items-center justify-center shadow-[0_0_25px_rgba(245,158,11,0.6)]"
-                >
-                  <Sparkles size={32} className="text-slate-950 animate-pulse" />
-                </motion.div>
+              <div className="w-12 h-12 rounded-2xl bg-success-soft text-success flex items-center justify-center mx-auto">
+                <Sparkles size={22} />
               </div>
-
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black uppercase tracking-wider">
-                  <CheckCircle2 size={12} /> Ad Validated +1
-                </span>
-                <h3 className="text-2xl font-black text-white uppercase tracking-tight mt-1">
-                  Progress Recorded!
-                </h3>
-                <p className="text-xs text-amber-300 font-bold leading-relaxed px-2">
-                  {rewardCelebration.message}
-                </p>
+              <div>
+                <h3 className="font-display text-lg font-bold text-ink">Ad Verified</h3>
+                <p className="text-xs text-ink-soft mt-1">{rewardCelebration.message}</p>
               </div>
-
-              <div className="bg-black/50 border border-white/10 rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-white/60 font-bold flex items-center gap-1">
-                    <Flame size={14} className="text-orange-400 fill-orange-400" /> {rewardCelebration.streak}x Streak
+              <div className="bg-surface-soft border border-border rounded-xl p-3 space-y-2">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-ink-soft flex items-center gap-1">
+                    <Flame size={13} className="text-warning" /> {rewardCelebration.streak}x streak
                   </span>
-                  <span className="text-amber-400 font-black text-sm">
-                    {rewardCelebration.count} / {totalAdsNeeded} Ads
+                  <span className="font-bold text-ink">
+                    {rewardCelebration.count}/{totalAdsNeeded}
                   </span>
                 </div>
-
-                <div className="w-full bg-white/10 h-2.5 rounded-full overflow-hidden p-0.5">
-                  <motion.div
-                    initial={{ width: '0%' }}
-                    animate={{ width: `${rewardCelebration.pct}%` }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full"
-                  />
-                </div>
-
-                <div className="flex justify-between items-center text-[10px] text-white/40 font-semibold">
-                  <span>{rewardCelebration.pct}% Finished</span>
-                  <span className="text-amber-300 font-bold">{rewardCelebration.left} Ads remaining</span>
+                <div className="w-full h-2 bg-bg rounded-full overflow-hidden">
+                  <div className="h-full bg-success rounded-full" style={{ width: `${rewardCelebration.pct}%` }} />
                 </div>
               </div>
-
-              <div className="space-y-2 pt-1">
-                {rewardCelebration.left > 0 ? (
-                  <motion.button
-                    whileTap={{ scale: 0.95 }}
-                    animate={{ scale: [1, 1.02, 1] }}
-                    transition={{ repeat: Infinity, duration: 1.5 }}
-                    onClick={() => {
-                      setRewardCelebration(null);
-                      setTimeout(() => {
-                        handleWatchAd();
-                      }, 200);
-                    }}
-                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(245,158,11,0.4)] active:scale-95 transition-all"
-                  >
-                    <Play size={16} fill="currentColor" />
-                    <span>
-                      Watch Next: Adexium ({reqAdexium - currentAdexium} Left) 🚀
-                    </span>
-                  </motion.button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setRewardCelebration(null);
-                      handleClaim();
-                    }}
-                    className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(16,185,129,0.4)] active:scale-95 transition-all"
-                  >
-                    <Trophy size={18} />
-                    Receive 0.02 GRAM Now! 🎉
-                  </button>
-                )}
-
-                <button
-                  onClick={() => setRewardCelebration(null)}
-                  className="w-full py-2.5 text-xs text-white/50 hover:text-white font-bold transition-colors"
+              {rewardCelebration.left > 0 ? (
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => {
+                    setRewardCelebration(null);
+                    setTimeout(() => handleWatchAd(), 180);
+                  }}
                 >
-                  Take a quick break
-                </button>
-              </div>
+                  <Play size={14} /> Watch Next ({reqAdexium - currentAdexium} Left)
+                </Button>
+              ) : (
+                <Button
+                  variant="emerald"
+                  className="w-full"
+                  onClick={() => {
+                    setRewardCelebration(null);
+                    handleClaim();
+                  }}
+                >
+                  Claim 0.02 GRAM Now
+                </Button>
+              )}
             </motion.div>
           </div>
         )}

@@ -1,115 +1,68 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { Flame, Clock, Sparkles, AlertTriangle } from 'lucide-react';
+import { Flame, Clock, AlertTriangle } from 'lucide-react';
 
 export default function StreakFlameBadge({ streakDays = 0, lastCheckin }) {
   const streak = Number(streakDays) || 0;
-  
-  // Calculate remaining hours in streak window (24h to 48h from last_checkin)
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
   const FORTY_EIGHT_HOURS = 48 * 60 * 60 * 1000;
-  
+
   let hoursUntilReset = 24;
   let isUnderRisk = false;
   let checkedInToday = false;
 
   if (lastCheckin) {
-    const lastDate = new Date(lastCheckin);
-    const now = new Date();
-    const elapsed = now.getTime() - lastDate.getTime();
-    
+    const elapsed = Date.now() - new Date(lastCheckin).getTime();
     if (elapsed < TWENTY_FOUR_HOURS) {
       checkedInToday = true;
     } else if (elapsed < FORTY_EIGHT_HOURS) {
-      // User hasn't checked in today and has limited hours left before streak is lost
-      const msLeft = FORTY_EIGHT_HOURS - elapsed;
-      hoursUntilReset = Math.max(1, Math.floor(msLeft / (1000 * 60 * 60)));
+      hoursUntilReset = Math.max(1, Math.floor((FORTY_EIGHT_HOURS - elapsed) / (1000 * 60 * 60)));
       isUnderRisk = true;
     }
   }
 
-  // Flame tier configuration
-  let flameConfig = {
-    tier: 'ember',
-    color: 'text-orange-500',
-    bg: 'bg-orange-500/10 border-orange-500/30',
-    glow: '',
-    scale: 1,
-    title: 'Ember Streak'
-  };
-
+  let tierLabel = 'Active Streak';
+  let toneClass = 'bg-warning-soft text-warning border-warning/25';
   if (streak >= 8) {
-    flameConfig = {
-      tier: 'plasma',
-      color: 'text-fuchsia-400',
-      bg: 'bg-gradient-to-r from-purple-500/20 to-pink-500/20 border-pink-500/40',
-      glow: '',
-      scale: 1.25,
-      title: 'Plasma God Streak'
-    };
+    tierLabel = 'Apex Streak';
+    toneClass = 'bg-brand-soft text-brand-ink border-brand/25';
   } else if (streak >= 4) {
-    flameConfig = {
-      tier: 'blaze',
-      color: 'text-amber-400',
-      bg: 'bg-amber-500/20 border-amber-500/40',
-      glow: '',
-      scale: 1.1,
-      title: 'Blazing Streak'
-    };
+    tierLabel = 'Rising Streak';
   }
 
   return (
-    <div className="flex flex-col gap-1.5 w-full">
-      <div className="flex items-center justify-between">
-        {/* Flame Badge */}
-        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl border ${flameConfig.bg} ${flameConfig.glow} transition-all`}>
-          <motion.div
-            animate={{
-              scale: [1, flameConfig.scale, 1],
-              rotate: [-2, 2, -2]
-            }}
-            transition={{
-              duration: streak >= 8 ? 0.8 : 1.5,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-            className="relative"
-          >
-            <Flame className={`w-5 h-5 ${flameConfig.color} fill-current`} />
-            {streak >= 4 && (
-              <Sparkles className="w-3 h-3 text-white absolute -top-1 -right-1 " />
-            )}
-          </motion.div>
-          <div className="flex flex-col">
-            <span className="text-xs font-black text-ink leading-tight flex items-center gap-1">
-              {streak} Days 🔥
-            </span>
-            <span className="text-[9px] font-bold uppercase tracking-wider text-ink-soft">
-              {flameConfig.title}
-            </span>
-          </div>
+    <div className="bg-surface border border-border rounded-2xl px-4 py-3 flex items-center justify-between gap-3 shadow-soft">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${toneClass}`}>
+          <Flame size={17} />
         </div>
-
-        {/* Status / Urgency Pill */}
-        {isUnderRisk ? (
-          <motion.div 
-            animate={{ scale: [1, 1.04, 1] }}
-            transition={{ repeat: Infinity, duration: 1.2 }}
-            className="flex items-center gap-1.5 px-3 py-1 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-500 text-[11px] font-black shadow-sm"
-          >
-            <Clock size={12} className=" text-rose-500" />
-            <span>⏰ {hoursUntilReset}h left to save streak!</span>
-          </motion.div>
-        ) : checkedInToday ? (
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-500 text-[11px] font-bold">
-            <span>✨ Streak Saved Today</span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-sm font-bold text-ink tabular-nums">
+              {streak} Day{streak === 1 ? '' : 's'}
+            </span>
+            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${toneClass}`}>
+              {tierLabel}
+            </span>
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-500 text-[11px] font-bold">
-            <span>🎁 Claim Day {streak + 1} Bonus</span>
-          </div>
-        )}
+          <p className="text-[11px] text-ink-soft truncate mt-0.5">
+            {checkedInToday
+              ? 'Daily check-in verified for today.'
+              : isUnderRisk
+              ? `Check in within ${hoursUntilReset}h to preserve your streak.`
+              : 'Check in daily to stack up to 100 DOGS per 7-day cycle.'}
+          </p>
+        </div>
       </div>
+
+      {isUnderRisk ? (
+        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-danger bg-danger-soft px-2.5 py-1 rounded-lg border border-danger/20 shrink-0 tabular-nums">
+          <AlertTriangle size={12} /> {hoursUntilReset}h left
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-ink-soft bg-surface-soft px-2.5 py-1 rounded-lg border border-border shrink-0">
+          <Clock size={12} /> {checkedInToday ? 'Synced' : 'Ready'}
+        </span>
+      )}
     </div>
   );
 }

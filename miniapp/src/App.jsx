@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, createContext, useContext } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Header from './components/Header'
 import BottomNav from './components/BottomNav'
+import SidebarNav from './components/SidebarNav'
+import { ThemeProvider } from './ThemeContext'
 import Home from './pages/Home'
 import Tasks from './pages/Tasks'
 import Referral from './pages/Referral'
@@ -47,6 +49,7 @@ const PAGES = { home: Home, tasks: Tasks, referral: Referral, rig: Rig, wallet: 
 
 export default function App() {
   const [activePage, setActivePage] = useState('home')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [user, setUser] = useState(null)
   const [tgUser] = useState(getTelegramUser)
   const [toast, setToast] = useState(null)
@@ -203,10 +206,7 @@ export default function App() {
       console.log('[App] Telegram viewportChanged event fired.');
     };
 
-    if (window.Telegram?.WebApp) {
-      window.Telegram.WebApp.setHeaderColor?.('#090615');
-      window.Telegram.WebApp.setBackgroundColor?.('#090615');
-    }
+    // Removed forced dark hex colors so ThemeProvider dynamically controls Telegram WebApp header & background colors
 
     if (window.Telegram?.WebApp?.onEvent) {
       window.Telegram.WebApp.onEvent('viewportChanged', handleViewportChanged);
@@ -229,152 +229,198 @@ export default function App() {
 
   if (maintenance) {
     return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center">
-        <div className="w-20 h-20 bg-indigo-500/20 rounded-full flex items-center justify-center mb-6">
-          <svg className="w-10 h-10 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
+      <ThemeProvider>
+        <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center architectural-grid">
+          <div className="max-w-sm w-full bg-surface border border-border rounded-3xl p-8 shadow-soft">
+            <div className="w-14 h-14 bg-warning-soft border border-warning/25 rounded-2xl flex items-center justify-center mx-auto mb-5">
+              <svg className="w-7 h-7 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h1 className="font-display text-xl font-bold text-ink mb-2">Scheduled Maintenance</h1>
+            <p className="text-xs text-ink-soft leading-relaxed mb-6">Tasky workspace is undergoing a brief system upgrade. Please check back in a few minutes.</p>
+            <button onClick={() => window.location.reload()} className="w-full py-2.5 rounded-xl bg-brand text-white font-semibold text-sm hover:opacity-90 transition-opacity">
+              Reload Workspace
+            </button>
+          </div>
         </div>
-        <h1 className="text-2xl font-black text-white mb-3">Under Maintenance</h1>
-        <p className="text-ink-soft mb-8">Tasky is currently undergoing scheduled maintenance. Please check back later!</p>
-        <button onClick={() => window.location.reload()} className="px-6 py-3 rounded-full bg-white/10 text-white font-bold text-sm">
-          Refresh Page
-        </button>
-      </div>
+      </ThemeProvider>
     );
   }
 
   if (networkError) {
     return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center">
-        <div className="w-20 h-20 bg-red-500/20 rounded-full flex items-center justify-center mb-6">
-          <svg className="w-10 h-10 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-          </svg>
+      <ThemeProvider>
+        <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center architectural-grid">
+          <div className="max-w-sm w-full bg-surface border border-border rounded-3xl p-8 shadow-soft">
+            <div className="w-14 h-14 bg-danger-soft border border-danger/25 rounded-2xl flex items-center justify-center mx-auto mb-5">
+              <svg className="w-7 h-7 text-danger" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+              </svg>
+            </div>
+            <h1 className="font-display text-xl font-bold text-ink mb-2">Connection Interrupted</h1>
+            <p className="text-xs text-ink-soft leading-relaxed mb-6">Unable to reach Tasky servers. Verify your internet connection or disable any VPN/Proxy and retry.</p>
+            <button onClick={() => { setNetworkError(false); boot(); }} className="w-full py-2.5 rounded-xl bg-brand text-white font-semibold text-sm hover:opacity-90 transition-opacity">
+              Retry Connection
+            </button>
+          </div>
         </div>
-        <h1 className="text-2xl font-black text-white mb-3">Connection Error</h1>
-        <p className="text-ink-soft mb-8">We couldn't connect to the server. Please check your internet connection or disable any active VPN/Proxy and try again.</p>
-        <button onClick={() => { setNetworkError(false); boot(); }} className="px-6 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 transition-colors text-white font-bold text-sm shadow-lg shadow-indigo-600/30">
-          Try Again
-        </button>
-      </div>
+      </ThemeProvider>
     );
   }
 
   if (!user) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-bg relative overflow-hidden px-6 text-center">
-        <div className="absolute inset-0 bg-indigo-500/5 "></div>
-        
-        {/* Recreated Logo in CSS */}
-        <div className="relative w-28 h-28 mb-8">
-          <div className="absolute inset-0 rounded-full bg-indigo-500/30 "></div>
-          <div className="absolute inset-1 rounded-full bg-[#3F00E7] flex items-center justify-center shadow-xl shadow-indigo-500/40 border-4 border-white">
-            <span className="text-6xl font-black text-white" style={{ fontFamily: 'Impact, sans-serif', marginTop: '4px' }}>T</span>
-          </div>
-        </div>
-        
-        <h1 className="text-3xl font-black text-ink mb-3 tracking-tight">TASKY</h1>
-        
-        <div className="space-y-1 mb-8">
-          <p className="text-base font-bold text-indigo-500">Complete Tasks. Earn Rewards.</p>
-          <p className="text-sm font-medium text-ink-soft">Your journey to building real wealth starts here.</p>
-        </div>
+      <ThemeProvider>
+        <div className="h-screen w-full flex flex-col items-center justify-center bg-bg relative overflow-hidden px-6 text-center architectural-grid">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className="max-w-xs w-full bg-surface border border-border rounded-3xl p-8 shadow-soft flex flex-col items-center"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-brand text-white flex items-center justify-center shadow-lg mb-5">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7.5L12 3L20 7.5V16.5L12 21L4 16.5V7.5Z" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round" />
+                <path d="M9 12L11 14L15.5 9.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold text-ink-soft/50  bg-surface-soft px-4 py-2 rounded-full">
-          <div className="w-2 h-2 rounded-full bg-indigo-500"></div>
-          Syncing Vault...
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-ink bg-brand-soft px-2.5 py-1 rounded-full mb-3">
+              Tasky Financial OS
+            </span>
+
+            <h1 className="font-display text-2xl font-bold text-ink tracking-tight mb-1.5">
+              TASKY
+            </h1>
+            <p className="text-xs text-ink-soft leading-relaxed mb-6">
+              Multi-asset missions, instant TON payouts &amp; compute mining.
+            </p>
+
+            <div className="w-full space-y-2">
+              <div className="w-full h-1.5 bg-surface-soft rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ x: '-100%' }}
+                  animate={{ x: '100%' }}
+                  transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
+                  className="w-1/2 h-full bg-brand rounded-full"
+                />
+              </div>
+              <p className="font-mono text-[10px] text-ink-faint uppercase tracking-widest">
+                Authenticating Session
+              </p>
+            </div>
+          </motion.div>
         </div>
-      </div>
+      </ThemeProvider>
     );
   }
 
   if (user.is_banned) {
     return (
-      <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center">
-        <div className="w-20 h-20 bg-red-500/20 rounded-full flex items-center justify-center mb-6">
-          <svg className="w-10 h-10 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-          </svg>
+      <ThemeProvider>
+        <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center architectural-grid">
+          <div className="max-w-sm w-full bg-surface border border-border rounded-3xl p-8 shadow-soft">
+            <div className="w-14 h-14 bg-danger-soft border border-danger/25 rounded-2xl flex items-center justify-center mx-auto mb-5">
+              <svg className="w-7 h-7 text-danger" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+              </svg>
+            </div>
+            <h1 className="font-display text-xl font-bold text-ink mb-2">Access Restricted</h1>
+            <p className="text-xs text-ink-soft leading-relaxed">Your account has been suspended by an administrator and can no longer access this workspace.</p>
+          </div>
         </div>
-        <h1 className="text-2xl font-black text-white mb-3">Account Banned</h1>
-        <p className="text-ink-soft mb-8">Your account has been restricted by an administrator. You can no longer use this app.</p>
-      </div>
+      </ThemeProvider>
     );
   }
 
   if (!user.has_verified_channels || !dismissedVerification) {
     return (
-      <ToastContext.Provider value={{ showToast }}>
-        <div className="flex flex-col h-full overflow-hidden bg-bg">
-          <AnimatePresence>
-            {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          </AnimatePresence>
-          <ChannelVerification 
-            user={user} 
-            setUser={setUser} 
-            refreshUser={refreshUser} 
-            tgUser={tgUser}
-            onDismiss={() => {
-              try {
-                localStorage.setItem('tasky_verification_v2_dismissed', 'true');
-              } catch (_) {}
-              setDismissedVerification(true);
-            }}
-          />
-        </div>
-      </ToastContext.Provider>
+      <ThemeProvider>
+        <ToastContext.Provider value={{ showToast }}>
+          <div className="flex flex-col h-full overflow-hidden bg-bg">
+            <AnimatePresence>
+              {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+            </AnimatePresence>
+            <ChannelVerification 
+              user={user} 
+              setUser={setUser} 
+              refreshUser={refreshUser} 
+              tgUser={tgUser}
+              onDismiss={() => {
+                try {
+                  localStorage.setItem('tasky_verification_v2_dismissed', 'true');
+                } catch (_) {}
+                setDismissedVerification(true);
+              }}
+            />
+          </div>
+        </ToastContext.Provider>
+      </ThemeProvider>
     );
   }
 
   return (
-    <AdminProvider user={user} tgUser={tgUser}>
-      <ToastContext.Provider value={{ showToast }}>
-        <div className="flex flex-col h-full w-full overflow-hidden bg-bg relative">
-          <AnimatePresence>
-            {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
-          </AnimatePresence>
-          <WithdrawalPopup user={user} refreshUser={refreshUser} />
-          <SpecialOfferPopup user={user} />
-          <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
-          <CyberReactorModal isOpen={isReactorModalOpen} onClose={() => { setIsReactorModalOpen(false); refreshUser(); }} user={user} />
-          {!isDogsCampaignOpen && (
-            <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
-          )}
-          <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
-          <PromoCodeModal isOpen={isPromoModalOpen} onClose={() => setIsPromoModalOpen(false)} user={user} onRedeemSuccess={() => refreshUser()} />
-          <WalletManager user={user} refreshUser={refreshUser} />
-          <Header user={user} navigate={setActivePage} activePage={activePage} />
+    <ThemeProvider>
+      <AdminProvider user={user} tgUser={tgUser}>
+        <ToastContext.Provider value={{ showToast }}>
+          <div className="flex h-full w-full overflow-hidden bg-bg relative">
+            <AnimatePresence>
+              {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+            </AnimatePresence>
+            <WithdrawalPopup user={user} refreshUser={refreshUser} />
+            <SpecialOfferPopup user={user} />
+            <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
+            <CyberReactorModal isOpen={isReactorModalOpen} onClose={() => { setIsReactorModalOpen(false); refreshUser(); }} user={user} />
+            {!isDogsCampaignOpen && (
+              <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
+            )}
+            <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
+            <PromoCodeModal isOpen={isPromoModalOpen} onClose={() => setIsPromoModalOpen(false)} user={user} onRedeemSuccess={() => refreshUser()} />
+            <WalletManager user={user} refreshUser={refreshUser} />
 
-          <main 
-            ref={mainScrollRef}
-            className="flex-1 w-full overflow-y-auto overflow-x-hidden hide-scrollbar pb-24 relative" 
-            style={{ 
-              WebkitOverflowScrolling: 'touch',
-              touchAction: 'pan-y'
-            }}
-          >
-            <motion.div
-              key={activePage}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.12, ease: 'easeOut' }}
-              className="w-full"
-            >
-              <ActivePage
-                user={user}
-                tgUser={tgUser}
-                refreshUser={refreshUser}
-                navigate={setActivePage}
-                onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
-                onOpenPromoModal={() => setIsPromoModalOpen(true)}
-              />
-            </motion.div>
-          </main>
+            {/* Desktop/Tablet Workspace Sidebar */}
+            <SidebarNav
+              active={activePage}
+              onChange={setActivePage}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed(c => !c)}
+            />
 
-          <BottomNav active={activePage} onChange={setActivePage} user={user} />
-        </div>
-      </ToastContext.Provider>
-    </AdminProvider>
+            <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+              <Header user={user} navigate={setActivePage} activePage={activePage} />
+
+              <main 
+                ref={mainScrollRef}
+                className="flex-1 w-full overflow-y-auto overflow-x-hidden hide-scrollbar pb-24 md:pb-10 relative" 
+                style={{ 
+                  WebkitOverflowScrolling: 'touch',
+                  touchAction: 'pan-y'
+                }}
+              >
+                <motion.div
+                  key={activePage}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="w-full max-w-6xl mx-auto"
+                >
+                  <ActivePage
+                    user={user}
+                    tgUser={tgUser}
+                    refreshUser={refreshUser}
+                    navigate={setActivePage}
+                    onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
+                    onOpenPromoModal={() => setIsPromoModalOpen(true)}
+                  />
+                </motion.div>
+              </main>
+            </div>
+
+            <BottomNav active={activePage} onChange={setActivePage} user={user} />
+          </div>
+        </ToastContext.Provider>
+      </AdminProvider>
+    </ThemeProvider>
   )
 }

@@ -1,22 +1,38 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Zap, Rocket, ShieldCheck, Sparkles, Copy, Check, Clock, Timer,
-  Wallet, ArrowDownLeft, Trophy, AlertCircle, RefreshCw, 
-  ExternalLink, Flame, Users, Gem, ChevronRight, CheckCircle2, Crown, Lock 
+import {
+  Zap,
+  Rocket,
+  Sparkles,
+  Copy,
+  Check,
+  Clock,
+  ArrowDownLeft,
+  Trophy,
+  RefreshCw,
+  ExternalLink,
+  Flame,
+  Users,
+  Gem,
+  ChevronRight,
+  Crown,
+  Lock,
 } from 'lucide-react';
 import { getNftMarketplace, buyNft, getMyNftCards, claimNftYield, autoVerifyDeposit } from '../api';
 import { useToast } from '../App';
 import triggerConfetti from '../confetti';
+import Card from '../components/Card';
+import Button from '../components/Button';
 
 const TABS = [
   { key: 'marketplace', label: 'Marketplace', icon: Sparkles },
   { key: 'inventory', label: 'My Miners', icon: Gem },
-  { key: 'deposit', label: 'Deposit', icon: ArrowDownLeft }
+  { key: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
 ];
 
-export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) {
-  const telegramId = user?.telegram_id || tgUser?.id || tgUser?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+export default function NFTMarketplace({ user, refreshUser, tgUser }) {
+  const telegramId =
+    user?.telegram_id || tgUser?.id || tgUser?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState('marketplace');
@@ -32,10 +48,9 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
   const [verifyingDeposit, setVerifyingDeposit] = useState(false);
   const [showCommModal, setShowCommModal] = useState(false);
 
-  // ── SEASON 1 FIXED GLOBAL CLOSING DEADLINE (7-Day Genesis Campaign Launched Sept 8, 2026) ──
   const S1_GLOBAL_TARGET_TS = new Date('2026-09-15T18:30:00.000Z').getTime();
   const [s1DeadlineTs, setS1DeadlineTs] = useState(S1_GLOBAL_TARGET_TS);
-  const [s1TimeLeft, setS1TimeLeft] = useState({ days: 4, hours: 8, minutes: 0, seconds: 0, totalMs: 0 });
+  const [s1TimeLeft, setS1TimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, totalMs: 0 });
 
   useEffect(() => {
     const updateTimer = () => {
@@ -46,7 +61,6 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
       const seconds = Math.floor((diff / 1000) % 60);
       setS1TimeLeft({ days, hours, minutes, seconds, totalMs: diff });
     };
-
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
@@ -60,25 +74,18 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
     try {
       const [marketRes, myRes] = await Promise.all([
         getNftMarketplace(),
-        telegramId ? getMyNftCards(telegramId) : Promise.resolve({ data: { cards: [] } })
+        telegramId ? getMyNftCards(telegramId) : Promise.resolve({ data: { cards: [] } }),
       ]);
 
       if (marketRes.data?.cards) {
-        const sortedCards = [...marketRes.data.cards].sort((a, b) => parseFloat(b.price_gram) - parseFloat(a.price_gram));
-        setCards(sortedCards);
+        setCards([...marketRes.data.cards].sort((a, b) => parseFloat(b.price_gram) - parseFloat(a.price_gram)));
       }
       if (marketRes.data?.s1_deadline) {
         const parsed = new Date(marketRes.data.s1_deadline).getTime();
-        if (!isNaN(parsed) && parsed > 0) {
-          setS1DeadlineTs(parsed);
-        }
+        if (!isNaN(parsed) && parsed > 0) setS1DeadlineTs(parsed);
       }
-      if (marketRes.data?.deposit_wallet) {
-        setDepositWallet(marketRes.data.deposit_wallet);
-      }
-      if (myRes.data?.cards) {
-        setMyCards(myRes.data.cards);
-      }
+      if (marketRes.data?.deposit_wallet) setDepositWallet(marketRes.data.deposit_wallet);
+      if (myRes.data?.cards) setMyCards(myRes.data.cards);
     } catch (err) {
       console.error('Error fetching NFT data:', err);
     } finally {
@@ -91,29 +98,23 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
   }, [fetchData]);
 
   const handleBuy = async (nft) => {
-    if (!telegramId) {
-      showToast('Telegram user ID required', 'error');
-      return;
-    }
+    if (!telegramId) return showToast('Telegram user ID required', 'error');
     const price = parseFloat(nft.price_gram);
     if (gramBalance < price) {
-      showToast(`Insufficient GRAM! You need ${price} GRAM. Top up via Deposit tab!`, 'error');
-      return;
+      return showToast(`Insufficient GRAM! You need ${price} GRAM. Top up via Deposit tab.`, 'error');
     }
-
     setBuyingId(nft.id);
     try {
       const { data, error } = await buyNft(telegramId, nft.id);
-      if (error) {
-        showToast(error, 'error');
-      } else if (data && data.success) {
-        showToast(data.message || '🎉 NFT Miner activated successfully!', 'success');
-        triggerConfetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+      if (error) showToast(error, 'error');
+      else if (data && data.success) {
+        showToast(data.message || 'NFT Miner activated!', 'success');
+        triggerConfetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         await refreshUser();
         await fetchData();
         setActiveTab('inventory');
       }
-    } catch (err) {
+    } catch {
       showToast('Connection error during purchase', 'error');
     } finally {
       setBuyingId(null);
@@ -123,18 +124,13 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
   const handlePayViaWallet = (amountGram, walletType = 'tonkeeper') => {
     const nanoAmount = Math.round(parseFloat(amountGram) * 1e9);
     const comment = encodeURIComponent(memoText);
-
-    let url = walletType === 'tonkeeper'
-      ? `https://app.tonkeeper.com/transfer/${depositWallet}?amount=${nanoAmount}&text=${comment}`
-      : `ton://transfer/${depositWallet}?amount=${nanoAmount}&text=${comment}`;
-
-    if (window.Telegram?.WebApp?.openLink) {
-      window.Telegram.WebApp.openLink(url);
-    } else {
-      window.open(url, '_blank');
-    }
-
-    showToast(`Opening ${walletType === 'tonkeeper' ? 'Tonkeeper' : 'TON Wallet'} with pre-filled deposit...`, 'success');
+    const url =
+      walletType === 'tonkeeper'
+        ? `https://app.tonkeeper.com/transfer/${depositWallet}?amount=${nanoAmount}&text=${comment}`
+        : `ton://transfer/${depositWallet}?amount=${nanoAmount}&text=${comment}`;
+    if (window.Telegram?.WebApp?.openLink) window.Telegram.WebApp.openLink(url);
+    else window.open(url, '_blank');
+    showToast('Opening TON wallet with pre-filled deposit...', 'success');
   };
 
   const handleClaim = async (instanceId) => {
@@ -142,15 +138,14 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
     setClaimingId(instanceId);
     try {
       const { data, error } = await claimNftYield(telegramId, instanceId);
-      if (error) {
-        showToast(error, 'error');
-      } else if (data && data.success) {
-        showToast(data.message || '🎉 Daily GRAM yield claimed!', 'success');
+      if (error) showToast(error, 'error');
+      else if (data && data.success) {
+        showToast(data.message || 'Daily GRAM yield claimed!', 'success');
         triggerConfetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
         await refreshUser();
         await fetchData();
       }
-    } catch (err) {
+    } catch {
       showToast('Connection error during yield claim', 'error');
     } finally {
       setClaimingId(null);
@@ -162,17 +157,16 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
     setVerifyingDeposit(true);
     try {
       const { data, error } = await autoVerifyDeposit(telegramId, txHashInput);
-      if (error) {
-        showToast(error, 'error');
-      } else if (data && data.success) {
-        showToast('🎉 Deposit verified & credited to Vault!', 'success');
-        triggerConfetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+      if (error) showToast(error, 'error');
+      else if (data && data.success) {
+        showToast('Deposit verified & credited to Vault!', 'success');
+        triggerConfetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
         setTxHashInput('');
         await refreshUser();
         await fetchData();
         setActiveTab('marketplace');
       }
-    } catch (err) {
+    } catch {
       showToast('Connection error verifying deposit', 'error');
     } finally {
       setVerifyingDeposit(false);
@@ -193,7 +187,7 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
   };
 
   const renderCountdown = (seconds) => {
-    if (seconds <= 0) return 'Ready to Claim!';
+    if (seconds <= 0) return 'Ready';
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
     const s = Math.floor(seconds % 60);
@@ -201,132 +195,100 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
   };
 
   return (
-    <div className="p-4 space-y-4 pb-28 min-h-full relative max-w-md mx-auto">
-      
-      {/* ── TOP HERO HEADER ── */}
-      <div className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#1d123d] via-[#140b2b] to-[#0a0518] border border-indigo-500/30 shadow-[0_0_30px_rgba(99,102,241,0.12)]">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
-        
-        <div className="flex items-center justify-between mb-3 relative z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-purple-500/30 border border-indigo-400/40 flex items-center justify-center text-indigo-300 shadow-inner">
-              <Sparkles size={20} className="animate-pulse" />
-            </div>
-            <div>
-              <h1 className="text-lg font-black text-white uppercase tracking-tight">NFT Miners</h1>
-              <p className="text-[11px] text-indigo-200/70 font-semibold">Automated Cloud Hashrate</p>
-            </div>
-          </div>
-
-          {/* Balance Capsule */}
-          <div className="flex items-center gap-2 bg-black/50 border border-white/10 px-3 py-1.5 rounded-2xl backdrop-blur-sm">
-            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <div className="text-right">
-              <p className="text-[9px] font-black uppercase text-white/40 leading-none">Vault Balance</p>
-              <p className="text-xs font-mono font-black text-emerald-300 leading-tight mt-0.5">
-                {gramBalance.toFixed(3)} <span className="text-[9px] text-emerald-400/60">GRAM</span>
-              </p>
-            </div>
-          </div>
+    <div className="p-4 md:p-6 space-y-5 pb-24 md:pb-10">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
+            Yield Assets
+          </span>
+          <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
+            NFT Digital Miners
+          </h1>
+          <p className="text-xs text-ink-soft mt-0.5">
+            Deploy 10-day yield cards generating daily GRAM distributions.
+          </p>
         </div>
 
-        <p className="text-xs text-white/80 font-medium leading-relaxed relative z-10">
-          Deploy high-yield NFT Digital Miners to automatically generate passive GRAM rewards directly to your wallet.
-        </p>
-
-        {/* 3-Level Commission Bar */}
-        <div 
-          onClick={() => setShowCommModal(true)}
-          className="mt-3 bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-purple-500/15 border border-amber-500/30 rounded-2xl p-2.5 flex items-center justify-between cursor-pointer active:scale-98 transition-all"
-        >
-          <div className="flex items-center gap-2">
-            <Users size={14} className="text-amber-400" />
-            <span className="text-[11px] font-black text-amber-300">
-              3-Level Team Rewards: L1 (30%) • L2 (10%) • L3 (4%)
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="bg-surface border border-border rounded-xl px-3.5 py-2 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-success" />
+            <span className="text-xs text-ink-soft">Vault:</span>
+            <span className="font-mono text-xs font-bold text-ink tabular-nums">
+              {gramBalance.toFixed(3)} GRAM
             </span>
           </div>
-          <ChevronRight size={14} className="text-amber-300/70" />
+          <button
+            type="button"
+            onClick={() => setShowCommModal(true)}
+            className="bg-warning-soft border border-warning/25 rounded-xl px-3 py-2 text-xs font-semibold text-warning flex items-center gap-1.5"
+          >
+            <Users size={13} /> 3-Tier Team Rewards <ChevronRight size={13} />
+          </button>
         </div>
       </div>
 
-      {/* ── SEASON 1 CLOSING COUNTDOWN HERO BANNER (TOP ABOVE OPTION TABS) ── */}
+      {/* Season 1 Banner */}
       {s1TimeLeft.totalMs > 0 ? (
-        <div className="relative overflow-hidden rounded-3xl p-4 bg-gradient-to-br from-[#2a0815] via-[#1a051d] to-[#0d0315] border border-rose-500/40 shadow-[0_0_25px_rgba(244,63,94,0.18)]">
-          <div className="absolute top-0 right-0 w-36 h-36 bg-rose-500/10 rounded-full blur-2xl pointer-events-none" />
-          
-          <div className="flex items-center justify-between mb-2 relative z-10">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
-              </span>
-              <span className="text-xs font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
-                <Flame size={14} className="text-rose-400" /> Season 1 Ending Soon
-              </span>
+        <Card padding="p-4" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-danger/30">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-danger-soft text-danger flex items-center justify-center shrink-0">
+              <Flame size={18} />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
-              <Clock size={11} /> Closing in {s1TimeLeft.days > 0 ? `${s1TimeLeft.days}d ${s1TimeLeft.hours}h` : `${s1TimeLeft.hours}h ${s1TimeLeft.minutes}m`}
-            </span>
-          </div>
-
-          <p className="text-[11.5px] text-white/80 font-medium leading-snug mb-3 relative z-10">
-            Season 1 NFT Digital Miners will close permanently when the countdown expires. Deployed miners continue generating full daily yield for their 10-day lifecycle!
-          </p>
-
-          {/* 4 Digital Timer Capsules */}
-          <div className="grid grid-cols-4 gap-2 text-center relative z-10">
-            <div className="bg-black/60 border border-rose-500/30 rounded-2xl py-2 px-1 backdrop-blur-sm shadow-inner">
-              <p className="text-lg font-black font-mono text-white tracking-tight">{String(s1TimeLeft.days).padStart(2, '0')}</p>
-              <p className="text-[9px] font-black uppercase text-rose-300/70">Days</p>
-            </div>
-            <div className="bg-black/60 border border-rose-500/30 rounded-2xl py-2 px-1 backdrop-blur-sm shadow-inner">
-              <p className="text-lg font-black font-mono text-white tracking-tight">{String(s1TimeLeft.hours).padStart(2, '0')}</p>
-              <p className="text-[9px] font-black uppercase text-rose-300/70">Hours</p>
-            </div>
-            <div className="bg-black/60 border border-rose-500/30 rounded-2xl py-2 px-1 backdrop-blur-sm shadow-inner">
-              <p className="text-lg font-black font-mono text-white tracking-tight">{String(s1TimeLeft.minutes).padStart(2, '0')}</p>
-              <p className="text-[9px] font-black uppercase text-rose-300/70">Mins</p>
-            </div>
-            <div className="bg-black/60 border border-rose-500/30 rounded-2xl py-2 px-1 backdrop-blur-sm shadow-inner">
-              <p className="text-lg font-black font-mono text-amber-300 tracking-tight animate-pulse">{String(s1TimeLeft.seconds).padStart(2, '0')}</p>
-              <p className="text-[9px] font-black uppercase text-amber-400/80">Secs</p>
+            <div>
+              <p className="text-xs font-bold text-ink">Season 1 Closing Soon</p>
+              <p className="text-[11px] text-ink-soft">
+                Active miners continue paying full daily yield for their 10-day lifecycle.
+              </p>
             </div>
           </div>
-        </div>
+          <div className="flex gap-1.5 font-mono text-xs font-bold text-ink tabular-nums shrink-0">
+            {[
+              { v: s1TimeLeft.days, l: 'D' },
+              { v: s1TimeLeft.hours, l: 'H' },
+              { v: s1TimeLeft.minutes, l: 'M' },
+              { v: s1TimeLeft.seconds, l: 'S' },
+            ].map((b) => (
+              <span key={b.l} className="bg-surface-soft border border-border rounded-lg px-2 py-1">
+                {String(b.v).padStart(2, '0')}
+                {b.l}
+              </span>
+            ))}
+          </div>
+        </Card>
       ) : (
-        /* ── SEASON 1 CLOSED BANNER ── */
-        <div className="relative overflow-hidden rounded-3xl p-4 bg-gradient-to-br from-[#111111] via-[#0d0d0d] to-[#080808] border border-white/10 shadow-inner">
-          <div className="flex items-center justify-center gap-3 py-2">
-            <div className="w-10 h-10 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white/40">
-              <Lock size={20} />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-black text-white/70 uppercase tracking-wider">🔒 Season 1 — Closed</p>
-              <p className="text-[11px] text-white/40 font-medium mt-0.5">New purchases are no longer available. Your deployed miners keep earning!</p>
-            </div>
+        <Card padding="p-4" className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border text-ink-soft flex items-center justify-center shrink-0">
+            <Lock size={17} />
           </div>
-        </div>
+          <div>
+            <p className="text-xs font-bold text-ink">Season 1 Closed</p>
+            <p className="text-[11px] text-ink-soft">New purchases closed. Existing miners continue earning.</p>
+          </div>
+        </Card>
       )}
-      <div className="grid grid-cols-3 gap-1.5 bg-black/40 p-1.5 rounded-2xl border border-white/10">
+
+      {/* Segmented Tabs */}
+      <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
           const count = tab.key === 'inventory' ? myCards.length : null;
-
           return (
             <button
               key={tab.key}
+              type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                 isActive
-                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-[0_0_15px_rgba(99,102,241,0.35)] border border-indigo-400/30'
-                  : 'text-white/60 hover:text-white bg-transparent hover:bg-white/5'
+                  ? 'bg-surface text-ink shadow-sm border border-border'
+                  : 'text-ink-soft hover:text-ink border border-transparent'
               }`}
             >
               <Icon size={13} />
               <span>{tab.label}</span>
               {count !== null && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-white/10 text-white/50'}`}>
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-surface-soft text-ink-soft">
                   {count}
                 </span>
               )}
@@ -335,437 +297,279 @@ export default function NFTMarketplace({ user, refreshUser, tgUser, navigate }) 
         })}
       </div>
 
-      {/* ── MAIN TAB CONTENT ── */}
       <AnimatePresence mode="wait">
         {loading ? (
-          <div className="py-24 flex flex-col items-center justify-center gap-3 text-indigo-400 animate-pulse">
-            <RefreshCw size={32} className="animate-spin" />
-            <p className="text-xs font-black uppercase tracking-widest">Loading NFT Network...</p>
+          <div className="py-20 flex flex-col items-center justify-center gap-2 text-ink-soft">
+            <RefreshCw size={24} className="animate-spin text-brand" />
+            <p className="text-xs font-mono uppercase tracking-wider">Loading Assets...</p>
           </div>
         ) : activeTab === 'marketplace' ? (
-          /* ========================================================= */
-          /* TAB 1: NFT MARKETPLACE                                    */
-          /* ========================================================= */
-          <motion.div 
-            key="marketplace" 
-            initial={{ opacity: 0, y: 10 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: -10 }} 
-            className="space-y-4"
-          >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {cards.map((nft) => {
               const isTitan = nft.id === 4 || parseFloat(nft.price_gram) >= 50;
               const isMega = (nft.id === 3 || parseFloat(nft.price_gram) >= 5) && !isTitan;
-              const isTurbo = nft.id === 2;
               const price = parseFloat(nft.price_gram);
-              const directCommission = (price * 0.30).toFixed(2);
-              const maxAllowed = (isTitan || isMega) ? 10 : 2;
+              const directCommission = (price * 0.3).toFixed(2);
+              const maxAllowed = isTitan || isMega ? 10 : 2;
               const ownedCount = myCards
-                .filter(c => Number(c.nft_id) === Number(nft.id))
+                .filter((c) => Number(c.nft_id) === Number(nft.id))
                 .reduce((sum, c) => sum + Math.max(1, Math.round((c.total_days || c.duration_days || 10) / 10)), 0);
               const isMaxOwned = ownedCount >= maxAllowed;
-              // Season 1 closed = timer hit zero
               const isS1Closed = s1TimeLeft.totalMs === 0;
 
               return (
-                <div
-                  key={nft.id}
-                  className={`relative overflow-hidden rounded-3xl p-5 border transition-all duration-300 ${
-                    isS1Closed
-                      ? 'bg-gradient-to-b from-[#111111] via-[#0d0d0d] to-[#080808] border-white/10 opacity-60'
-                      : isTitan
-                      ? 'bg-gradient-to-b from-[#381f02] via-[#221200] to-[#0d0700] border-amber-400/60 shadow-[0_0_35px_rgba(245,158,11,0.25)] ring-1 ring-amber-400/30'
-                      : isMega
-                      ? 'bg-gradient-to-b from-[#2a0e05] via-[#1a0802] to-[#0d0401] border-orange-500/50 shadow-[0_0_30px_rgba(249,115,22,0.15)]'
-                      : isTurbo
-                      ? 'bg-gradient-to-b from-[#1b103c] via-[#120a2b] to-[#090417] border-purple-500/40 shadow-[0_0_25px_rgba(168,85,247,0.12)]'
-                      : 'bg-gradient-to-b from-[#111638] via-[#0b0e24] to-[#060714] border-indigo-500/40 shadow-[0_0_20px_rgba(99,102,241,0.1)]'
-                  }`}
-                >
-                  {/* Lock overlay when Season 1 is closed */}
+                <Card key={nft.id} padding="p-5" className="relative flex flex-col justify-between gap-4">
                   {isS1Closed && (
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm rounded-3xl gap-2">
-                      <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/20 flex items-center justify-center">
-                        <Lock size={28} className="text-white/50" />
-                      </div>
-                      <p className="text-sm font-black text-white/60 uppercase tracking-wider">Season 1 Closed</p>
-                      <p className="text-[11px] text-white/35 font-medium px-6 text-center">New purchases are no longer available</p>
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-bg/75 backdrop-blur-sm rounded-2xl gap-1.5">
+                      <Lock size={22} className="text-ink-soft" />
+                      <p className="text-xs font-bold text-ink uppercase tracking-wider">Season 1 Closed</p>
                     </div>
                   )}
-                  {/* Top Badge Row */}
-                  <div className="flex items-center justify-between mb-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.8 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        S1
-                      </span>
 
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        isTitan
-                          ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-black shadow-md font-black'
-                          : isMega
-                          ? 'bg-gradient-to-r from-orange-500 to-red-600 text-white shadow-sm'
-                          : isTurbo
-                          ? 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white'
-                          : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                      }`}>
-                        {isTitan ? <Crown size={12} className="animate-bounce" /> : isMega ? <Flame size={12} /> : isTurbo ? <Rocket size={12} /> : <Zap size={12} />}
-                        {isTitan ? '👑 TITAN GOD MINER' : nft.rarity || (isMega ? 'MYTHIC MINER' : isTurbo ? 'TURBO MINER' : 'STARTER MINER')}
-                      </span>
-                      
-                      <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.8 rounded-full border ${
-                        isMaxOwned ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-white/5 text-white/60 border-white/10'
-                      }`}>
-                        {ownedCount > 0 ? `Owned: ${ownedCount}/${maxAllowed}` : `Limit: ${maxAllowed} Max`}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning">
+                          {isTitan ? 'Titan Tier' : nft.rarity || (isMega ? 'Mythic' : 'Miner')}
+                        </span>
+                        <span className="font-mono text-[10px] font-medium px-2 py-0.5 rounded-full bg-surface-soft text-ink-soft border border-border">
+                          {ownedCount > 0 ? `Owned ${ownedCount}/${maxAllowed}` : `Max ${maxAllowed}`}
+                        </span>
+                      </div>
+                      <span className="font-mono text-base font-bold text-ink tabular-nums">
+                        {nft.price_gram} <span className="text-xs text-ink-soft">GRAM</span>
                       </span>
                     </div>
 
-                    <div className="text-right">
-                      <span className="text-base font-black font-mono text-amber-300">
-                        {nft.price_gram} <span className="text-xs text-white/50">GRAM</span>
-                      </span>
+                    <h3 className="font-display text-lg font-bold text-ink">{nft.name}</h3>
+                    <p className="text-xs text-ink-soft mt-0.5 leading-relaxed">{nft.description}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="bg-surface-soft border border-border rounded-xl p-3">
+                      <p className="text-[10px] font-mono uppercase text-ink-soft">Daily Yield</p>
+                      <p className="font-mono text-sm font-bold text-success mt-0.5">+{nft.daily_yield_gram} GRAM</p>
+                    </div>
+                    <div className="bg-surface-soft border border-border rounded-xl p-3">
+                      <p className="text-[10px] font-mono uppercase text-ink-soft">
+                        Total ({nft.duration_days || 10}d)
+                      </p>
+                      <p className="font-mono text-sm font-bold text-ink mt-0.5">{nft.total_yield_gram} GRAM</p>
                     </div>
                   </div>
 
-                  {/* Title & Description */}
-                  <div className="flex items-start gap-3.5 mb-4">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
-                      isTitan
-                        ? 'bg-amber-400/20 border-amber-400/50 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.3)]'
-                        : isMega
-                        ? 'bg-orange-500/20 border-orange-500/40 text-orange-400'
-                        : isTurbo
-                        ? 'bg-purple-500/20 border-purple-500/40 text-purple-400'
-                        : 'bg-indigo-500/20 border-indigo-500/40 text-indigo-400'
-                    }`}>
-                      {isTitan ? <Crown size={26} className="animate-pulse text-amber-300" /> : isMega ? <Flame size={24} className="animate-pulse" /> : isTurbo ? <Rocket size={22} /> : <Zap size={22} />}
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black text-white">{nft.name}</h3>
-                      <p className="text-xs text-white/60 leading-snug mt-0.5">{nft.description}</p>
-                    </div>
+                  <div className="flex items-center justify-between text-xs bg-surface-soft border border-border rounded-xl px-3 py-2">
+                    <span className="text-ink-soft">Direct Sponsor Bonus (30%)</span>
+                    <span className="font-mono font-bold text-warning">+{directCommission} GRAM</span>
                   </div>
 
-                  {/* Clean Yield Stats Grid */}
-                  <div className="grid grid-cols-2 gap-2 bg-black/40 p-3 rounded-2xl border border-white/10 mb-3.5">
-                    <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-xl text-left">
-                      <p className="text-[9.5px] font-black text-emerald-400/80 uppercase tracking-wider">Daily Output</p>
-                      <p className="text-sm font-black font-mono text-emerald-300 mt-0.5">+{nft.daily_yield_gram} GRAM/day</p>
-                    </div>
-                    <div className="bg-purple-500/10 border border-purple-500/20 p-2.5 rounded-xl text-left">
-                      <p className="text-[9.5px] font-black text-purple-300/80 uppercase tracking-wider">Total Return ({nft.duration_days || 10} Days)</p>
-                      <p className="text-sm font-black font-mono text-purple-200 mt-0.5">{nft.total_yield_gram} GRAM Total</p>
-                    </div>
-                  </div>
-
-                  {/* Direct Referral Bonus Pill */}
-                  <div className="bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-xl flex items-center justify-between text-[11px] font-bold text-amber-300 mb-3.5">
-                    <span className="flex items-center gap-1.5">
-                      <Users size={13} className="text-amber-400" /> Direct Sponsor Reward (30%):
-                    </span>
-                    <span className="font-mono font-black text-amber-200">+{directCommission} GRAM</span>
-                  </div>
-
-                  {/* Purchase Action Buttons */}
                   <div className="space-y-2">
-                    <motion.button
+                    <Button
+                      variant="primary"
+                      className="w-full"
                       onClick={() => !isS1Closed && handleBuy(nft)}
                       disabled={isMaxOwned || buyingId === nft.id || isS1Closed}
-                      whileTap={{ scale: isS1Closed ? 1 : 0.98 }}
-                      className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-                        isS1Closed
-                          ? 'bg-white/5 text-white/30 cursor-not-allowed border border-white/5'
-                          : isMaxOwned
-                          ? 'bg-white/5 text-white/30 cursor-not-allowed border border-white/5'
-                          : isTitan
-                          ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500 text-black shadow-[0_0_25px_rgba(245,158,11,0.4)]'
-                          : isMega
-                          ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-black shadow-[0_0_20px_rgba(249,115,22,0.3)]'
-                          : isTurbo
-                          ? 'bg-gradient-to-r from-purple-500 via-indigo-500 to-purple-600 text-white shadow-[0_0_20px_rgba(168,85,247,0.3)]'
-                          : 'bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(99,102,241,0.3)]'
-                      }`}
                     >
-                      {buyingId === nft.id ? (
-                        <><RefreshCw size={14} className="animate-spin" /> Activating Miner...</>
-                      ) : isS1Closed ? (
-                        <><Lock size={14} /> Season 1 Closed — No New Purchases</>
-                      ) : isMaxOwned ? (
-                        <>Max Limit Reached ({ownedCount}/{maxAllowed})</>
-                      ) : (
-                        <><Zap size={14} /> Buy with Vault Balance ({nft.price_gram} GRAM)</>
-                      )}
-                    </motion.button>
-
+                      {buyingId === nft.id
+                        ? 'Activating...'
+                        : isS1Closed
+                        ? 'Season 1 Closed'
+                        : isMaxOwned
+                        ? `Max Owned (${ownedCount}/${maxAllowed})`
+                        : `Buy with Vault (${nft.price_gram} GRAM)`}
+                    </Button>
                     {!isS1Closed && (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full"
                         onClick={() => handlePayViaWallet(nft.price_gram, 'tonkeeper')}
-                        className="w-full py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-98"
                       >
-                        <ExternalLink size={13} />
-                        <span>Pay {nft.price_gram} GRAM with Tonkeeper / TON Wallet</span>
-                      </button>
+                        <ExternalLink size={12} /> Pay {nft.price_gram} GRAM via Tonkeeper
+                      </Button>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })}
-          </motion.div>
+          </div>
         ) : activeTab === 'inventory' ? (
-          /* ========================================================= */
-          /* TAB 2: MY INVENTORY & CLAIM YIELD                         */
-          /* ========================================================= */
-          <motion.div 
-            key="inventory" 
-            initial={{ opacity: 0, y: 10 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: -10 }} 
-            className="space-y-4"
-          >
-            {myCards.length === 0 ? (
-              <div className="py-16 text-center space-y-4 bg-gradient-to-b from-[#180f33] to-[#0a051d] border border-white/10 rounded-3xl p-6">
-                <div className="w-16 h-16 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mx-auto">
-                  <Gem size={28} />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-white">No Active NFT Miners</h3>
-                  <p className="text-xs text-white/60 max-w-xs mx-auto mt-1">
-                    You haven't activated any NFT Digital Miners yet. Browse the Marketplace to deploy your first mining rig!
-                  </p>
-                </div>
-                <button
-                  onClick={() => setActiveTab('marketplace')}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-xs uppercase tracking-wider shadow-lg active:scale-95 transition-all"
-                >
-                  Browse Marketplace →
-                </button>
-              </div>
-            ) : (
-              myCards.map((card) => {
+          myCards.length === 0 ? (
+            <Card padding="p-8" className="text-center space-y-3">
+              <Gem size={28} className="text-ink-soft mx-auto" />
+              <h3 className="text-base font-bold text-ink">No Active NFT Miners</h3>
+              <p className="text-xs text-ink-soft max-w-xs mx-auto">
+                Browse the Marketplace to deploy your first automated yield card.
+              </p>
+              <Button variant="primary" size="sm" onClick={() => setActiveTab('marketplace')}>
+                Browse Marketplace
+              </Button>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {myCards.map((card) => {
                 const claimsDone = card.claims_done || 0;
                 const durationDays = card.duration_days || 10;
                 const pct = Math.min((claimsDone / durationDays) * 100, 100);
                 const isMaxedOut = claimsDone >= durationDays;
-
                 return (
-                  <div 
-                    key={card.instance_id} 
-                    className="p-5 rounded-3xl bg-gradient-to-b from-[#180f33] to-[#0a051d] border border-indigo-500/30 shadow-lg space-y-4"
-                  >
+                  <Card key={card.instance_id} padding="p-5" className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-300">
-                          {card.nft_id === 4 ? <Crown size={20} className="text-amber-300" /> : card.nft_id === 3 ? <Flame size={20} className="text-orange-400" /> : card.nft_id === 2 ? <Rocket size={20} /> : <Zap size={20} />}
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-black text-white">{card.name}</h4>
-                          <p className="text-[11px] font-mono text-emerald-400">+{card.daily_yield_gram} GRAM/day</p>
-                        </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-ink">{card.name}</h4>
+                        <p className="font-mono text-xs text-success">+{card.daily_yield_gram} GRAM/day</p>
                       </div>
-                      <span className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
-                        isMaxedOut
-                          ? 'bg-white/10 text-white/50 border-white/10'
-                          : card.can_claim
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 animate-pulse'
-                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
-                      }`}>
-                        {isMaxedOut ? 'Completed' : card.can_claim ? 'Ready to Claim' : 'Mining Active'}
+                      <span
+                        className={`font-mono text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                          isMaxedOut
+                            ? 'bg-surface-soft text-ink-soft'
+                            : card.can_claim
+                            ? 'bg-success-soft text-success'
+                            : 'bg-brand-soft text-brand-ink'
+                        }`}
+                      >
+                        {isMaxedOut ? 'Completed' : card.can_claim ? 'Ready' : 'Active'}
                       </span>
                     </div>
 
-                    {/* Progress Bar */}
                     <div className="space-y-1.5">
-                      <div className="flex justify-between items-center text-xs font-bold">
-                        <span className="text-white/50 text-[11px]">Yield Lifecycle</span>
-                        <span className="text-indigo-300 font-mono text-[11px]">{claimsDone} / {durationDays} Days</span>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-ink-soft">Lifecycle</span>
+                        <span className="font-mono font-bold text-ink">
+                          {claimsDone}/{durationDays} Days
+                        </span>
                       </div>
-                      <div className="w-full h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/10 p-0.5">
-                        <div
-                          className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%` }}
-                        />
+                      <div className="w-full h-2 bg-surface-soft rounded-full overflow-hidden border border-border">
+                        <div className="h-full bg-brand rounded-full" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
 
-                    {/* Action & Yield Status */}
-                    <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                    <div className="flex items-center justify-between pt-2 border-t border-border">
                       <div>
-                        <p className="text-[10px] font-bold text-white/40 uppercase">Total Earned</p>
-                        <p className="text-xs font-mono font-black text-emerald-400">
+                        <p className="text-[10px] uppercase text-ink-soft">Earned</p>
+                        <p className="font-mono text-xs font-bold text-success">
                           +{Number(card?.total_earned_gram || 0).toFixed(3)} GRAM
                         </p>
                       </div>
-
                       {isMaxedOut ? (
-                        <span className="text-xs font-bold text-white/40">10/10 Days Complete ✓</span>
+                        <span className="text-xs font-semibold text-ink-soft">Completed ✓</span>
                       ) : card.can_claim ? (
-                        <motion.button
-                          whileTap={{ scale: 0.95 }}
+                        <Button
+                          variant="emerald"
+                          size="sm"
                           onClick={() => handleClaim(card.instance_id)}
                           disabled={claimingId === card.instance_id}
-                          className="bg-gradient-to-r from-emerald-400 to-teal-500 text-black font-black text-xs px-4 py-2.5 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.3)] flex items-center gap-1.5"
                         >
-                          {claimingId === card.instance_id ? (
-                            <><RefreshCw size={12} className="animate-spin" /> Claiming...</>
-                          ) : (
-                            <><Sparkles size={13} /> Claim +{card.daily_yield_gram} GRAM</>
-                          )}
-                        </motion.button>
+                          {claimingId === card.instance_id ? 'Claiming...' : `Claim +${card.daily_yield_gram}`}
+                        </Button>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-xs font-mono text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">
-                          <Clock size={12} />
-                          <span>{renderCountdown(card.next_claim_seconds)}</span>
-                        </div>
+                        <span className="font-mono text-xs text-warning bg-warning-soft px-2.5 py-1 rounded-lg">
+                          <Clock size={11} className="inline mr-1" />
+                          {renderCountdown(card.next_claim_seconds)}
+                        </span>
                       )}
                     </div>
-                  </div>
+                  </Card>
                 );
-              })
-            )}
-          </motion.div>
+              })}
+            </div>
+          )
         ) : (
-          /* ========================================================= */
-          /* TAB 3: DEPOSIT GRAM                                       */
-          /* ========================================================= */
-          <motion.div 
-            key="deposit" 
-            initial={{ opacity: 0, y: 10 }} 
-            animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: -10 }} 
-            className="space-y-4"
-          >
-            {/* Quick 1-Tap Tonkeeper Presets */}
-            <div className="p-5 rounded-3xl bg-gradient-to-br from-indigo-950/40 via-[#130d29] to-[#0c081c] border border-indigo-500/30 space-y-3">
-              <div className="flex items-center gap-2 text-indigo-300 text-xs font-black uppercase tracking-wider">
-                <Zap size={14} className="text-cyan-400" /> 1-Tap Tonkeeper Top-Up
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card padding="p-5" className="space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-brand-ink uppercase tracking-wider">
+                <Zap size={14} /> 1-Tap Tonkeeper Top-Up
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {[1.0, 5.0, 10.0, 50.0].map((amt) => (
                   <button
                     key={amt}
+                    type="button"
                     onClick={() => handlePayViaWallet(amt, 'tonkeeper')}
-                    className="py-3 px-3 rounded-2xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-white font-black text-xs flex items-center justify-between transition-all active:scale-95"
+                    className="p-3 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border flex items-center justify-between text-xs font-bold text-ink transition-colors"
                   >
-                    <span>{amt.toFixed(1)} GRAM</span>
-                    <span className="text-[10px] text-indigo-300 font-mono">Tonkeeper 💎</span>
+                    <span className="font-mono">{amt.toFixed(1)} GRAM</span>
+                    <span className="text-brand-ink">Tonkeeper</span>
                   </button>
                 ))}
               </div>
-              <p className="text-[10.5px] text-white/60 font-medium text-center">
-                Auto-fills recipient address, exact amount, and your personal verification memo!
+              <p className="text-xs text-ink-soft">
+                Pre-fills the recipient address, exact amount, and your verification memo automatically.
               </p>
-            </div>
+            </Card>
 
-            {/* Manual Deposit Details */}
-            <div className="p-5 rounded-3xl bg-black/40 border border-white/10 space-y-4">
-              <p className="text-xs font-black text-white uppercase tracking-wider">Manual Deposit Address & Memo</p>
-
-              {/* Step 1: Wallet Address */}
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-bold text-white/50 uppercase">Tasky Deposit Wallet</p>
-                <div className="flex items-center justify-between bg-black/60 p-3 rounded-2xl border border-white/10 gap-2">
-                  <p className="text-xs font-mono text-white truncate flex-1">{depositWallet}</p>
-                  <button
-                    onClick={() => copyToClipboard(depositWallet, 'wallet')}
-                    className="shrink-0 p-2 rounded-xl bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-all active:scale-95"
-                  >
-                    {copiedWallet ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+            <Card padding="p-5" className="space-y-3.5">
+              <p className="text-xs font-bold text-ink uppercase tracking-wider">Manual Deposit Details</p>
+              <div className="space-y-1">
+                <p className="text-[10px] font-mono uppercase text-ink-soft">Deposit Address (TON)</p>
+                <div className="flex items-center gap-2 bg-surface-soft border border-border rounded-xl p-2.5">
+                  <p className="text-xs font-mono text-ink truncate flex-1">{depositWallet}</p>
+                  <button onClick={() => copyToClipboard(depositWallet, 'wallet')} className="text-brand-ink p-1">
+                    {copiedWallet ? <Check size={14} /> : <Copy size={14} />}
                   </button>
                 </div>
               </div>
-
-              {/* Step 2: Memo */}
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-bold text-amber-400 uppercase">Required Memo / Comment</p>
-                <div className="flex items-center justify-between bg-amber-500/10 p-3 rounded-2xl border border-amber-500/30 gap-2">
-                  <p className="text-xs font-mono font-black text-amber-300 truncate">{memoText}</p>
-                  <button
-                    onClick={() => copyToClipboard(memoText, 'memo')}
-                    className="shrink-0 p-2 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/30 transition-all active:scale-95"
-                  >
-                    {copiedMemo ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+              <div className="space-y-1">
+                <p className="text-[10px] font-mono uppercase text-warning">Required Memo</p>
+                <div className="flex items-center gap-2 bg-warning-soft border border-warning/25 rounded-xl p-2.5">
+                  <p className="text-xs font-mono font-bold text-warning truncate flex-1">{memoText}</p>
+                  <button onClick={() => copyToClipboard(memoText, 'memo')} className="text-warning p-1">
+                    {copiedMemo ? <Check size={14} /> : <Copy size={14} />}
                   </button>
                 </div>
-                <p className="text-[10.5px] text-amber-300/80 font-semibold leading-tight">
-                  ⚠️ Always include your memo comment in the transfer so the blockchain verifies your account automatically.
-                </p>
               </div>
-
-              {/* Auto Verifier */}
-              <motion.button
-                onClick={handleAutoVerifyDeposit}
-                disabled={verifyingDeposit}
-                whileTap={{ scale: 0.98 }}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(160,185,129,0.3)] transition-all"
-              >
-                {verifyingDeposit ? (
-                  <><RefreshCw size={14} className="animate-spin" /> Verifying on Blockchain...</>
-                ) : (
-                  <><Zap size={14} /> Verify Deposit Automatically ⚡</>
-                )}
-              </motion.button>
-            </div>
-          </motion.div>
+              <Button variant="emerald" className="w-full" onClick={handleAutoVerifyDeposit} disabled={verifyingDeposit}>
+                {verifyingDeposit ? 'Verifying on TON...' : 'Verify Deposit Automatically'}
+              </Button>
+            </Card>
+          </div>
         )}
       </AnimatePresence>
 
-      {/* ── 3-LEVEL TEAM COMMISSION MODAL ── */}
+      {/* Commission Modal */}
       {showCommModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="bg-gradient-to-b from-[#1b103c] to-[#090417] p-5 rounded-3xl border border-amber-500/40 w-full max-w-sm shadow-2xl relative space-y-4"
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-surface p-5 rounded-3xl border border-border-strong w-full max-w-sm shadow-float space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-black text-xs text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Trophy size={14} /> 3-Level Team Rewards Chart
+              <h3 className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+                <Trophy size={14} className="text-warning" /> 3-Level Team Rewards
               </h3>
-              <button
-                onClick={() => setShowCommModal(false)}
-                className="text-white/60 hover:text-white px-2.5 py-1 rounded-xl bg-white/10 text-xs font-bold"
-              >
+              <button onClick={() => setShowCommModal(false)} className="text-ink-soft px-2 py-1 rounded-lg bg-surface-soft text-xs">
                 ✕
               </button>
             </div>
-
-            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/40">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full text-left border-collapse text-xs font-mono">
                 <thead>
-                  <tr className="border-b border-white/10 bg-white/5 text-[10px] font-black text-white/60 uppercase">
+                  <tr className="border-b border-border bg-surface-soft text-[10px] text-ink-soft uppercase">
                     <th className="p-2.5">Miner</th>
-                    <th className="p-2.5">Price</th>
-                    <th className="p-2.5 text-amber-300">L1 (30%)</th>
-                    <th className="p-2.5 text-purple-300">L2 (10%)</th>
-                    <th className="p-2.5 text-indigo-300">L3 (4%)</th>
+                    <th className="p-2.5">L1 (30%)</th>
+                    <th className="p-2.5">L2 (10%)</th>
+                    <th className="p-2.5">L3 (4%)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 font-mono text-[11px] text-white">
-                  <tr className="bg-amber-500/15">
-                    <td className="p-2.5 font-bold text-amber-300 flex items-center gap-1"><Crown size={12} /> Titan God</td>
-                    <td className="p-2.5 text-amber-300 font-black">50.00 G</td>
-                    <td className="p-2.5 text-emerald-400 font-black">+15.00</td>
-                    <td className="p-2.5 text-purple-300">+5.00</td>
-                    <td className="p-2.5 text-indigo-300">+2.00</td>
+                <tbody className="divide-y divide-border">
+                  <tr>
+                    <td className="p-2.5 font-sans font-semibold text-ink flex items-center gap-1">
+                      <Crown size={12} className="text-warning" /> Titan
+                    </td>
+                    <td className="p-2.5 text-success font-bold">+15.00</td>
+                    <td className="p-2.5">+5.00</td>
+                    <td className="p-2.5">+2.00</td>
                   </tr>
-                  <tr className="bg-orange-500/10">
-                    <td className="p-2.5 font-bold text-orange-300">Mega</td>
-                    <td className="p-2.5 text-amber-300 font-black">5.00 G</td>
-                    <td className="p-2.5 text-emerald-400 font-black">+1.50</td>
-                    <td className="p-2.5 text-purple-300">+0.50</td>
-                    <td className="p-2.5 text-indigo-300">+0.20</td>
+                  <tr>
+                    <td className="p-2.5 font-sans font-semibold text-ink">Mega</td>
+                    <td className="p-2.5 text-success font-bold">+1.50</td>
+                    <td className="p-2.5">+0.50</td>
+                    <td className="p-2.5">+0.20</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-
-            <button
-              onClick={() => setShowCommModal(false)}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-black text-xs uppercase tracking-wider shadow-lg active:scale-98 transition-all"
-            >
-              Got it
-            </button>
-          </motion.div>
+            <Button variant="primary" className="w-full" onClick={() => setShowCommModal(false)}>
+              Close
+            </Button>
+          </div>
         </div>
       )}
     </div>

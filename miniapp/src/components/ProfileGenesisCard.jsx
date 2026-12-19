@@ -1,89 +1,124 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { Crown, Sparkles, Shield, Trophy, Flame, Coins, Zap, Star } from 'lucide-react';
-
-const ACHIEVEMENTS = [
-  { id: 'genesis', title: 'Genesis Pioneer', desc: 'Early Tasky Adopter', icon: Crown, unlocked: true, color: 'text-amber-400' },
-  { id: 'streak', title: 'Streak Titan', desc: 'Active 7-day streak', icon: Flame, unlocked: true, color: 'text-orange-400' },
-  { id: 'mining', title: 'Rig Overlord', desc: 'Mined 10,000+ TASKY', icon: Zap, unlocked: true, color: 'text-cyan-400' },
-  { id: 'squad', title: 'Squad Captain', desc: 'Invited 5+ Frens', icon: Shield, unlocked: false, color: 'text-purple-400' },
-];
+import { ShieldCheck, Award, Cpu, Layers, Sparkles } from 'lucide-react';
 
 export default function ProfileGenesisCard({ user, totalEarned = 0, balance = 0 }) {
-  const telegramId = user?.telegram_id || user?.id || '8823265955';
-  const name = user?.first_name || user?.username || 'Tasky Commander';
-  const numBalance = Number(balance) || 0;
-  const netWorthUsdt = (numBalance * 0.00003).toFixed(2);
+  const displayName =
+    user?.first_name ||
+    user?.username ||
+    (user?.telegram_id ? `User ${String(user.telegram_id).slice(-4)}` : 'Operator');
+  const handle = user?.username ? `@${user.username}` : `ID ${user?.telegram_id || '—'}`;
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0].toUpperCase())
+    .join('') || 'TK';
+
+  const level = Number(user?.mining_level || 1);
+  const tierLabel =
+    level >= 8 ? 'Principal Node' : level >= 4 ? 'Senior Operator' : level >= 2 ? 'Verified Miner' : 'Starter Pass';
+
+  const suffixActive = Boolean(
+    user?.gram_suffix_active ||
+      (user?.first_name && String(user.first_name).includes('Tasky')) ||
+      (user?.last_name && String(user.last_name).includes('Tasky'))
+  );
+
+  const badges = [
+    {
+      label: 'Identity',
+      value: user?.channels_verified ? 'Verified' : 'Standard',
+      icon: ShieldCheck,
+      active: Boolean(user?.channels_verified),
+    },
+    {
+      label: 'Rig Tier',
+      value: `LVL ${level}`,
+      icon: Cpu,
+      active: level > 1,
+    },
+    {
+      label: 'Name Tag',
+      value: suffixActive ? 'Tasky Active' : 'Optional',
+      icon: Sparkles,
+      active: suffixActive,
+    },
+    {
+      label: 'Streak',
+      value: `${user?.checkin_streak || 0} Days`,
+      icon: Award,
+      active: (user?.checkin_streak || 0) > 0,
+    },
+  ];
 
   return (
-    <div className="space-y-4 w-full ">
-      {/* 1. Holographic Genesis / VIP Member Pass */}
-      <div className="relative overflow-hidden rounded-3xl p-6 hologram-card  shimmer-effect">
-        <div className="flex items-start justify-between relative z-10">
-          <div>
-            <span className="px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-amber-400/20 text-amber-300 border border-amber-400/40 inline-flex items-center gap-1">
-              <Sparkles size={11} /> VIP GENESIS PASS
-            </span>
-            <h3 className="text-xl font-black text-white mt-2 tracking-tight">{name}</h3>
-            <p className="text-xs font-mono font-bold text-indigo-200/80">TG-ID: #{telegramId}</p>
+    <div className="bg-surface border border-border rounded-3xl p-5 shadow-sm overflow-hidden relative">
+      {/* Subtle architectural top bar */}
+      <div className="flex items-start justify-between gap-4 mb-5">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center font-display font-bold text-base text-brand shrink-0">
+            {initials}
           </div>
-
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 p-0.5 shadow-xl">
-            <div className="w-full h-full rounded-2xl bg-[#130b2c] flex items-center justify-center">
-              <Crown size={28} className="text-amber-300 " />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-display text-base font-bold text-ink truncate">{displayName}</h2>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-brand-soft text-brand border border-brand/20">
+                <Layers size={10} />
+                {tierLabel}
+              </span>
             </div>
+            <p className="text-xs font-mono text-ink-faint truncate mt-0.5">{handle}</p>
           </div>
         </div>
 
-        {/* Card Net Worth Details */}
-        <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 gap-4 relative z-10">
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Estimated Net Worth</p>
-            <p className="text-xl font-black text-white font-mono">≈ ${netWorthUsdt} <span className="text-xs text-emerald-300 font-bold">USDT</span></p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Prestige Tier</p>
-            <p className="text-sm font-black text-amber-300 uppercase flex items-center gap-1 mt-1">
-              <Star size={14} className="fill-amber-300 text-amber-300" />
-              Diamond Member
-            </p>
-          </div>
+        <div className="text-right shrink-0">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-ink-faint block">
+            Pass ID
+          </span>
+          <span className="text-xs font-mono font-semibold text-ink tabular-nums">
+            #{String(user?.telegram_id || '000000').slice(-6)}
+          </span>
         </div>
       </div>
 
-      {/* 2. Achievement Trophy Showcase */}
-      <div className="rounded-3xl bg-[#130b2c] border border-indigo-500/30 p-5 ">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-black text-indigo-300 uppercase tracking-widest flex items-center gap-1.5">
-            <Trophy size={14} className="text-amber-400" />
-            PRESTIGE TROPHY SHOWCASE
+      {/* Balance Metrics Strip */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="p-3.5 rounded-2xl bg-surface-soft border border-border">
+          <span className="text-[11px] font-medium text-ink-faint block">Available TASKY</span>
+          <span className="font-mono text-lg font-bold text-ink tabular-nums mt-0.5 block">
+            {Math.floor(Number(balance || 0)).toLocaleString()}
           </span>
-          <span className="text-[10px] text-gray-400 font-bold">3/4 UNLOCKED</span>
         </div>
+        <div className="p-3.5 rounded-2xl bg-surface-soft border border-border">
+          <span className="text-[11px] font-medium text-ink-faint block">Lifetime Mined</span>
+          <span className="font-mono text-lg font-bold text-ink tabular-nums mt-0.5 block">
+            {Math.floor(Number(totalEarned || 0)).toLocaleString()}
+          </span>
+        </div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          {ACHIEVEMENTS.map((ach) => {
-            const Icon = ach.icon;
-            return (
-              <div
-                key={ach.id}
-                className={`p-3 rounded-2xl border flex items-start gap-2.5 transition-all ${
-                  ach.unlocked
-                    ? 'bg-white/5 border-white/20 shadow-sm'
-                    : 'bg-black/40 border-white/5 opacity-50'
-                }`}
-              >
-                <div className={`p-2 rounded-xl bg-white/10 ${ach.unlocked ? ach.color : 'text-gray-500'}`}>
-                  <Icon size={16} />
-                </div>
-                <div>
-                  <p className="text-xs font-black text-white leading-tight">{ach.title}</p>
-                  <p className="text-[9px] text-gray-400 font-medium mt-0.5">{ach.desc}</p>
-                </div>
+      {/* Status Matrix */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {badges.map((b) => {
+          const Icon = b.icon;
+          return (
+            <div
+              key={b.label}
+              className="px-3 py-2.5 rounded-xl bg-surface-soft border border-border flex items-center gap-2"
+            >
+              <Icon
+                size={14}
+                className={b.active ? 'text-brand shrink-0' : 'text-ink-faint shrink-0'}
+              />
+              <div className="min-w-0">
+                <span className="text-[10px] text-ink-faint block leading-none">{b.label}</span>
+                <span className="text-[11px] font-semibold text-ink truncate block mt-1">
+                  {b.value}
+                </span>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

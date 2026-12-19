@@ -288,7 +288,7 @@ export default function TaskReviews() {
               <button
                 onClick={() => handleReviewAll('approve', true)}
                 disabled={processingId !== null}
-                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-black text-xs transition-all shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className="py-2.5 px-4 rounded-xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-xs transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
                 title="Approve all Twitter/Social tasks while keeping YouTube tasks for manual screenshot check"
               >
                 <Zap size={15} className="animate-pulse" /> Approve All (Skip YouTube) ({nonYtCount})
@@ -442,9 +442,9 @@ export default function TaskReviews() {
             const hasMultiple = userPending.length > 1;
 
             return (
-              <div key={task.user_task_id} className="bg-surface-soft border border-border rounded-3xl overflow-hidden flex flex-col shadow-lg shadow-black/20 hover:border-indigo-500/30 transition-colors group">
+              <div key={task.user_task_id} className="bg-surface-soft border border-border rounded-2xl overflow-hidden flex flex-col hover:border-brand/40 transition-colors group">
                 {/* Proof Area */}
-                <div className="h-48 bg-[#0a0f1c] relative flex flex-col items-center justify-center border-b border-border/50">
+                <div className="h-48 bg-bg relative flex flex-col items-center justify-center border-b border-border">
                   {/* Task Type Badge */}
                   <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2">
                     {task.task_type === 'youtube' ? (
