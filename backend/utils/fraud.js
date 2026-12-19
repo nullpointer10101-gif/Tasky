@@ -26,7 +26,7 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
     `SELECT created_at FROM ad_views
      WHERE telegram_id = $1 
        AND claimed = FALSE 
-       AND ad_type IN ('gram_ad', 'gram_gigapub', 'gram_adexium', 'gram_monetag')
+       AND ad_type IN ('gram_ad', 'gram_gigapub', 'gram_adexium', 'gram_monetag', 'gram_taddy')
        AND created_at >= NOW() - INTERVAL '24 hours'
      ORDER BY created_at ASC`,
     [telegram_id]
@@ -42,16 +42,16 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
       const curr = new Date(adRows[i].created_at).getTime();
       const gapSec = (curr - prev) / 1000;
       totalGapsSec += gapSec;
-      if (gapSec < 8) {
+      if (gapSec < 4) {
         fastGapsCount++;
       }
     }
 
     const avgGapSec = totalGapsSec / (adRows.length - 1);
-    if (avgGapSec < 8.0) {
+    if (avgGapSec < 5.0) {
       flags.push(`rapid_ad_cluster:avg_${avgGapSec.toFixed(1)}s`);
     } else if (fastGapsCount >= 15) {
-      flags.push(`fast_ad_bursts:${fastGapsCount}_under_8s`);
+      flags.push(`fast_ad_bursts:${fastGapsCount}_under_4s`);
     }
   }
 

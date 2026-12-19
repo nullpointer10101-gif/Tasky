@@ -45,27 +45,27 @@ async function sendWithRetry(sendFn, retries = 2) {
 const TEMPLATES = [
   {
     label: "Variant 1: Daily 0.02 GRAM Quest Reminder 💎",
-    text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 60 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`,
+    text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 50 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`,
     button: "🎁 Claim 0.02 GRAM Now 🚀"
   },
   {
     label: "Variant 2: Free GRAM Daily Payout 🎁",
-    text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 60 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`,
+    text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 50 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`,
     button: "💎 Claim Free GRAM Yield ⚡"
   },
   {
     label: "Variant 3: Ad Slots Refreshed ⚡",
-    text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 60 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`,
+    text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 50 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`,
     button: "📲 Open Tasky & Earn GRAM 🎁"
   },
   {
     label: "Variant 4: High Demand Cap Urgency 🚨",
-    text: `🚨 <b>URGENT: Gram rewards pool is active!</b>\n\nDaily cap is reaching limit. Finish your 60 ads right now and secure your <b>0.02 GRAM</b> direct payout before the reset!\n\n💰 <b>Secure your payout here:</b>`,
+    text: `🚨 <b>URGENT: Gram rewards pool is active!</b>\n\nDaily cap is reaching limit. Finish your 50 ads right now and secure your <b>0.02 GRAM</b> direct payout before the reset!\n\n💰 <b>Secure your payout here:</b>`,
     button: "⚡️ Secure My GRAM Payout 💵"
   },
   {
     label: "Variant 5: Claim & Rank Up 🏆",
-    text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 60 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`,
+    text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 50 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`,
     button: "🚀 Claim & Increase Rank 🏆"
   },
   {

@@ -261,10 +261,10 @@ router.get('/gram-watchers', async (req, res) => {
     const watchersRes = await pool.query(query);
 
     const watchers = watchersRes.rows.map(r => {
-      const gigaWatched = Math.min(30, parseInt(r.raw_gigapub, 10) || 0);
-      const monetagWatched = Math.min(30, parseInt(r.raw_monetag, 10) || 0);
-      const adsWatched = gigaWatched + monetagWatched;
-      const isReady = gigaWatched >= 30 && monetagWatched >= 30 && !r.claimed_today && !r.has_pending_claim;
+      const gigaWatched = parseInt(r.raw_gigapub, 10) || 0;
+      const monetagWatched = parseInt(r.raw_monetag, 10) || 0;
+      const adsWatched = Math.min(50, gigaWatched + monetagWatched);
+      const isReady = adsWatched >= 50 && !r.claimed_today && !r.has_pending_claim;
 
       return {
         telegram_id: r.telegram_id,
@@ -1952,16 +1952,16 @@ async function enrichGramClaimRow(row, isHistory = false) {
     goodFlags.push('Channel Member');
   }
 
-  if (adsCount < 60 && !isHistory) {
+  if (adsCount < 50 && !isHistory) {
     trustScore -= 40;
-    riskFlags.push(`Incomplete Ads: Only ${adsCount}/60 in 24h window`);
-  } else if (adsCount >= 60) {
-    goodFlags.push('60/60 Ads Completed');
+    riskFlags.push(`Incomplete Ads: Only ${adsCount}/50 in 24h window`);
+  } else if (adsCount >= 50) {
+    goodFlags.push('50/50 Ads Completed');
   }
 
   if (adsCount >= 30 && durationMins < 3.0 && durationMins > 0) {
     trustScore -= 45;
-    riskFlags.push(`Suspicious Fast Pace: 60 ads in ${durationMins}m (Avg ${avgSec}s/ad)`);
+    riskFlags.push(`Suspicious Fast Pace: 50 ads in ${durationMins}m (Avg ${avgSec}s/ad)`);
   } else if (durationMins >= 10.0) {
     goodFlags.push(`Realistic Pace: ${durationMins}m watch time`);
   }
@@ -2617,23 +2617,23 @@ router.post('/broadcast/gram-reminder', async (req, res) => {
   const idx = parseInt(templateIndex, 10) || 0;
   const templates = [
     {
-      text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 60 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`,
+      text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 50 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`,
       button: "🎁 Claim GRAM 🚀"
     },
     {
-      text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 60 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`,
+      text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 50 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`,
       button: "💎 Claim Free GRAM 🚀"
     },
     {
-      text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 60 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`,
+      text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 50 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`,
       button: "📲 Watch & Earn GRAM 🎁"
     },
     {
-      text: `🚨 <b>URGENT: Gram rewards are filling up fast!</b>\n\nDaily cap is reaching limit. Finish your 60 ads right now and secure your <b>0.02 GRAM</b> direct payout before it resets!\n\n💰 <b>Secure your payout here:</b>`,
+      text: `🚨 <b>URGENT: Gram rewards are filling up fast!</b>\n\nDaily cap is reaching limit. Finish your 50 ads right now and secure your <b>0.02 GRAM</b> direct payout before it resets!\n\n💰 <b>Secure your payout here:</b>`,
       button: "⚡️ Secure My GRAM Now 💵"
     },
     {
-      text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 60 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`,
+      text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 50 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`,
       button: "🚀 Claim My Daily Yield 🏆"
     }
   ];
@@ -3004,7 +3004,7 @@ router.post('/send-gram-reminder/:telegram_id', async (req, res) => {
   
   if (bot && bot.sendMessage) {
     try {
-      const msg = `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 60 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`;
+      const msg = `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 50 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`;
       const opts = {
         parse_mode: 'HTML',
         reply_markup: {

@@ -99,7 +99,7 @@ export default function GramClaims() {
     if (action === 'reject') {
       const defaultReason = targetClaim?.risk_flags?.[0] 
         ? `Claim rejected: ${targetClaim.risk_flags[0]}. Please follow rules and try again.`
-        : "Kindly add | Tasky 🐾 to your Telegram profile name and complete 60 ads.";
+        : "Kindly add | Tasky 🐾 to your Telegram profile name and complete 50 ads.";
       reason = prompt('Enter rejection reason for user:', defaultReason);
       if (reason === null) return;
       if (!reason.trim()) reason = defaultReason;
@@ -422,7 +422,7 @@ export default function GramClaims() {
                           Ads Completed (24h)
                         </span>
                         <p className="font-black text-white text-xs group-hover:text-indigo-300">
-                          {c.today_gram_ads_watched || 0}/60 Ads
+                          {c.today_gram_ads_watched || 0}/50 Ads
                         </p>
                         <p className="text-[10px] text-ink-soft font-mono mt-0.5">
                           <span className="text-indigo-400">G: {c.today_giga_ads || 0}</span> • <span className="text-cyan-300">A: {c.today_monetag_ads || 0}</span>
@@ -797,7 +797,7 @@ export default function GramClaims() {
                       </div>
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-xl font-black text-white">{todayAds.length}</span>
-                        <span className="text-[11px] text-ink-soft">/ 60</span>
+                        <span className="text-[11px] text-ink-soft">/ 50</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[9.5px] mt-1 font-bold">
                         <span className="text-indigo-300">🟣 Giga: {todayGiga}/30</span>

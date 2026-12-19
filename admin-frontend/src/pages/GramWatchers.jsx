@@ -3,7 +3,7 @@ import { Tv, RefreshCw, Wifi, WifiOff, Trophy, Clock, Wallet, CheckCircle, Alert
 import toast from 'react-hot-toast';
 import api from '../api';
 
-const ADS_GOAL = 60;
+const ADS_GOAL = 50;
 
 function timeSince(dateStr) {
   if (!dateStr) return '—';
@@ -27,8 +27,8 @@ function WatcherCard({ watcher, onRemind }) {
   const adsWatchedCount = Math.min(watcher.ads_watched ?? (gigapubCount + monetagCount), ADS_GOAL);
   const pct = Math.min((adsWatchedCount / ADS_GOAL) * 100, 100);
   const colors = getProgressColor(adsWatchedCount);
-  const isReady = (watcher.is_ready || (gigapubCount >= 30 && monetagCount >= 30)) && !watcher.claimed_today && !watcher.has_pending_claim;
-  const isNearGoal = !isReady && (adsWatchedCount >= 50 && adsWatchedCount < 60) && !watcher.claimed_today && !watcher.has_pending_claim;
+  const isReady = (watcher.is_ready || adsWatchedCount >= ADS_GOAL) && !watcher.claimed_today && !watcher.has_pending_claim;
+  const isNearGoal = !isReady && (adsWatchedCount >= 40 && adsWatchedCount < ADS_GOAL) && !watcher.claimed_today && !watcher.has_pending_claim;
   const displayName = watcher.username ? `@${watcher.username}` : watcher.first_name;
 
   return (
@@ -171,8 +171,8 @@ export default function GramWatchers() {
 
   const watchersList = data?.watchers || [];
 
-  const isWatcherReady = (w) => (w.is_ready || (w.gigapub_ads >= 30 && w.monetag_ads >= 30)) && !w.claimed_today && !w.has_pending_claim;
-  const isWatcherNear = (w) => !isWatcherReady(w) && w.ads_watched >= 50 && w.ads_watched < 60 && !w.claimed_today && !w.has_pending_claim;
+  const isWatcherReady = (w) => (w.is_ready || w.ads_watched >= ADS_GOAL) && !w.claimed_today && !w.has_pending_claim;
+  const isWatcherNear = (w) => !isWatcherReady(w) && w.ads_watched >= 40 && w.ads_watched < ADS_GOAL && !w.claimed_today && !w.has_pending_claim;
   const isWatcherClaimed = (w) => !!(w.claimed_today || w.has_pending_claim);
 
   const filtered = watchersList.filter(w => {
@@ -207,7 +207,7 @@ export default function GramWatchers() {
 
   const filterTabs = [
     { key: 'all', label: 'All', count: stats.total, color: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20' },
-    { key: 'near', label: '⚡ Close (50+)', count: stats.near, color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
+    { key: 'near', label: '⚡ Close (40+)', count: stats.near, color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' },
     { key: 'ready', label: '🎯 Ready to Claim', count: stats.ready, color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' },
     { key: 'claimed', label: '✅ Claimed', count: stats.claimed, color: 'text-slate-400 bg-slate-500/10 border-slate-500/20' },
   ];
@@ -234,7 +234,7 @@ export default function GramWatchers() {
             </div>
             Gram Watchers
           </h1>
-          <p className="text-ink-soft text-sm">Active 24h viewers across GigaPub & Monetag networks — 60 total ads cap (30 + 30)</p>
+          <p className="text-ink-soft text-sm">Active 24h viewers across Adexium & Mini Ads — 50 total ads daily goal</p>
         </div>
 
         {/* Controls */}
