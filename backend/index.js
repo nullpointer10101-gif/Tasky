@@ -21,6 +21,7 @@ const { startDepositWatcher } = require('./services/depositWatcher');
 const { startAutoPayoutProcessor } = require('./services/autoPayoutService');
 const { startDogsAutoPayoutProcessor } = require('./services/dogsPayoutService');
 const { startAutoGramBroadcastService } = require('./services/autoGramBroadcastService');
+const { startAutoPromoDropService } = require('./services/autoPromoDropService');
 const { startDbMaintenanceService } = require('./services/dbMaintenanceService');
 
 const app = express();
@@ -319,6 +320,7 @@ initDB()
     startAutoPayoutProcessor();
     startDogsAutoPayoutProcessor();
     startAutoGramBroadcastService();
+    startAutoPromoDropService();
     startDbMaintenanceService();
   })
   .catch((err) => {

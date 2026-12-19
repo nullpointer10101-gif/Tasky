@@ -567,6 +567,10 @@ const initDB = async () => {
       VALUES ('task_auto_approve', '{"enabled": true, "delayMinutes": 60, "excludeYoutube": true}'::jsonb)
       ON CONFLICT (key) DO NOTHING;
 
+      INSERT INTO system_settings (key, value)
+      VALUES ('auto_promo_drop', '{"enabled": true, "minTasky": 1000, "maxTasky": 10000, "maxUses": 500, "lastRunDate": null, "lastRunAt": null, "nextRunAt": null, "lastCode": null, "lastRewardTasky": null, "runCount": 0}'::jsonb)
+      ON CONFLICT (key) DO NOTHING;
+
       -- Migrate legacy 1h auto_gram_broadcast schedule to proper 2h delay & reset rotating template index to new templates
       UPDATE system_settings
       SET value = COALESCE(value, '{}'::jsonb) || jsonb_build_object(

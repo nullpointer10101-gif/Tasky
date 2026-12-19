@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import toast from 'react-hot-toast';
-import { Gift, Plus, Trash2, Power, AlertCircle } from 'lucide-react';
+import { Gift, Plus, Trash2, Power, Clock, Send, Save } from 'lucide-react';
 
 export default function PromoCodes() {
   const [promos, setPromos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [processing, setProcessing] = useState(null);
+  const [autoDrop, setAutoDrop] = useState({ enabled: true, minTasky: 1000, maxTasky: 10000, maxUses: 500 });
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [droppingNow, setDroppingNow] = useState(false);
 
   const [newPromo, setNewPromo] = useState({
     code: '',
@@ -29,7 +32,55 @@ export default function PromoCodes() {
     }
   };
 
-  useEffect(() => { fetchPromos(); }, []);
+  const fetchAutoDrop = async () => {
+    try {
+      const { data } = await api.get('/promos/auto-drop-settings');
+      if (data?.settings) setAutoDrop(data.settings);
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    fetchPromos();
+    fetchAutoDrop();
+  }, []);
+
+  const handleSaveAutoDrop = async (patch = {}) => {
+    const next = { ...autoDrop, ...patch };
+    setAutoSaving(true);
+    try {
+      const { data } = await api.post('/promos/auto-drop-settings', {
+        enabled: next.enabled,
+        minTasky: Number(next.minTasky),
+        maxTasky: Number(next.maxTasky),
+        maxUses: Number(next.maxUses)
+      });
+      if (data?.settings) {
+        setAutoDrop(data.settings);
+        toast.success('Daily auto-drop settings saved!');
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to save auto-drop settings');
+    } finally {
+      setAutoSaving(false);
+    }
+  };
+
+  const handleDropNow = async () => {
+    if (!window.confirm('Generate a random 1,000–10,000 TASKY code and send it to @Tasky_Official & @TaskyOfficialCommunity right now?')) return;
+    setDroppingNow(true);
+    try {
+      const { data } = await api.post('/promos/auto-drop-now');
+      if (data?.promo) {
+        setAutoDrop(data.settings || autoDrop);
+        toast.success(`Dropped ${data.promo.code} (${Number(data.promo.reward_amount).toLocaleString()} TASKY)!`);
+        fetchPromos();
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to send code');
+    } finally {
+      setDroppingNow(false);
+    }
+  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -116,6 +167,110 @@ export default function PromoCodes() {
           <Plus size={18} />
           Create Code
         </button>
+      </div>
+
+      {/* Daily Auto Redeem Drop Control */}
+      <div className="bg-surface-soft border border-amber-500/30 rounded-3xl p-5 mb-8 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <Clock size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm font-black uppercase tracking-wider text-ink">Daily Auto Redeem Code Drop</h2>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                  autoDrop.enabled ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                }`}>
+                  {autoDrop.enabled ? '🟢 Active (Every 24h)' : '🔴 Paused'}
+                </span>
+              </div>
+              <p className="text-xs text-ink-soft mt-0.5">
+                Auto-generates TASKY-only code (1K–10K TASKY) daily &rarr; posts to <b>@Tasky_Official</b> &amp; <b>@TaskyOfficialCommunity</b>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleSaveAutoDrop({ enabled: !autoDrop.enabled })}
+              disabled={autoSaving}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider border ${
+                autoDrop.enabled
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                  : 'bg-emerald-500 text-slate-950 border-emerald-400'
+              }`}
+            >
+              {autoDrop.enabled ? 'Pause Daily' : 'Enable Daily'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDropNow}
+              disabled={droppingNow}
+              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Send size={13} /> {droppingNow ? 'Dropping...' : 'Drop Code Now'}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Min TASKY (1,000+)</label>
+            <input
+              type="number"
+              min="1000"
+              max="10000"
+              step="100"
+              value={autoDrop.minTasky}
+              onChange={e => setAutoDrop({ ...autoDrop, minTasky: Number(e.target.value) })}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Max TASKY (10,000 max)</label>
+            <input
+              type="number"
+              min="1000"
+              max="10000"
+              step="100"
+              value={autoDrop.maxTasky}
+              onChange={e => setAutoDrop({ ...autoDrop, maxTasky: Number(e.target.value) })}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Max Claims / Day</label>
+            <input
+              type="number"
+              min="1"
+              value={autoDrop.maxUses}
+              onChange={e => setAutoDrop({ ...autoDrop, maxUses: Number(e.target.value) })}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSaveAutoDrop()}
+            disabled={autoSaving}
+            className="py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 font-black text-xs uppercase flex items-center justify-center gap-1.5"
+          >
+            <Save size={13} /> {autoSaving ? 'Saving...' : 'Save Config'}
+          </button>
+        </div>
+
+        {(autoDrop.lastCode || autoDrop.nextRunAt) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-black/25 rounded-xl px-3.5 py-2 border border-white/5 text-ink-soft">
+            <span>
+              Last Auto Code: <b className="text-amber-300 font-mono">{autoDrop.lastCode || 'Pending 1st Drop'}</b>
+              {autoDrop.lastRewardTasky ? ` (${Number(autoDrop.lastRewardTasky).toLocaleString()} TASKY)` : ''}
+            </span>
+            <span>
+              Next Auto Drop: <b className="text-ink">{autoDrop.nextRunAt ? new Date(autoDrop.nextRunAt).toLocaleString() : 'Within 1 min of server start'}</b>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Promos List */}

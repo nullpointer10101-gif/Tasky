@@ -8,6 +8,12 @@ const TelegramBot = require('node-telegram-bot-api');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
 const { DEFAULT_INTERVAL_HOURS, getAutoGramSettings, saveAutoGramSettings, TEMPLATES: BROADCAST_TEMPLATES } = require('../services/autoGramBroadcastService');
 const { getTaskAutoApproveSettings, runAutoApproveAI } = require('../autoApproveAI');
+const {
+  CHANNEL_TARGETS: PROMO_CHANNELS,
+  getAutoPromoSettings,
+  saveAutoPromoSettings,
+  executeDailyPromoDrop
+} = require('../services/autoPromoDropService');
 
 function getActiveTelegramBot() {
   // Prefer the existing bot instance (already initialized with polling on Render)
@@ -1837,8 +1843,59 @@ router.post('/reactor-claims/review', async (req, res) => {
 });
 
 // ==========================================
-// 10. PROMO CODES
+// 10. PROMO CODES & DAILY AUTO DROP
 // ==========================================
+router.get('/promos/auto-drop-settings', async (req, res) => {
+  try {
+    const settings = await getAutoPromoSettings();
+    res.json({ settings, channels: PROMO_CHANNELS.map(c => c.handle) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/promos/auto-drop-settings', async (req, res) => {
+  try {
+    const current = await getAutoPromoSettings();
+    const minT = req.body.minTasky !== undefined ? Math.max(1000, Math.min(10000, parseInt(req.body.minTasky, 10) || 1000)) : current.minTasky;
+    const maxT = req.body.maxTasky !== undefined ? Math.max(minT, Math.min(10000, parseInt(req.body.maxTasky, 10) || 10000)) : Math.max(minT, current.maxTasky);
+    const updated = {
+      ...current,
+      enabled: req.body.enabled !== undefined ? Boolean(req.body.enabled) : current.enabled,
+      minTasky: minT,
+      maxTasky: maxT,
+      maxUses: req.body.maxUses !== undefined ? Math.max(1, parseInt(req.body.maxUses, 10) || 500) : current.maxUses
+    };
+    if (updated.enabled && (!updated.nextRunAt || updated.nextRunAt < Date.now())) {
+      updated.nextRunAt = Date.now() + 24 * 60 * 60 * 1000;
+    }
+    await saveAutoPromoSettings(updated);
+    res.json({ success: true, settings: updated });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/promos/auto-drop-now', async (req, res) => {
+  try {
+    const settings = await getAutoPromoSettings();
+    const result = await executeDailyPromoDrop({ isAutomated: false, customSettings: settings });
+    if (result.promo) {
+      const updated = {
+        ...settings,
+        lastCode: result.promo.code,
+        lastRewardTasky: Number(result.promo.reward_amount),
+        lastRunAt: Date.now()
+      };
+      await saveAutoPromoSettings(updated);
+      return res.json({ success: true, promo: result.promo, delivery: result.delivery, settings: updated });
+    }
+    res.status(500).json({ error: result.error || 'Failed to drop promo code' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/promos', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM promo_codes ORDER BY created_at DESC');
