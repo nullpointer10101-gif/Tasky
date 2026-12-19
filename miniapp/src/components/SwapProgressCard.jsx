@@ -4,15 +4,18 @@ import { ArrowRightLeft, ChevronRight } from 'lucide-react';
 
 export default function SwapProgressCard({
   balance = 0,
-  taskyPerUsdt = 10000 / 1.5,
-  targetUsd = 1.5,
+  taskyPerUsdt = 20000,
+  targetUsd = 1.0,
   onNavigate,
 }) {
+  const safeRate = Number(taskyPerUsdt) > 0 ? Number(taskyPerUsdt) : 20000;
+  const safeTargetUsd = Number(targetUsd) > 0 ? Number(targetUsd) : 1.0;
   const currentBalance = Number(balance) || 0;
-  const currentUsd = currentBalance / (Number(taskyPerUsdt) || 10000 / 1.5);
-  const pctRaw = Math.min(100, Math.max(0, (currentUsd / targetUsd) * 100));
+  const currentUsd = currentBalance / safeRate;
+  const targetTasky = Math.round(safeTargetUsd * safeRate);
+  const pctRaw = Math.min(100, Math.max(0, (currentUsd / safeTargetUsd) * 100));
   const progressPercent = Math.max(4, pctRaw);
-  const isEligible = currentUsd >= targetUsd;
+  const isEligible = currentUsd >= safeTargetUsd;
 
   const radius = 20;
   const circumference = 2 * Math.PI * radius;
@@ -58,7 +61,7 @@ export default function SwapProgressCard({
               <h3 className="text-sm font-bold text-ink leading-tight truncate">USDT Swap Goal</h3>
             </div>
             <p className="font-mono text-xs font-semibold text-success tabular-nums mt-0.5">
-              ${currentUsd.toFixed(2)} <span className="text-ink-faint">/ ${targetUsd.toFixed(2)}</span>
+              ${currentUsd.toFixed(2)} <span className="text-ink-faint">/ ${safeTargetUsd.toFixed(2)}</span>
             </p>
           </div>
         </div>
@@ -88,11 +91,13 @@ export default function SwapProgressCard({
               <strong className="text-success">Unlocked for swap</strong>
             ) : (
               <>
-                <strong className="text-ink">${Math.max(0, targetUsd - currentUsd).toFixed(2)}</strong> left to unlock
+                <strong className="text-ink">${Math.max(0, safeTargetUsd - currentUsd).toFixed(2)}</strong> left ({Math.max(0, targetTasky - Math.floor(currentBalance)).toLocaleString()} TSK)
               </>
             )}
           </span>
-          <span className="font-mono text-[10px] text-ink-faint">TASKY → USDT</span>
+          <span className="font-mono text-[10px] text-ink-faint tabular-nums">
+            {Math.round(safeRate).toLocaleString()} TSK = $1
+          </span>
         </div>
       </div>
     </div>

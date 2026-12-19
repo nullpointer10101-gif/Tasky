@@ -72,7 +72,9 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
   if (!user) return null;
 
   const usdtRate = swapRates.find((r) => r.token_name === 'USDT' && r.is_active);
-  const taskyPerUsdt = usdtRate ? Number(usdtRate.tasky_per_unit) : 10000 / 1.5;
+  const taskyPerUsdt = usdtRate && Number(usdtRate.tasky_per_unit) > 0 ? Number(usdtRate.tasky_per_unit) : 20000;
+  const minSwapTasky = usdtRate && Number(usdtRate.min_tasky) > 0 ? Number(usdtRate.min_tasky) : 20000;
+  const targetSwapUsd = Number((minSwapTasky / taskyPerUsdt).toFixed(2)) || 1.0;
   const dogsBal = parseFloat(user?.dogs_balance || 0);
   const dogsGoalPct = Math.min(100, Math.round((dogsBal / 300) * 100));
 
@@ -214,7 +216,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
           <SwapProgressCard
             balance={user.balance}
             taskyPerUsdt={taskyPerUsdt}
-            targetUsd={1.0}
+            targetUsd={targetSwapUsd}
             onNavigate={navigate}
           />
           <StreakFlameBadge streakDays={user.streak_days} lastCheckin={user.last_checkin} />

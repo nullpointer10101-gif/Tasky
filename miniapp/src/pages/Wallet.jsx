@@ -318,12 +318,14 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
   const usdtRate = rates.find((r) => r.token_name === 'USDT' && r.is_active);
   const currentRate = rates.find((r) => r.token_name === selectedDestination) || usdtRate;
-  const taskyPerUnit = currentRate ? Number(currentRate.tasky_per_unit) : 10000 / 1.5;
-  const minSwap = currentRate ? Number(currentRate.min_tasky) : 10000;
+  const taskyPerUnit = currentRate && Number(currentRate.tasky_per_unit) > 0 ? Number(currentRate.tasky_per_unit) : 20000;
+  const minSwap = currentRate && Number(currentRate.min_tasky) > 0 ? Number(currentRate.min_tasky) : 20000;
 
   const balance = Number(user?.balance || 0);
   const amount = Number(swapAmount || 0);
   const receiveAmount = swapAmount ? (amount / taskyPerUnit).toFixed(4) : '0.0000';
+  const minSwapUsd = (minSwap / taskyPerUnit).toFixed(2);
+  const oneTaskyUsd = (1 / taskyPerUnit).toFixed(5);
 
   const hasGramDeposit = Number(user?.gram_balance || 0) >= 5 || Boolean(user?.has_verified_swaps);
   const meetsSwapRequirements = hasGramDeposit;
@@ -853,9 +855,25 @@ export default function Wallet({ user, refreshUser, navigate }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-ink-soft">
-              <span>Rate: 10,000 TASKY = 1.50 {selectedDestination}</span>
-              <span>Min: {Number(minSwap).toLocaleString()} TASKY</span>
+            <div className="bg-surface-soft border border-border rounded-2xl p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-ink-faint">Conversion Rate</span>
+                <span className="font-semibold text-ink tabular-nums">
+                  {Math.round(taskyPerUnit).toLocaleString()} TASKY = 1.00 {selectedDestination}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-ink-faint">Unit Price</span>
+                <span className="text-ink-soft tabular-nums">
+                  1 TASKY = ${oneTaskyUsd} {selectedDestination}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] font-mono pt-1.5 border-t border-border">
+                <span className="text-ink-faint">Minimum Swap (0% Fee)</span>
+                <span className="font-semibold text-brand-ink tabular-nums">
+                  {Number(minSwap).toLocaleString()} TASKY (${minSwapUsd})
+                </span>
+              </div>
             </div>
           </Card>
 

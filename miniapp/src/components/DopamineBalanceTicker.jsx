@@ -6,13 +6,14 @@ export default function DopamineBalanceTicker({
   gramBalance = 0,
   dogsBalance = 0,
   speedPerHour = 5.0,
-  usdtRate = 10000 / 1.5,
+  usdtRate = 20000,
   onNavigate,
 }) {
+  const safeUsdtRate = Number(usdtRate) > 0 ? Number(usdtRate) : 20000;
   const baseBalance = Number(balance) || 0;
   const gramNum = Number(gramBalance) || 0;
   const dogsNum = Number(dogsBalance) || 0;
-  const usdtValue = (baseBalance / (Number(usdtRate) || 10000 / 1.5)).toFixed(2);
+  const usdtValue = (baseBalance / safeUsdtRate).toFixed(2);
 
   const formattedGram = gramNum.toLocaleString(undefined, {
     minimumFractionDigits: 2,
@@ -49,7 +50,7 @@ export default function DopamineBalanceTicker({
       id: 'gram',
       label: 'GRAM',
       primary: formattedGram,
-      secondary: 'TON Asset',
+      secondary: '0.01 Min Payout',
       barColor: 'bg-sky',
       ringClass: 'border-sky/25 hover:border-sky/50',
       badgeTone: 'text-sky',
@@ -60,7 +61,7 @@ export default function DopamineBalanceTicker({
       id: 'dogs',
       label: 'DOGS',
       primary: formattedDogs,
-      secondary: 'Min 50 Payout',
+      secondary: '50 Min Payout',
       barColor: 'bg-warning',
       ringClass: 'border-warning/25 hover:border-warning/50',
       badgeTone: 'text-warning',
@@ -75,7 +76,7 @@ export default function DopamineBalanceTicker({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.16em] text-ink-soft">
-              Estimated Portfolio
+              TASKY Valuation
             </span>
             <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-success bg-success-soft border border-success/20 px-2 py-0.5 rounded-full tabular-nums">
               <TrendingUp size={10} />
@@ -83,11 +84,13 @@ export default function DopamineBalanceTicker({
             </span>
           </div>
 
-          <div className="flex items-baseline gap-2 mt-1.5">
+          <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
             <span className="font-display text-4xl sm:text-[42px] font-bold tracking-tight text-ink tabular-nums leading-none">
               ${usdtValue}
             </span>
-            <span className="text-xs font-mono font-semibold text-ink-faint">USD eq.</span>
+            <span className="text-xs font-mono font-semibold text-ink-faint">
+              USDT eq. · {Math.round(safeUsdtRate).toLocaleString()} TSK = $1
+            </span>
           </div>
         </div>
 
