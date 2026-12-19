@@ -12,7 +12,7 @@ import {
   Gift,
   ArrowRightLeft,
   ListChecks,
-  BookOpen,
+  ArrowUpRight,
 } from 'lucide-react';
 import DopamineBalanceTicker from '../components/DopamineBalanceTicker';
 import StreakFlameBadge from '../components/StreakFlameBadge';
@@ -79,30 +79,30 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
   const quickActions = [
     {
       label: 'Missions',
-      sub: '+10 DOGS each',
+      badge: '+10 🦴',
       icon: ListChecks,
-      tone: 'text-success bg-success-soft border-success/20',
+      tone: 'bg-success-soft text-success border-success/25',
       onClick: () => navigate && navigate('tasks'),
     },
     {
-      label: 'Redeem Code',
-      sub: '+50 DOGS daily',
+      label: 'Daily Code',
+      badge: '+50 🦴',
       icon: Gift,
-      tone: 'text-warning bg-warning-soft border-warning/20',
+      tone: 'bg-warning-soft text-warning border-warning/25',
       onClick: () => (onOpenPromoModal ? onOpenPromoModal() : navigate && navigate('tasks')),
     },
     {
-      label: 'Treasury',
-      sub: 'Withdraw TON',
+      label: 'Cash Out',
+      badge: 'TON',
       icon: ArrowRightLeft,
-      tone: 'text-brand-ink bg-brand-soft border-brand/20',
+      tone: 'bg-brand-soft text-brand-ink border-brand/25',
       onClick: () => navigate && navigate('wallet'),
     },
     {
       label: 'Invite',
-      sub: '+100 DOGS / ref',
+      badge: '+100 🦴',
       icon: Users,
-      tone: 'text-sky bg-sky/10 border-sky/20',
+      tone: 'bg-sky/10 text-sky border-sky/25',
       onClick: () => (onOpenDogsCampaign ? onOpenDogsCampaign() : navigate && navigate('referral')),
     },
   ];
@@ -112,25 +112,25 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
       label: t('home.taskyBalance') || 'TASKY Balance',
       value: Math.floor(Number(user.balance || 0)).toLocaleString(),
       icon: Wallet,
-      color: 'text-brand-ink bg-brand-soft border-brand/20',
+      color: 'text-brand-ink',
     },
     {
-      label: t('home.totalEarned') || 'Total Earned',
+      label: t('home.totalEarned') || 'Total Mined',
       value: Number(user.total_earned || 0).toLocaleString(),
       icon: Trophy,
-      color: 'text-warning bg-warning-soft border-warning/20',
+      color: 'text-warning',
     },
     {
-      label: t('home.taskEarnings') || 'Task Income',
+      label: t('home.taskEarnings') || 'Mission Yield',
       value: Number(user.task_earnings || 0).toLocaleString(),
       icon: CheckCircle2,
-      color: 'text-success bg-success-soft border-success/20',
+      color: 'text-success',
     },
     {
-      label: t('home.referralEarnings') || 'Referral Income',
+      label: t('home.referralEarnings') || 'Squad Bonus',
       value: Number(user.referral_earnings || 0).toLocaleString(),
       icon: Users,
-      color: 'text-sky bg-sky/10 border-sky/20',
+      color: 'text-sky',
     },
   ];
 
@@ -138,42 +138,40 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-      className="p-4 md:p-6 space-y-4 pb-24 md:pb-10"
+      transition={{ duration: 0.22 }}
+      className="p-4 md:p-6 space-y-5 pb-24 md:pb-10"
     >
-      {/* Welcome & Roadmap Header Strip */}
+      {/* Editorial Header & TGE Roadmap Pill */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-ink-soft">
-            {getGreeting()}, <span className="text-ink font-semibold">{user.first_name || 'Member'}</span>
+            {getGreeting()},{' '}
+            <span className="text-ink font-semibold">{user.first_name || 'Member'}</span>
           </p>
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
-            Portfolio &amp; Daily Operations
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-ink">
+            Command Center
           </h1>
         </div>
 
         <button
           type="button"
           onClick={() => setShowListingModal(true)}
-          className="flex items-center justify-between sm:justify-start gap-3 bg-surface hover:bg-surface-soft border border-border rounded-xl px-3.5 py-2 transition-colors text-left"
+          className="flex items-center justify-between sm:justify-start gap-3 bg-surface hover:bg-surface-soft border border-border-strong rounded-full pl-3.5 pr-2.5 py-1.5 transition-all text-left shadow-sm self-start sm:self-auto"
         >
           <div className="flex items-center gap-2">
-            <Rocket size={15} className="text-brand-ink" />
-            <span className="text-xs font-semibold text-ink">Listing Roadmap</span>
+            <Rocket size={14} className="text-brand-ink" />
+            <span className="text-xs font-semibold text-ink">TGE Roadmap</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold text-brand-ink bg-brand-soft px-2 py-0.5 rounded-full">
-              Phase 1 · 87%
-            </span>
-            <ChevronRight size={14} className="text-ink-faint" />
-          </div>
+          <span className="font-mono text-[10.5px] font-bold text-brand-ink bg-brand-soft px-2 py-0.5 rounded-full">
+            87%
+          </span>
         </button>
       </div>
 
-      {/* Primary Bento Grid */}
+      {/* Primary Hero Bento Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Hero: Portfolio + Quick Actions (7 cols) */}
-        <div className="lg:col-span-7 bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-soft flex flex-col justify-between gap-5 architectural-grid">
+        {/* Flagship Portfolio Vault (7 cols) */}
+        <div className="lg:col-span-7 hero-mesh-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-6">
           <DopamineBalanceTicker
             balance={user.balance}
             gramBalance={user.gram_balance}
@@ -183,7 +181,8 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
             onNavigate={navigate}
           />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {/* Fintech Icon Action Dock */}
+          <div className="pt-2 border-t border-border grid grid-cols-4 gap-2">
             {quickActions.map((act) => {
               const Icon = act.icon;
               return (
@@ -191,22 +190,26 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
                   key={act.label}
                   type="button"
                   onClick={act.onClick}
-                  className="bg-surface hover:bg-surface-soft border border-border hover:border-border-strong rounded-xl p-2.5 text-left transition-all active:scale-[0.98] flex items-center gap-2.5"
+                  className="group flex flex-col items-center gap-1.5 py-2 px-1 rounded-2xl hover:bg-surface-soft/70 active:scale-95 transition-all"
                 >
-                  <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${act.tone}`}>
-                    <Icon size={15} />
+                  <div
+                    className={`w-11 h-11 rounded-2xl border flex items-center justify-center transition-transform group-hover:-translate-y-0.5 ${act.tone}`}
+                  >
+                    <Icon size={18} />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-ink truncate">{act.label}</p>
-                    <p className="text-[10px] font-medium text-ink-soft truncate">{act.sub}</p>
-                  </div>
+                  <span className="text-[11px] font-semibold text-ink leading-none">
+                    {act.label}
+                  </span>
+                  <span className="text-[9.5px] font-mono text-ink-faint leading-none">
+                    {act.badge}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Right Hero: Swap Readiness & Streak Status (5 cols) */}
+        {/* Right Stack: Swap Gauge + Streak Status (5 cols) */}
         <div className="lg:col-span-5 flex flex-col gap-3.5">
           <SwapProgressCard
             balance={user.balance}
@@ -218,184 +221,144 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
         </div>
       </div>
 
-      {/* 7-Day Continuous DOGS Check-In */}
+      {/* 7-Day Continuous DOGS Check-In Stepper */}
       <DailyCheckin user={user} refreshUser={refreshUser} />
 
-      {/* Active Programs & Campaigns Matrix */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {/* DOGS Referral Vault */}
+      {/* Active Programs Grid — Distinct Visual Treatments */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {/* 1. DOGS Referral Vault (Featured Amber Card) */}
         <button
           type="button"
           onClick={() => (onOpenDogsCampaign ? onOpenDogsCampaign() : navigate && navigate('referral'))}
-          className="bg-surface hover:bg-surface-soft/70 border border-border hover:border-warning/40 rounded-2xl p-4 text-left transition-all flex items-center justify-between gap-3 shadow-soft"
+          className="bg-surface hover:bg-surface-soft/60 border border-warning/30 hover:border-warning/60 rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 shadow-soft relative overflow-hidden"
         >
-          <div className="flex items-center gap-3.5 min-w-0 flex-1">
-            <div className="w-11 h-11 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-xl shrink-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-10 h-10 rounded-2xl bg-warning-soft border border-warning/25 flex items-center justify-center text-lg shrink-0">
               🦴
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-ink">DOGS Referral Vault</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning">
-                  +100 / Ref
-                </span>
-              </div>
-              <p className="text-[11px] text-ink-soft mt-0.5 truncate">
-                1 task per friend · Auto-payout to TON at 300 DOGS
-              </p>
-              <div className="mt-2 flex items-center gap-2">
-                <div className="flex-1 h-1.5 bg-surface-soft rounded-full overflow-hidden border border-border">
-                  <div className="h-full bg-warning rounded-full" style={{ width: `${dogsGoalPct}%` }} />
-                </div>
-                <span className="font-mono text-[10px] font-bold text-ink-soft tabular-nums">
-                  {dogsBal.toFixed(0)}/300
-                </span>
-              </div>
+            <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning-soft text-warning">
+              +{referralData?.reward_per_referral || 100} DOGS / Ref
+            </span>
+          </div>
+          <div>
+            <h3 className="font-display text-sm font-bold text-ink">DOGS Referral Vault</h3>
+            <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
+              1 task per friend unlocks auto-payout on TON at 300 DOGS.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-1.5 bg-surface-soft rounded-full overflow-hidden border border-border">
+              <div className="h-full bg-warning rounded-full" style={{ width: `${dogsGoalPct}%` }} />
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-mono text-ink-faint tabular-nums">
+              <span>{dogsBal.toFixed(0)} / 300 DOGS</span>
+              <span className="text-warning font-semibold inline-flex items-center gap-0.5">
+                Open <ArrowUpRight size={11} />
+              </span>
             </div>
           </div>
-          <ChevronRight size={16} className="text-ink-faint shrink-0" />
         </button>
 
-        {/* Daily 50 DOGS Bounty Code */}
+        {/* 2. Daily 50 DOGS Drop Code */}
         <button
           type="button"
           onClick={() => (onOpenPromoModal ? onOpenPromoModal() : navigate && navigate('tasks'))}
-          className="bg-surface hover:bg-surface-soft/70 border border-border hover:border-brand/40 rounded-2xl p-4 text-left transition-all flex items-center justify-between gap-3 shadow-soft"
+          className="spotlight-card rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 hover:opacity-95"
         >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
-              <Gift size={20} />
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-10 h-10 rounded-2xl bg-brand text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Gift size={18} />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-ink">Redeem Bounty Code</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-success-soft text-success">
-                  +50 DOGS
-                </span>
-              </div>
-              <p className="text-[11px] text-ink-soft mt-0.5 truncate">
-                Daily code dropped in @Tasky_Official · Enter to claim
-              </p>
-            </div>
+            <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-success-soft text-success border border-success/25">
+              +50 DOGS Daily
+            </span>
           </div>
-          <ChevronRight size={16} className="text-ink-faint shrink-0" />
+          <div>
+            <h3 className="font-display text-sm font-bold text-ink">Redeem Bounty Code</h3>
+            <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
+              Daily drop posted in @Tasky_Official. Enter code for instant DOGS.
+            </p>
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-semibold text-brand-ink pt-1">
+            <span>Enter daily code</span>
+            <ChevronRight size={15} />
+          </div>
         </button>
 
-        {/* Cyber Ad Reactor (when active) */}
-        {!reactorTimer.isExpired && (
+        {/* 3. NFT Digital Miners or Cyber Reactor */}
+        {!reactorTimer.isExpired ? (
           <button
             type="button"
             onClick={() => setShowReactorModal(true)}
-            className="bg-surface hover:bg-surface-soft/70 border border-border hover:border-sky/40 rounded-2xl p-4 text-left transition-all flex items-center justify-between gap-3 shadow-soft"
+            className="bg-surface hover:bg-surface-soft/60 border border-sky/30 hover:border-sky/60 rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 shadow-soft"
           >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-xl bg-sky/10 border border-sky/25 flex items-center justify-center text-sky shrink-0">
-                <Zap size={20} />
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-2xl bg-sky/10 border border-sky/25 flex items-center justify-center text-sky shrink-0">
+                <Zap size={18} />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold text-ink">Cyber Ad Reactor</span>
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/10 text-sky tabular-nums">
-                    {reactorTimer.formatted}
-                  </span>
-                </div>
-                <p className="text-[11px] text-ink-soft mt-0.5 truncate">
-                  Watch 1,000 Ads for 2.00 GRAM + 20K TASKY jackpot
-                </p>
-              </div>
-            </div>
-            <ChevronRight size={16} className="text-ink-faint shrink-0" />
-          </button>
-        )}
-
-        {/* NFT Digital Miners */}
-        <button
-          type="button"
-          onClick={() => navigate && navigate('nft')}
-          className="bg-surface hover:bg-surface-soft/70 border border-border hover:border-success/40 rounded-2xl p-4 text-left transition-all flex items-center justify-between gap-3 shadow-soft"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-success-soft border border-success/25 flex items-center justify-center text-success shrink-0">
-              <Sparkles size={20} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-ink">NFT Digital Miners</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-success-soft text-success">
-                  10-Day Yield
-                </span>
-              </div>
-              <p className="text-[11px] text-ink-soft mt-0.5 truncate">
-                Automated daily GRAM distributions directly to balance
-              </p>
-            </div>
-          </div>
-          <ChevronRight size={16} className="text-ink-faint shrink-0" />
-        </button>
-      </div>
-
-      {/* 4-Metric Ledger Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {ledgerStats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div
-              key={stat.label}
-              className="bg-surface border border-border rounded-2xl p-4 shadow-soft flex items-center gap-3"
-            >
-              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${stat.color}`}>
-                <Icon size={17} />
-              </div>
-              <div className="min-w-0">
-                <p className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums leading-tight truncate">
-                  {stat.value}
-                </p>
-                <p className="text-[11px] font-medium text-ink-soft truncate mt-0.5">{stat.label}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Workspace Guide Footer Card */}
-      <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-soft">
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft">
-              <BookOpen size={15} />
+              <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-sky/10 text-sky tabular-nums">
+                {reactorTimer.formatted}
+              </span>
             </div>
             <div>
-              <h2 className="text-sm font-bold text-ink">How Tasky Works</h2>
-              <p className="text-[11px] text-ink-soft">Three pillars of daily rewards</p>
+              <h3 className="font-display text-sm font-bold text-ink">Cyber Ad Reactor</h3>
+              <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
+                Complete 1,000 ad views for 2.00 GRAM + 20K TASKY jackpot.
+              </p>
             </div>
-          </div>
-          <span className="font-mono text-[10.5px] font-semibold text-ink-soft bg-surface-soft px-2.5 py-1 rounded-lg border border-border tabular-nums">
-            Min Swap: {swapRates.find((r) => r.is_active)?.min_tasky || 3000} TSK
-          </span>
-        </div>
+            <div className="flex items-center justify-between text-[11px] font-semibold text-sky pt-1">
+              <span>Inspect reactor</span>
+              <ChevronRight size={15} />
+            </div>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate && navigate('nft')}
+            className="bg-surface hover:bg-surface-soft/60 border border-success/30 hover:border-success/60 rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 shadow-soft"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-10 h-10 rounded-2xl bg-success-soft border border-success/25 flex items-center justify-center text-success shrink-0">
+                <Sparkles size={18} />
+              </div>
+              <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-success-soft text-success">
+                10-Day Yield
+              </span>
+            </div>
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink">NFT Digital Miners</h3>
+              <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
+                Automated daily GRAM distributions straight to your treasury.
+              </p>
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-semibold text-success pt-1">
+              <span>Explore miners</span>
+              <ChevronRight size={15} />
+            </div>
+          </button>
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="bg-surface-soft border border-border rounded-xl p-3.5">
-            <span className="font-mono text-[10px] font-bold text-brand-ink">01 · MISSIONS</span>
-            <h4 className="text-xs font-bold text-ink mt-1">Earn +10 DOGS per Task</h4>
-            <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              Complete quick tasks daily. Auto-verified tasks pay instantly; manual proofs auto-clear in 1h.
-            </p>
-          </div>
-          <div className="bg-surface-soft border border-border rounded-xl p-3.5">
-            <span className="font-mono text-[10px] font-bold text-warning">02 · CHECK-IN &amp; CODES</span>
-            <h4 className="text-xs font-bold text-ink mt-1">Daily Streak + 50 DOGS Drop</h4>
-            <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              Check in 7 consecutive days (up to 100 DOGS) and redeem our daily 50 DOGS channel code.
-            </p>
-          </div>
-          <div className="bg-surface-soft border border-border rounded-xl p-3.5">
-            <span className="font-mono text-[10px] font-bold text-success">03 · AUTO-PAYOUTS</span>
-            <h4 className="text-xs font-bold text-ink mt-1">Withdraw on TON</h4>
-            <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              Cash out DOGS from 50 DOGS, GRAM from 0.05 GRAM, or earn +{referralData?.reward_per_referral || 100} via referrals.
-            </p>
-          </div>
+      {/* Unified Compact Telemetry Bar */}
+      <div className="bg-surface border border-border rounded-3xl p-4 sm:p-5 shadow-soft">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+          {ledgerStats.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div
+                key={stat.label}
+                className={`flex items-center gap-3 ${idx > 0 ? 'pt-3 lg:pt-0 lg:pl-4' : ''}`}
+              >
+                <Icon size={17} className={`${stat.color} shrink-0`} />
+                <div className="min-w-0">
+                  <p className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums leading-tight truncate">
+                    {stat.value}
+                  </p>
+                  <p className="text-[11px] font-medium text-ink-faint truncate">{stat.label}</p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

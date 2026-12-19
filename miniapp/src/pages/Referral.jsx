@@ -157,7 +157,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
 
       {/* Top Grid: Invite Link + DOGS Campaign */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card padding="p-5" className="flex flex-col justify-between gap-4">
+        <div className="hero-mesh-card rounded-3xl p-5 flex flex-col justify-between gap-4">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-ink">
               Personal Referral Link
@@ -184,9 +184,9 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               <Share size={15} /> Share Invite Link
             </Button>
           </div>
-        </Card>
+        </div>
 
-        <Card padding="p-5" className="flex flex-col justify-between gap-4">
+        <div className="spotlight-card rounded-3xl p-5 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-lg shrink-0">
@@ -224,7 +224,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               Open DOGS Campaign &amp; Claim <ArrowUpRight size={14} />
             </Button>
           </div>
-        </Card>
+        </div>
       </div>
 
       {activeTab === 'stats' ? (

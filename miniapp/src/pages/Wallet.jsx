@@ -463,6 +463,34 @@ export default function Wallet({ user, refreshUser, navigate }) {
         </div>
       </div>
 
+      {/* Treasury Multi-Asset Summary Strip */}
+      <div className="hero-mesh-card rounded-3xl p-4 sm:p-5 grid grid-cols-3 gap-3">
+        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-brand-ink block">
+            TASKY Vault
+          </span>
+          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
+            {Math.floor(Number(balance || 0)).toLocaleString()}
+          </span>
+        </div>
+        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-success block">
+            GRAM Balance
+          </span>
+          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
+            {parseFloat(gramInfo?.gram_balance || 0).toFixed(4)}
+          </span>
+        </div>
+        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-warning block">
+            DOGS Balance
+          </span>
+          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
+            {dogsAvail.toFixed(0)} 🦴
+          </span>
+        </div>
+      </div>
+
       {/* Main Views */}
       {activeTab === 'withdraw' ? (
         <div className="space-y-4">

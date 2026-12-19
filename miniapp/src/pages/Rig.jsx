@@ -266,7 +266,7 @@ export default function Rig({ user, refreshUser }) {
           />
         </div>
 
-        <Card padding="p-5" className="lg:col-span-5 flex flex-col justify-between gap-4">
+        <Card padding="p-5" className="lg:col-span-5 flex flex-col justify-between gap-4 rounded-3xl">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-soft text-brand-ink text-[11px] font-mono font-bold">
               <Gem size={12} /> {displayLevel}

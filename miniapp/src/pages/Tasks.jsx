@@ -38,7 +38,6 @@ import PromoCodeModal from '../components/PromoCodeModal';
 import GramClaimModal from '../components/GramClaimModal';
 import CyberReactorModal, { useReactorTimer } from '../components/CyberReactorModal';
 import PromoteProjectModal from '../components/PromoteProjectModal';
-import { initOfferwall, openOfferwall } from '../offerwall';
 
 const IconRenderer = ({ name, ...props }) => {
   switch (name) {
@@ -133,20 +132,6 @@ export default function Tasks({ user, refreshUser, navigate }) {
       isMounted = false;
     };
   }, [user]);
-
-  useEffect(() => {
-    if (user?.telegram_id) {
-      initOfferwall(user.telegram_id, ({ amount }) => {
-        if (amount) {
-          showToast(`Offer completed! +${amount} TASKY credited.`, 'success');
-        } else {
-          showToast('Offer reward credited successfully!', 'success');
-        }
-        if (refreshUser) refreshUser();
-        reloadData();
-      });
-    }
-  }, [user?.telegram_id]);
 
   const reloadData = async () => {
     try {
@@ -510,38 +495,56 @@ export default function Tasks({ user, refreshUser, navigate }) {
               </button>
             )}
 
+            {/* Highlighted Promote Your Project Spotlight (Top of Partner Tab) */}
             {placementCategory === 'partner' && (
-              <button
-                type="button"
-                onClick={async () => {
-                  showToast('Opening GigaPub Offerwall...', 'info');
-                  const opened = await openOfferwall(user?.telegram_id);
-                  if (!opened) {
-                    showToast('Could not open Offerwall. Please try again.', 'error');
-                  }
+              <div
+                onClick={() => setIsPromoteModalOpen(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') setIsPromoteModalOpen(true);
                 }}
-                className="w-full bg-surface hover:bg-surface-soft/70 border border-border hover:border-brand/40 rounded-2xl p-4 flex items-center justify-between gap-3 text-left transition-all shadow-soft"
+                className="spotlight-card rounded-3xl p-5 sm:p-6 cursor-pointer transition-all hover:opacity-95 active:scale-[0.99]"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
-                    <Sparkles size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-ink truncate">GigaPub Offerwall</h3>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning">
-                        High Yield
-                      </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                      <Rocket size={22} />
                     </div>
-                    <p className="text-xs text-ink-soft truncate mt-0.5">
-                      App trials, surveys &amp; partner subscriptions
-                    </p>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-brand text-white">
+                          Partner Launchpad
+                        </span>
+                        <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-warning-soft text-warning border border-warning/25">
+                          From 1.00 GRAM
+                        </span>
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-ink leading-snug">
+                        Promote Your Project to Active Tasky Users
+                      </h3>
+                      <p className="text-xs text-ink-soft leading-relaxed">
+                        Acquire real Telegram channel members, bot users, or website visitors with instant TON or Vault checkout.
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-surface-soft border border-border text-ink-soft">
+                          500 Users = 0.5 GRAM
+                        </span>
+                        <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-surface-soft border border-border text-ink-soft">
+                          Channels · Bots · Web
+                        </span>
+                        <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-success-soft border border-success/20 text-success">
+                          Instant Activation
+                        </span>
+                      </div>
+                    </div>
                   </div>
+                  <Button variant="primary" size="md" className="shrink-0 sm:self-center">
+                    Launch Campaign
+                    <ExternalLink size={14} />
+                  </Button>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-semibold shrink-0">
-                  Open <ExternalLink size={12} />
-                </span>
-              </button>
+              </div>
             )}
 
             {/* Task Grid */}
@@ -616,35 +619,6 @@ export default function Tasks({ user, refreshUser, navigate }) {
                   );
                 })}
               </div>
-            )}
-
-            {/* Promote Your Project CTA (Partner Tab) */}
-            {placementCategory === 'partner' && (
-              <Card
-                interactive
-                onClick={() => setIsPromoteModalOpen(true)}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
-                    <Rocket size={20} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-sm text-ink">Promote Your Project</h3>
-                      <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning">
-                        1.00 GRAM
-                      </span>
-                    </div>
-                    <p className="text-xs text-ink-soft mt-0.5">
-                      List your channel, bot, or X campaign to reach active Tasky members.
-                    </p>
-                  </div>
-                </div>
-                <Button variant="primary" size="sm" className="shrink-0">
-                  Create Campaign
-                </Button>
-              </Card>
             )}
           </div>
         ) : submissions.length === 0 ? (

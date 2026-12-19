@@ -23,13 +23,13 @@ export default function BottomNav({ active, onChange, user }) {
         .then((res) => {
           if (res.data) setGramStatus(res.data);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [user?.telegram_id]);
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-2.5 pb-2.5 pt-1 pointer-events-none">
-      <div className="pointer-events-auto bg-surface/92 backdrop-blur-xl border border-border-strong rounded-2xl shadow-float flex items-stretch h-[58px] px-1">
+      <div className="pointer-events-auto bg-surface/95 backdrop-blur-2xl border border-border-strong rounded-[22px] shadow-float flex items-stretch h-[60px] px-1.5">
         {NAV_ITEMS.map(({ id, key, Icon }) => {
           const isActive = active === id;
           const showDot = id === 'gram' && gramStatus && !gramStatus.claimed_in_last_24h;
@@ -42,22 +42,25 @@ export default function BottomNav({ active, onChange, user }) {
               onClick={() => {
                 try {
                   window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
-                } catch (_) {}
+                } catch (_) { }
                 onChange(id);
               }}
-              className="flex-1 flex flex-col items-center justify-center gap-0.5 focus:outline-none relative rounded-xl my-1 transition-colors"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 focus:outline-none relative rounded-2xl my-1 transition-colors"
             >
               {isActive && (
                 <motion.span
                   layoutId="dock-pill"
-                  className="absolute inset-0.5 rounded-xl bg-brand-soft border border-brand/20"
-                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                  className="absolute inset-0.5 rounded-xl bg-brand-soft border border-brand/25"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                 />
               )}
-              <div className="relative z-10">
+              {isActive && (
+                <span className="absolute top-0.5 w-5 h-0.5 rounded-full bg-brand z-10" />
+              )}
+              <div className="relative z-10 mt-0.5">
                 <Icon
                   size={18}
-                  strokeWidth={isActive ? 2.2 : 1.8}
+                  strokeWidth={isActive ? 2.25 : 1.8}
                   className={isActive ? 'text-brand-ink' : 'text-ink-soft'}
                 />
                 {showDot && (
@@ -65,9 +68,8 @@ export default function BottomNav({ active, onChange, user }) {
                 )}
               </div>
               <span
-                className={`relative z-10 text-[9.5px] font-semibold tracking-tight truncate max-w-full ${
-                  isActive ? 'text-brand-ink' : 'text-ink-soft'
-                }`}
+                className={`relative z-10 text-[9.5px] font-semibold tracking-tight truncate max-w-full ${isActive ? 'text-brand-ink' : 'text-ink-soft'
+                  }`}
               >
                 {label}
               </span>

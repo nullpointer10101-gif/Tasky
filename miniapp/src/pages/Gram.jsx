@@ -343,7 +343,7 @@ export default function Gram({ user, refreshUser }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7">
           {claimCountdown ? (
-            <Card padding="p-6" className="text-center space-y-4">
+            <div className="hero-mesh-card rounded-3xl p-6 text-center space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-warning-soft border border-warning/25 text-warning flex items-center justify-center mx-auto">
                 <Lock size={24} />
               </div>
@@ -354,15 +354,14 @@ export default function Gram({ user, refreshUser }) {
               <div className="bg-surface-soft border border-border rounded-2xl py-4 px-6 font-mono text-3xl font-bold text-ink tabular-nums">
                 {claimCountdown}
               </div>
-            </Card>
+            </div>
           ) : (
-            <Card padding="p-5" className="space-y-4">
+            <div className="hero-mesh-card rounded-3xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${
-                      isQuestFinished ? 'bg-success-soft border-success/25 text-success' : 'bg-brand-soft border-brand/25 text-brand-ink'
-                    }`}
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${isQuestFinished ? 'bg-success-soft border-success/25 text-success' : 'bg-brand-soft border-brand/25 text-brand-ink'
+                      }`}
                   >
                     {isQuestFinished ? <Trophy size={20} /> : <Coins size={20} />}
                   </div>
@@ -456,16 +455,16 @@ export default function Gram({ user, refreshUser }) {
                     {isSubmitting
                       ? 'Processing Claim...'
                       : !isWalletConnected
-                      ? 'Connect TON Wallet First'
-                      : !suffixOk
-                      ? 'Add | Tasky 🐾 Suffix Above'
-                      : status?.requires_referrals && !status?.referral_requirement_met
-                      ? 'Complete 2-Friend Verification Above'
-                      : 'Claim 0.02 GRAM Now'}
+                        ? 'Connect TON Wallet First'
+                        : !suffixOk
+                          ? 'Add | Tasky 🐾 Suffix Above'
+                          : status?.requires_referrals && !status?.referral_requirement_met
+                            ? 'Complete 2-Friend Verification Above'
+                            : 'Claim 0.02 GRAM Now'}
                   </Button>
                 </div>
               )}
-            </Card>
+            </div>
           )}
         </div>
 

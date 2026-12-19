@@ -230,7 +230,7 @@ export default function NFTMarketplace({ user, refreshUser, tgUser }) {
 
       {/* Season 1 Banner */}
       {s1TimeLeft.totalMs > 0 ? (
-        <Card padding="p-4" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-danger/30">
+        <div className="spotlight-card rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-danger-soft text-danger flex items-center justify-center shrink-0">
               <Flame size={18} />
@@ -255,7 +255,7 @@ export default function NFTMarketplace({ user, refreshUser, tgUser }) {
               </span>
             ))}
           </div>
-        </Card>
+        </div>
       ) : (
         <Card padding="p-4" className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-surface-soft border border-border text-ink-soft flex items-center justify-center shrink-0">

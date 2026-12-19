@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, TrendingUp } from 'lucide-react';
 
 export default function DopamineBalanceTicker({
   balance = 0,
@@ -10,26 +10,38 @@ export default function DopamineBalanceTicker({
   onNavigate,
 }) {
   const baseBalance = Number(balance) || 0;
+  const gramNum = Number(gramBalance) || 0;
+  const dogsNum = Number(dogsBalance) || 0;
   const usdtValue = (baseBalance / (Number(usdtRate) || 10000 / 1.5)).toFixed(2);
 
-  const formattedGram = Number(gramBalance || 0).toLocaleString(undefined, {
+  const formattedGram = gramNum.toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
   });
 
-  const formattedDogs = Number(dogsBalance || 0).toLocaleString(undefined, {
+  const formattedDogs = dogsNum.toLocaleString(undefined, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
 
+  // Normalized visual allocation shares (purely representational proportions)
+  const taskyWeight = Math.max(12, Math.log10(baseBalance + 10) * 20);
+  const gramWeight = Math.max(12, gramNum > 0 ? Math.log10(gramNum * 1000 + 10) * 18 : 12);
+  const dogsWeight = Math.max(12, dogsNum > 0 ? Math.log10(dogsNum + 10) * 22 : 12);
+  const totalW = taskyWeight + gramWeight + dogsWeight;
+  const taskyPct = Math.round((taskyWeight / totalW) * 100);
+  const gramPct = Math.round((gramWeight / totalW) * 100);
+  const dogsPct = Math.max(0, 100 - taskyPct - gramPct);
+
   const assets = [
     {
       id: 'tasky',
-      label: 'TASKY (USD)',
-      primary: `$${usdtValue}`,
-      secondary: `${Math.floor(baseBalance).toLocaleString()} TSK`,
-      accentClass: 'bg-brand-soft text-brand-ink border-brand/20',
-      dotColor: 'bg-brand',
+      label: 'TASKY',
+      primary: Math.floor(baseBalance).toLocaleString(),
+      secondary: `≈ $${usdtValue} USDT`,
+      barColor: 'bg-brand',
+      ringClass: 'border-brand/25 hover:border-brand/50',
+      badgeTone: 'text-brand-ink',
       img: 'https://cryptologos.cc/logos/tether-usdt-logo.png',
       fallback: 'https://assets.coingecko.com/coins/images/325/large/Tether.png',
     },
@@ -37,9 +49,10 @@ export default function DopamineBalanceTicker({
       id: 'gram',
       label: 'GRAM',
       primary: formattedGram,
-      secondary: 'TON Token',
-      accentClass: 'bg-sky/10 text-sky border-sky/20',
-      dotColor: 'bg-sky',
+      secondary: 'TON Asset',
+      barColor: 'bg-sky',
+      ringClass: 'border-sky/25 hover:border-sky/50',
+      badgeTone: 'text-sky',
       img: 'https://cryptologos.cc/logos/toncoin-ton-logo.png',
       fallback: 'https://assets.coingecko.com/coins/images/17980/large/ton_token.png',
     },
@@ -47,27 +60,34 @@ export default function DopamineBalanceTicker({
       id: 'dogs',
       label: 'DOGS',
       primary: formattedDogs,
-      secondary: 'Min 50 Withdraw',
-      accentClass: 'bg-warning-soft text-warning border-warning/25',
-      dotColor: 'bg-warning',
+      secondary: 'Min 50 Payout',
+      barColor: 'bg-warning',
+      ringClass: 'border-warning/25 hover:border-warning/50',
+      badgeTone: 'text-warning',
       emoji: '🦴',
     },
   ];
 
   return (
     <div className="w-full space-y-4">
+      {/* Top Valuation Row */}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
-            Portfolio Allocation
-          </p>
-          <div className="flex items-baseline gap-2.5 mt-1">
-            <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink tabular-nums">
-              ${usdtValue}
+          <div className="flex items-center gap-2">
+            <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.16em] text-ink-soft">
+              Estimated Portfolio
             </span>
-            <span className="text-xs font-mono font-semibold text-success bg-success-soft px-2 py-0.5 rounded-full tabular-nums">
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-success bg-success-soft border border-success/20 px-2 py-0.5 rounded-full tabular-nums">
+              <TrendingUp size={10} />
               +{Number(speedPerHour || 5).toFixed(1)}/hr
             </span>
+          </div>
+
+          <div className="flex items-baseline gap-2 mt-1.5">
+            <span className="font-display text-4xl sm:text-[42px] font-bold tracking-tight text-ink tabular-nums leading-none">
+              ${usdtValue}
+            </span>
+            <span className="text-xs font-mono font-semibold text-ink-faint">USD eq.</span>
           </div>
         </div>
 
@@ -75,19 +95,37 @@ export default function DopamineBalanceTicker({
           <button
             type="button"
             onClick={() => onNavigate('wallet')}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-xs font-semibold text-ink transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border-strong text-xs font-semibold text-ink transition-all active:scale-95 shrink-0 shadow-sm"
           >
-            Treasury <ArrowUpRight size={13} />
+            Treasury <ArrowUpRight size={14} className="text-brand-ink" />
           </button>
         )}
       </div>
 
-      {/* 3-Currency Hairline Strip */}
+      {/* Multi-Asset Visual Allocation Bar */}
+      <div className="space-y-1.5">
+        <div className="w-full h-1.5 rounded-full bg-surface-soft overflow-hidden flex gap-0.5 p-0.5 border border-border">
+          <div
+            className="h-full rounded-full bg-brand transition-all duration-500"
+            style={{ width: `${taskyPct}%` }}
+          />
+          <div
+            className="h-full rounded-full bg-sky transition-all duration-500"
+            style={{ width: `${gramPct}%` }}
+          />
+          <div
+            className="h-full rounded-full bg-warning transition-all duration-500"
+            style={{ width: `${dogsPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* 3-Currency Asset Pills */}
       <div className="grid grid-cols-3 gap-2.5">
         {assets.map((asset) => (
           <div
             key={asset.id}
-            className="bg-surface-soft/80 border border-border rounded-xl p-3 flex flex-col justify-between gap-2 transition-colors hover:border-border-strong"
+            className={`bg-surface-soft/75 backdrop-blur-sm border rounded-2xl p-3 flex flex-col justify-between gap-2.5 transition-colors ${asset.ringClass}`}
           >
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -95,7 +133,7 @@ export default function DopamineBalanceTicker({
                   <img
                     src={asset.img}
                     alt={asset.label}
-                    className="w-5 h-5 object-contain shrink-0"
+                    className="w-5 h-5 object-contain shrink-0 rounded-full"
                     onError={(e) => {
                       e.target.src = asset.fallback;
                     }}
@@ -103,11 +141,11 @@ export default function DopamineBalanceTicker({
                 ) : (
                   <span className="text-sm leading-none shrink-0">{asset.emoji}</span>
                 )}
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft truncate">
+                <span className={`text-[10px] font-mono font-bold tracking-wider truncate ${asset.badgeTone}`}>
                   {asset.label}
                 </span>
               </div>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${asset.dotColor}`} />
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${asset.barColor}`} />
             </div>
 
             <div>

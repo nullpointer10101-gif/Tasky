@@ -89,7 +89,7 @@ export default function CyberMiningCore({
     : 'Running Cycle';
 
   return (
-    <div className="bg-surface border border-border rounded-3xl p-5 sm:p-6 shadow-sm">
+    <div className="hero-mesh-card rounded-3xl p-5 sm:p-6">
       {/* Header Row */}
       <div className="flex items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
