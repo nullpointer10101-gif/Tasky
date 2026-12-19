@@ -49,7 +49,7 @@ async function runAutoApproveAI() {
       : '';
 
     const { rows: pendingTasks } = await client.query(`
-      SELECT ut.id as user_task_id, ut.telegram_id, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title
+      SELECT ut.id as user_task_id, ut.telegram_id, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title
       FROM user_tasks ut
       JOIN tasks t ON ut.task_id = t.id
       WHERE ut.status = 'pending'
@@ -82,25 +82,31 @@ async function runAutoApproveAI() {
           continue;
         }
 
+        const rewardDogs = task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10;
         const rewardTasky = parseFloat(task.reward_tasky || 0);
         const rewardGram = parseFloat(task.reward_gram || 0);
 
         await client.query(
           `UPDATE users
-           SET balance = COALESCE(balance, 0) + $1,
-               gram_balance = COALESCE(gram_balance, 0) + $2
-           WHERE telegram_id::text = $3::text`,
-          [rewardTasky, rewardGram, String(task.telegram_id)]
+           SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+               balance = COALESCE(balance, 0) + $2,
+               gram_balance = COALESCE(gram_balance, 0) + $3
+           WHERE telegram_id::text = $4::text`,
+          [rewardDogs, rewardTasky, rewardGram, String(task.telegram_id)]
         );
 
         await client.query('COMMIT');
         approvedTids.add(String(task.telegram_id));
 
         if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
-          const gramNote = rewardGram > 0 ? `\n<b>+${rewardGram} GRAM</b> also credited! 💎` : '';
+          const rewardLines = [];
+          if (rewardDogs > 0) rewardLines.push(`<b>+${rewardDogs} DOGS</b> 🦴`);
+          if (rewardTasky > 0) rewardLines.push(`<b>+${rewardTasky} TASKY</b>`);
+          if (rewardGram > 0) rewardLines.push(`<b>+${rewardGram} GRAM</b> 💎`);
+          const rewardSummary = rewardLines.length > 0 ? rewardLines.join(' + ') : '<b>+0 DOGS</b>';
           bot.sendMessage(
             task.telegram_id,
-            `✅ <b>Task Auto-Approved!</b>\n\nYour submission for <b>"${task.title}"</b> was automatically verified!\n\n<b>+${rewardTasky} TASKY</b> added to your balance.${gramNote}`,
+            `✅ <b>Task Auto-Approved!</b>\n\nYour submission for <b>"${task.title}"</b> was automatically verified!\n\n${rewardSummary} added to your balance.`,
             { parse_mode: 'HTML' }
           ).catch(() => {});
         }

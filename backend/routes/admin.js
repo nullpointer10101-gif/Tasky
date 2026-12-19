@@ -673,7 +673,7 @@ router.get('/tasks/pending', async (req, res) => {
     const query = `
       SELECT 
         ut.id as user_task_id, ut.submitted_at, ut.proof_screenshot_url,
-        t.id as task_id, t.title, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram,
+        t.id as task_id, t.title, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram,
         t.verification_type, t.type as task_type, t.category,
         u.telegram_id, u.username, u.first_name
       FROM user_tasks ut
@@ -697,7 +697,7 @@ router.post('/tasks/review', async (req, res) => {
 
     // Get the task details to find reward and telegram_id
     const utRes = await client.query(`
-      SELECT ut.telegram_id, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title 
+      SELECT ut.telegram_id, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title 
       FROM user_tasks ut
       JOIN tasks t ON ut.task_id = t.id
       WHERE ut.id = $1 AND ut.status = 'pending'
@@ -705,22 +705,32 @@ router.post('/tasks/review', async (req, res) => {
 
     if (utRes.rows.length === 0) throw new Error('Task not found or already reviewed');
     
-    const { telegram_id, reward_tasky, reward_gram, title } = utRes.rows[0];
+    const { telegram_id, reward_dogs, reward_tasky, reward_gram, title } = utRes.rows[0];
+    const dogsAmount = reward_dogs != null ? parseFloat(reward_dogs) : 10;
+    const taskyAmount = parseFloat(reward_tasky || 0);
+    const gramAmount = parseFloat(reward_gram || 0);
 
     if (action === 'approve') {
       await client.query(`UPDATE user_tasks SET status = 'approved', reviewed_at = NOW() WHERE id = $1`, [user_task_id]);
-      await client.query(`UPDATE users SET balance = balance + $1 WHERE telegram_id = $2`, [reward_tasky, telegram_id]);
-      // Credit GRAM balance if task has a gram reward
-      if (parseFloat(reward_gram) > 0) {
-        await client.query(`UPDATE users SET gram_balance = COALESCE(gram_balance, 0) + $1 WHERE telegram_id = $2`, [reward_gram, telegram_id]);
-      }
+      await client.query(
+        `UPDATE users
+         SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+             balance = COALESCE(balance, 0) + $2,
+             gram_balance = COALESCE(gram_balance, 0) + $3
+         WHERE telegram_id = $4`,
+        [dogsAmount, taskyAmount, gramAmount, telegram_id]
+      );
       
       if (bot && bot.sendMessage) {
         try {
-          const gramNote = parseFloat(reward_gram) > 0 ? `\n<b>+${reward_gram} GRAM</b> also credited! 💎` : '';
+          const rewardLines = [];
+          if (dogsAmount > 0) rewardLines.push(`<b>+${dogsAmount} DOGS</b> 🦴`);
+          if (taskyAmount > 0) rewardLines.push(`<b>+${taskyAmount} TASKY</b>`);
+          if (gramAmount > 0) rewardLines.push(`<b>+${gramAmount} GRAM</b> 💎`);
+          const rewardSummary = rewardLines.length > 0 ? rewardLines.join(' + ') : '<b>+0 DOGS</b>';
           await bot.sendMessage(
             telegram_id,
-            `🎉 <b>HOORAY! Task Approved!</b> 🎉\n\nYour submission for the task <b>"${title}"</b> has been successfully verified!\n\n<b>+${reward_tasky} TASKY</b> has been added to your balance. 🚀${gramNote}\n\nKeep completing tasks to earn more! 💸`,
+            `🎉 <b>HOORAY! Task Approved!</b> 🎉\n\nYour submission for the task <b>"${title}"</b> has been successfully verified!\n\n${rewardSummary} has been added to your balance. 🚀\n\nKeep completing tasks to earn more! 💸`,
             { parse_mode: 'HTML' }
           );
         } catch (e) {
@@ -770,7 +780,7 @@ router.post('/tasks/review-all', async (req, res) => {
 
     if (action === 'approve') {
       const pendingRes = await client.query(`
-        SELECT ut.id as user_task_id, ut.telegram_id, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram
+        SELECT ut.id as user_task_id, ut.telegram_id, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram
         FROM user_tasks ut
         JOIN tasks t ON ut.task_id = t.id
         WHERE ut.status = 'pending' ${ytFilter}
@@ -786,8 +796,9 @@ router.post('/tasks/review-all', async (req, res) => {
           const tid = row.telegram_id ? row.telegram_id.toString() : null;
           if (!tid) continue;
           if (!userTotals[tid]) {
-            userTotals[tid] = { tasky: 0, gram: 0 };
+            userTotals[tid] = { dogs: 0, tasky: 0, gram: 0 };
           }
+          userTotals[tid].dogs += row.reward_dogs != null ? parseFloat(row.reward_dogs) : 10;
           userTotals[tid].tasky += parseFloat(row.reward_tasky || 0);
           userTotals[tid].gram += parseFloat(row.reward_gram || 0);
         }
@@ -795,10 +806,11 @@ router.post('/tasks/review-all', async (req, res) => {
         for (const [tid, rewards] of Object.entries(userTotals)) {
           await client.query(
             `UPDATE users 
-             SET balance = balance + $1, 
-                 gram_balance = COALESCE(gram_balance, 0) + $2 
-             WHERE telegram_id::text = $3::text`, 
-            [rewards.tasky, rewards.gram, tid]
+             SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+                 balance = COALESCE(balance, 0) + $2, 
+                 gram_balance = COALESCE(gram_balance, 0) + $3 
+             WHERE telegram_id::text = $4::text`, 
+            [rewards.dogs, rewards.tasky, rewards.gram, tid]
           );
         }
       }
@@ -848,7 +860,7 @@ router.post('/tasks/review-user', async (req, res) => {
     const ytFilter = exclude_youtube ? "AND (t.type IS NULL OR LOWER(t.type) != 'youtube')" : "";
 
     const pendingRes = await client.query(`
-      SELECT ut.id as user_task_id, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title
+      SELECT ut.id as user_task_id, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title
       FROM user_tasks ut
       JOIN tasks t ON ut.task_id = t.id
       WHERE ut.telegram_id::text = $1::text AND ut.status = 'pending' ${ytFilter}
@@ -862,9 +874,11 @@ router.post('/tasks/review-user', async (req, res) => {
     const ids = pendingRes.rows.map(r => parseInt(r.user_task_id, 10));
 
     if (action === 'approve') {
+      let totalDogs = 0;
       let totalReward = 0;
       let totalGram = 0;
       for (const row of pendingRes.rows) {
+        totalDogs += row.reward_dogs != null ? parseFloat(row.reward_dogs) : 10;
         totalReward += parseFloat(row.reward_tasky || 0);
         totalGram += parseFloat(row.reward_gram || 0);
       }
@@ -877,18 +891,23 @@ router.post('/tasks/review-user', async (req, res) => {
 
       await client.query(
         `UPDATE users 
-         SET balance = balance + $1, 
-             gram_balance = COALESCE(gram_balance, 0) + $2 
-         WHERE telegram_id::text = $3::text`,
-        [totalReward, totalGram, telegram_id.toString()]
+         SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+             balance = COALESCE(balance, 0) + $2, 
+             gram_balance = COALESCE(gram_balance, 0) + $3 
+         WHERE telegram_id::text = $4::text`,
+        [totalDogs, totalReward, totalGram, telegram_id.toString()]
       );
 
       if (bot && bot.sendMessage) {
         try {
-          const gramNote = totalGram > 0 ? `\n<b>+${totalGram} GRAM</b> also credited! 💎` : '';
+          const rewardLines = [];
+          if (totalDogs > 0) rewardLines.push(`<b>+${totalDogs} DOGS</b> 🦴`);
+          if (totalReward > 0) rewardLines.push(`<b>+${totalReward} TASKY</b>`);
+          if (totalGram > 0) rewardLines.push(`<b>+${totalGram} GRAM</b> 💎`);
+          const rewardSummary = rewardLines.length > 0 ? rewardLines.join(' + ') : '<b>+0 DOGS</b>';
           await bot.sendMessage(
             telegram_id,
-            `🎉 <b>HOORAY! ${ids.length} Task(s) Approved!</b> 🎉\n\n<b>+${totalReward} TASKY</b> added to your balance. 🚀${gramNote}\n\nKeep completing tasks to earn more! 💸`,
+            `🎉 <b>HOORAY! ${ids.length} Task(s) Approved!</b> 🎉\n\n${rewardSummary} added to your balance. 🚀\n\nKeep completing tasks to earn more! 💸`,
             { parse_mode: 'HTML' }
           );
         } catch (e) {
@@ -1044,24 +1063,26 @@ router.get('/tasks/live', async (req, res) => {
 
 router.post('/tasks/create', async (req, res) => {
   const { 
-    title, subtitle, type, reward_tasky, action_url, verification_type, 
+    title, subtitle, type, reward_dogs, reward_tasky, action_url, verification_type, 
     icon, telegram_chat_id, category, reward_gram, x_subtype,
     target_audience, target_user_ids, new_user_days 
   } = req.body;
   try {
     const query = `
       INSERT INTO tasks (
-        title, subtitle, type, reward_tasky, action_url, verification_type, 
+        title, subtitle, type, reward_dogs, reward_tasky, action_url, verification_type, 
         icon, telegram_chat_id, category, reward_gram, x_subtype,
         target_audience, target_user_ids, new_user_days
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       RETURNING *
     `;
+    const parsedDogs = reward_dogs != null && reward_dogs !== '' ? parseFloat(reward_dogs) : 10;
     const { rows } = await pool.query(query, [
       title, 
       subtitle, 
       type, 
+      Number.isFinite(parsedDogs) ? parsedDogs : 10,
       reward_tasky || 0, 
       action_url, 
       verification_type, 
@@ -1241,7 +1262,7 @@ router.get('/users/:id/history', async (req, res) => {
   const telegramId = req.params.id;
   try {
     const taskQuery = `
-      SELECT t.title, t.reward_tasky as reward, ut.completed_at 
+      SELECT t.title, COALESCE(t.reward_dogs, 10) as reward_dogs, t.reward_tasky as reward, ut.completed_at 
       FROM user_tasks ut
       JOIN tasks t ON ut.task_id = t.id
       WHERE ut.telegram_id = $1

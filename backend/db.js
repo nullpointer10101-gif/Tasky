@@ -128,6 +128,7 @@ const initDB = async () => {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS admin_only BOOLEAN DEFAULT FALSE;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS category VARCHAR(50) DEFAULT 'internal';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_audience VARCHAR(50) DEFAULT 'all';
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reward_dogs NUMERIC(18, 4) DEFAULT 10;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_user_ids TEXT;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS new_user_days INT DEFAULT 7;
 
@@ -586,6 +587,16 @@ const initDB = async () => {
       )
       WHERE key = 'auto_gram_broadcast'
         AND ((value->>'scheduleVersion') IS NULL OR (value->>'scheduleVersion')::int < 2);
+
+      -- One-time migration: replace TASKY task rewards with 10 DOGS per task
+      UPDATE tasks
+      SET reward_dogs = 10,
+          reward_tasky = 0
+      WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key = 'tasks_dogs_migration_v1');
+
+      INSERT INTO system_settings (key, value)
+      VALUES ('tasks_dogs_migration_v1', '{"done": true}'::jsonb)
+      ON CONFLICT (key) DO NOTHING;
     `;
 
     await client.query(initScript);

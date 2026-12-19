@@ -251,7 +251,8 @@ export default function Tasks({ user, refreshUser, navigate }) {
               last_ad_time: new Date().toISOString()
             };
           }));
-          showToast(`Ad watched! +${activeTask.reward_tasky} TASKY`, 'success');
+          const dogsEarned = res.data.dogs_earned ?? (activeTask.reward_dogs != null ? parseFloat(activeTask.reward_dogs) : 10);
+          showToast(`Ad watched! +${dogsEarned} DOGS 🦴`, 'success');
         } else {
           const updatedTask = {
             ...activeTask,
@@ -261,10 +262,13 @@ export default function Tasks({ user, refreshUser, navigate }) {
           setTasks(prev => prev.filter(t => t.id !== activeTask.id));
           setSubmissions(prev => [updatedTask, ...prev]);
           if (res.data.status === 'approved' || isAutoApproved) {
-            if (parseFloat(activeTask.reward_gram || 0) > 0) {
+            const dogsEarned = res.data.dogs_earned ?? (activeTask.reward_dogs != null ? parseFloat(activeTask.reward_dogs) : 10);
+            if (parseFloat(activeTask.reward_gram || 0) > 0 && dogsEarned > 0) {
+              showToast(`Task Verified! +${dogsEarned} DOGS 🦴 & +${activeTask.reward_gram} GRAM 💎`, 'success');
+            } else if (parseFloat(activeTask.reward_gram || 0) > 0) {
               showToast(`Task Verified! +${activeTask.reward_gram} GRAM 💎`, 'success');
             } else {
-              showToast(`Task Verified! +${activeTask.reward_tasky} TASKY`, 'success');
+              showToast(`Task Verified! +${dogsEarned} DOGS 🦴`, 'success');
             }
           } else {
             setSubmittedTask(activeTask);
@@ -295,7 +299,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
       <div className="mb-2 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ink">Tasks</h1>
-          <p className="text-sm text-ink-soft">Complete tasks to earn TASKY</p>
+          <p className="text-sm text-ink-soft">Complete tasks to earn DOGS 🦴</p>
         </div>
       </div>
 
@@ -533,7 +537,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                             </div>
                           )}
                         </div>
-                        <div className="flex-1 min-w-0 relative z-10" style={{ paddingRight: parseFloat(task.reward_gram || 0) > 0 ? '135px' : '64px' }}>
+                        <div className="flex-1 min-w-0 relative z-10" style={{ paddingRight: parseFloat(task.reward_gram || 0) > 0 ? '160px' : '112px' }}>
                           <h3 className={`font-black text-[15.5px] leading-tight mb-0.5 truncate flex items-center gap-1.5 ${task.verification_type === 'telegram_suffix' ? 'text-emerald-500' : task.verification_type === 'auto_ad' ? 'text-rose-500' : 'text-ink'}`}>
                             {task.title}
                             {task.x_subtype === 'follow' && <span className="text-[9px] bg-indigo-500/10 text-indigo-500 px-1.5 py-0.5 rounded-md border border-indigo-500/20 font-black uppercase tracking-wider">Follow</span>}
@@ -541,9 +545,11 @@ export default function Tasks({ user, refreshUser, navigate }) {
                           </h3>
                           <p className={`text-[12.5px] truncate ${task.verification_type === 'telegram_suffix' ? 'text-emerald-500/70 font-semibold' : task.verification_type === 'auto_ad' ? 'text-orange-500 font-bold' : 'text-ink-soft'}`}>{task.subtitle}</p>
                         </div>
-                        <div className={`absolute right-4 top-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-xl shadow-sm z-10 flex flex-col items-center justify-center ${task.verification_type === 'telegram_suffix' ? 'bg-gradient-to-br from-emerald-500 to-teal-500' : task.verification_type === 'auto_ad' ? 'bg-gradient-to-br from-rose-500 to-orange-500 animate-pulse' : 'bg-surface-soft border border-border'}`}>
-                          <span className={`text-[14px] font-black ${task.verification_type === 'telegram_suffix' || task.verification_type === 'auto_ad' ? 'text-white' : 'text-ink'}`}>
-                            {parseFloat(task.reward_gram || 0) > 0 ? `+${task.reward_gram} GRAM` : `+${task.reward_tasky}`}
+                        <div className={`absolute right-4 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl shadow-sm z-10 flex flex-col items-center justify-center ${task.verification_type === 'telegram_suffix' ? 'bg-gradient-to-br from-emerald-500 to-teal-500' : task.verification_type === 'auto_ad' ? 'bg-gradient-to-br from-rose-500 to-orange-500 animate-pulse' : 'bg-surface-soft border border-border'}`}>
+                          <span className={`text-[13px] font-black whitespace-nowrap ${task.verification_type === 'telegram_suffix' || task.verification_type === 'auto_ad' ? 'text-white' : 'text-ink'}`}>
+                            {parseFloat(task.reward_gram || 0) > 0
+                              ? `+${task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10} DOGS • +${task.reward_gram} GRAM`
+                              : `+${task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10} DOGS 🦴`}
                           </span>
                         </div>
                       </motion.div>
@@ -586,8 +592,10 @@ export default function Tasks({ user, refreshUser, navigate }) {
                   <div className="flex-1">
                     <div className="flex justify-between items-start mb-1">
                       <h3 className="font-bold text-ink">{sub.title}</h3>
-                      <span className="text-sm font-bold">
-                        {parseFloat(sub.reward_gram || 0) > 0 ? `+${sub.reward_gram} GRAM` : `+${sub.reward_tasky}`}
+                      <span className="text-sm font-bold whitespace-nowrap">
+                        {parseFloat(sub.reward_gram || 0) > 0
+                          ? `+${sub.reward_dogs != null ? parseFloat(sub.reward_dogs) : 10} DOGS • +${sub.reward_gram} GRAM`
+                          : `+${sub.reward_dogs != null ? parseFloat(sub.reward_dogs) : 10} DOGS 🦴`}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -635,8 +643,8 @@ export default function Tasks({ user, refreshUser, navigate }) {
                 <div className={`px-4 py-2 rounded-[1.25rem] shadow-sm flex-shrink-0 ${selectedTask.verification_type === 'auto_ad' ? 'bg-gradient-to-br from-indigo-500 via-fuchsia-500 to-cyan-500  bg-[length:200%_200%] ' : 'bg-gradient-primary '}`}>
                   <span className="text-[15px] font-black text-white">
                     {parseFloat(selectedTask.reward_gram || 0) > 0 
-                      ? `+${selectedTask.reward_gram} GRAM` 
-                      : `+${selectedTask.reward_tasky} TASKY`}
+                      ? `+${selectedTask.reward_dogs != null ? parseFloat(selectedTask.reward_dogs) : 10} DOGS & +${selectedTask.reward_gram} GRAM` 
+                      : `+${selectedTask.reward_dogs != null ? parseFloat(selectedTask.reward_dogs) : 10} DOGS 🦴`}
                   </span>
                 </div>
               </div>
@@ -686,7 +694,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                       </li>
                       <li className="flex items-start gap-3 text-[15px] text-fuchsia-600 dark:text-fuchsia-300">
                         <div className="w-2 h-2 rounded-full bg-fuchsia-500 mt-2 shrink-0 " />
-                        <span className="leading-relaxed font-medium">Daily limit: 60 ads per 24 hours (30 TASKY per ad).</span>
+                        <span className="leading-relaxed font-medium">Daily limit: 60 ads per 24 hours ({selectedTask.reward_dogs != null ? parseFloat(selectedTask.reward_dogs) : 10} DOGS per ad).</span>
                       </li>
                     </ul>
                   </div>
@@ -871,7 +879,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                   <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-2xl px-4 py-3 mb-4">
                     <CheckCircle2 size={16} className="text-indigo-400 flex-shrink-0" />
                     <p className="text-white text-sm font-bold truncate">{submittedTask.title}</p>
-                    <span className="ml-auto text-xs font-black text-emerald-400 flex-shrink-0">+{submittedTask.reward_tasky} TASKY</span>
+                    <span className="ml-auto text-xs font-black text-emerald-400 flex-shrink-0">+{submittedTask.reward_dogs != null ? parseFloat(submittedTask.reward_dogs) : 10} DOGS 🦴</span>
                   </div>
 
                   {/* Steps */}

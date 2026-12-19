@@ -289,6 +289,7 @@ router.post('/complete', async (req, res) => {
 
             // ── Auto-verified: approve and pay ────────────────────────────
             const reward = parseFloat(task.reward_tasky || 0);
+            const rewardDogs = task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10;
             const rewardGram = parseFloat(task.reward_gram || 0);
             
             let finalStatus = 'approved';
@@ -302,45 +303,52 @@ router.post('/complete', async (req, res) => {
 
             if (task.verification_type === 'auto_ad') {
                 updatedUser = await client.query(
-                    'UPDATE users SET balance = balance + $1, total_ads_watched = COALESCE(total_ads_watched, 0) + 1 WHERE telegram_id = $2 RETURNING balance, gram_balance',
-                    [reward, telegram_id]
+                    `UPDATE users
+                     SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+                         balance = COALESCE(balance, 0) + $2,
+                         total_ads_watched = COALESCE(total_ads_watched, 0) + 1
+                     WHERE telegram_id = $3
+                     RETURNING balance, gram_balance, dogs_balance`,
+                    [rewardDogs, reward, telegram_id]
                 );
                 await client.query(
                     'INSERT INTO ad_views (telegram_id, ad_type) VALUES ($1, $2)',
                     [telegram_id, 'task_ad']
                 );
-            } else {
-                if (reward > 0) {
-                    updatedUser = await client.query(
-                        'UPDATE users SET balance = balance + $1 WHERE telegram_id = $2 RETURNING balance, gram_balance',
-                        [reward, telegram_id]
-                    );
-                }
-                if (rewardGram > 0) {
-                    const gramUpdate = await client.query(
-                        'UPDATE users SET gram_balance = COALESCE(gram_balance, 0) + $1 WHERE telegram_id = $2 RETURNING balance, gram_balance',
-                        [rewardGram, telegram_id]
-                    );
-                    if (reward <= 0) updatedUser = gramUpdate;
-                }
+            } else if (rewardDogs > 0 || reward > 0 || rewardGram > 0) {
+                updatedUser = await client.query(
+                    `UPDATE users
+                     SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+                         balance = COALESCE(balance, 0) + $2,
+                         gram_balance = COALESCE(gram_balance, 0) + $3
+                     WHERE telegram_id = $4
+                     RETURNING balance, gram_balance, dogs_balance`,
+                    [rewardDogs, reward, rewardGram, telegram_id]
+                );
             }
 
             await client.query('COMMIT');
             await creditDogsReferralOnTaskComplete(pool, telegram_id);
             const newBalance = parseFloat(updatedUser.rows[0].balance || 0);
+            const newDogsBalance = parseFloat(updatedUser.rows[0].dogs_balance || 0);
             if (bot && bot.sendMessage && task.verification_type !== 'auto_ad') {
                 try { 
-                    const msgText = rewardGram > 0 
-                        ? `🎉 You completed "${task.title}" and earned ${rewardGram} GRAM! 💎`
-                        : `🎉 You completed "${task.title}" and earned ${reward} TASKY!`;
-                    bot.sendMessage(telegram_id, msgText); 
+                    const parts = [];
+                    if (rewardDogs > 0) parts.push(`${rewardDogs} DOGS 🦴`);
+                    if (reward > 0) parts.push(`${reward} TASKY`);
+                    if (rewardGram > 0) parts.push(`${rewardGram} GRAM 💎`);
+                    const rewardSummary = parts.length > 0 ? parts.join(' + ') : '0 DOGS';
+                    bot.sendMessage(telegram_id, `🎉 You completed "${task.title}" and earned ${rewardSummary}!`); 
                 } catch (e) {}
             }
-            // Recalculate tier instantly now that balance changed
-            await recalculateTier(telegram_id);
+            if (reward > 0) {
+                await recalculateTier(telegram_id);
+            }
             return res.json({ 
                 status: 'approved', 
-                new_balance: newBalance, 
+                new_balance: newBalance,
+                dogs_balance: newDogsBalance,
+                dogs_earned: rewardDogs,
                 tokens_earned: reward,
                 gram_balance: parseFloat(updatedUser.rows[0].gram_balance || 0),
                 reward_gram: rewardGram
@@ -433,7 +441,7 @@ router.get('/my-submissions/:telegram_id(\\d+)', async (req, res) => {
         const { rows } = await pool.query(`
             SELECT ut.id, ut.task_id, ut.status, ut.proof_screenshot_url,
                    ut.submitted_at, ut.reviewed_at, ut.rejection_reason, ut.approved_by,
-                   t.title, t.reward_tasky, t.reward_gram, t.icon, t.type, t.x_subtype, t.verification_type
+                   t.title, COALESCE(t.reward_dogs, 10) as reward_dogs, t.reward_tasky, t.reward_gram, t.icon, t.type, t.x_subtype, t.verification_type
             FROM user_tasks ut
             JOIN tasks t ON ut.task_id = t.id
             WHERE ut.telegram_id = $1
@@ -453,7 +461,7 @@ router.get('/admin/pending', isAdmin, async (req, res) => {
             SELECT ut.id, ut.telegram_id, ut.task_id, ut.proof_screenshot_url,
                    ut.submitted_at, ut.status,
                    u.username, u.first_name,
-                   t.title, t.reward_tasky, t.verification_type, t.x_subtype
+                   t.title, COALESCE(t.reward_dogs, 10) as reward_dogs, t.reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.verification_type, t.x_subtype
             FROM user_tasks ut
             JOIN users u ON ut.telegram_id = u.telegram_id
             JOIN tasks t ON ut.task_id = t.id
@@ -480,7 +488,7 @@ router.post('/admin/review', isAdmin, async (req, res) => {
 
         // Get the user_task with task + user info
         const utRes = await client.query(`
-            SELECT ut.*, t.reward_tasky, t.title,
+            SELECT ut.*, COALESCE(t.reward_dogs, 10) as reward_dogs, COALESCE(t.reward_tasky, 0) as reward_tasky, COALESCE(t.reward_gram, 0) as reward_gram, t.title,
                    u.username, u.first_name, u.referred_by, u.valid_referrals
             FROM user_tasks ut
             JOIN tasks t ON ut.task_id = t.id
@@ -500,7 +508,9 @@ router.post('/admin/review', isAdmin, async (req, res) => {
         }
 
         if (decision === 'approve') {
-            const reward = parseFloat(ut.reward_tasky);
+            const rewardDogs = ut.reward_dogs != null ? parseFloat(ut.reward_dogs) : 10;
+            const rewardTasky = parseFloat(ut.reward_tasky || 0);
+            const rewardGram = parseFloat(ut.reward_gram || 0);
 
             // Approve + pay (mark as admin-approved)
             await client.query(`
@@ -510,8 +520,12 @@ router.post('/admin/review', isAdmin, async (req, res) => {
             `, [user_task_id]);
 
             await client.query(
-                'UPDATE users SET balance = balance + $1 WHERE telegram_id = $2',
-                [reward, ut.telegram_id]
+                `UPDATE users
+                 SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+                     balance = COALESCE(balance, 0) + $2,
+                     gram_balance = COALESCE(gram_balance, 0) + $3
+                 WHERE telegram_id = $4`,
+                [rewardDogs, rewardTasky, rewardGram, ut.telegram_id]
             );
 
             await client.query('COMMIT');
@@ -519,23 +533,32 @@ router.post('/admin/review', isAdmin, async (req, res) => {
 
             if (bot && bot.sendMessage) {
                 try {
-                    bot.sendMessage(ut.telegram_id, `✅ Task approved! "${ut.title}" — +${ut.reward_tasky} TASKY added to your balance.`);
+                    const parts = [];
+                    if (rewardDogs > 0) parts.push(`+${rewardDogs} DOGS 🦴`);
+                    if (rewardTasky > 0) parts.push(`+${rewardTasky} TASKY`);
+                    if (rewardGram > 0) parts.push(`+${rewardGram} GRAM 💎`);
+                    const rewardSummary = parts.length > 0 ? parts.join(' + ') : '+0 DOGS';
+                    bot.sendMessage(ut.telegram_id, `✅ Task approved! "${ut.title}" — ${rewardSummary} added to your balance.`);
                     
                     // Send hype notification to community group
                     const name = ut.username ? `@${ut.username}` : ut.first_name;
-                    bot.sendMessage('@TaskyOfficialCommunity', `🔥 *${name}* just received *${ut.reward_tasky} TASKY* for completing a task! 🚀\n\n💰 Complete tasks and earn now!`, { parse_mode: 'Markdown' });
+                    const hypeParts = [];
+                    if (rewardDogs > 0) hypeParts.push(`${rewardDogs} DOGS`);
+                    if (rewardTasky > 0) hypeParts.push(`${rewardTasky} TASKY`);
+                    if (rewardGram > 0) hypeParts.push(`${rewardGram} GRAM`);
+                    const hypeSummary = hypeParts.length > 0 ? hypeParts.join(' + ') : '0 DOGS';
+                    bot.sendMessage('@TaskyOfficialCommunity', `🔥 *${name}* just received *${hypeSummary}* for completing a task! 🚀\n\n💰 Complete tasks and earn now!`, { parse_mode: 'Markdown' });
                 } catch (e) {
                     console.error('Error sending hype message:', e);
                 }
             }
 
+            if (rewardTasky > 0) {
+                await recalculateTier(ut.telegram_id);
+                if (ut.referred_by) await recalculateTier(ut.referred_by);
+            }
 
-            // Recalculate tier instantly after balance payout
-            await recalculateTier(ut.telegram_id);
-            // Also recalculate for the referrer if they just got credited
-            if (ut.referred_by) await recalculateTier(ut.referred_by);
-
-            res.json({ status: 'approved', reward_paid: reward });
+            res.json({ status: 'approved', reward_paid: rewardDogs, reward_dogs: rewardDogs, reward_tasky: rewardTasky });
 
         } else if (decision === 'retry') {
             // Delete the submission so the user can try again

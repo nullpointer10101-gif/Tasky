@@ -12,7 +12,8 @@ export default function TaskManagement() {
     title: '',
     subtitle: '',
     type: 'social',
-    reward_tasky: 500,
+    reward_dogs: 10,
+    reward_tasky: 0,
     reward_gram: 0,
     action_url: '',
     verification_type: 'proof_screenshot',
@@ -71,7 +72,8 @@ export default function TaskManagement() {
         action_url: '', 
         telegram_chat_id: '', 
         category: 'internal', 
-        reward_tasky: 500, 
+        reward_dogs: 10,
+        reward_tasky: 0, 
         reward_gram: 0, 
         x_subtype: '',
         target_audience: 'all',
@@ -191,13 +193,14 @@ export default function TaskManagement() {
               )}
               
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-ink-soft uppercase tracking-wider pl-1">Reward (TASKY)</label>
+                <label className="text-xs font-bold text-ink-soft uppercase tracking-wider pl-1">Reward (DOGS 🦴)</label>
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   required
-                  value={formData.reward_tasky}
-                  onChange={e => setFormData({ ...formData, reward_tasky: Number(e.target.value) })}
+                  value={formData.reward_dogs}
+                  onChange={e => setFormData({ ...formData, reward_dogs: Number(e.target.value) })}
                   className="w-full bg-[#0a0f1c] border border-border/50 rounded-2xl px-5 py-3.5 text-emerald-400 font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all outline-none"
                 />
               </div>
@@ -371,8 +374,11 @@ export default function TaskManagement() {
                       <p className="text-ink-soft text-sm">{task.subtitle}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      {task.reward_tasky > 0 && (
-                        <span className="bg-emerald-500/10 text-emerald-400 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-500/20 whitespace-nowrap">
+                      <span className="bg-emerald-500/10 text-emerald-400 font-bold px-3 py-1 rounded-xl text-xs border border-emerald-500/20 whitespace-nowrap">
+                        +{task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10} DOGS 🦴
+                      </span>
+                      {Number(task.reward_tasky || 0) > 0 && (
+                        <span className="bg-indigo-500/10 text-indigo-400 font-bold px-3 py-1 rounded-xl text-xs border border-indigo-500/20 whitespace-nowrap">
                           +{task.reward_tasky} TASKY
                         </span>
                       )}

@@ -247,7 +247,7 @@ export default function TaskReviews() {
   }).sort((a, b) => {
     if (sortBy === 'newest') return new Date(b.submitted_at) - new Date(a.submitted_at);
     if (sortBy === 'oldest') return new Date(a.submitted_at) - new Date(b.submitted_at);
-    if (sortBy === 'reward') return Number(b.reward_tasky || 0) - Number(a.reward_tasky || 0);
+    if (sortBy === 'reward') return Number(b.reward_dogs ?? 10) - Number(a.reward_dogs ?? 10);
     return 0;
   });
 
@@ -514,7 +514,12 @@ export default function TaskReviews() {
                   <div className="mb-3">
                     <h3 className="font-bold text-ink text-lg mb-1 leading-tight">{task.title}</h3>
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="bg-indigo-500/10 text-indigo-400 font-bold px-2.5 py-1 rounded-lg text-xs">+{task.reward_tasky} TASKY</span>
+                      <span className="bg-emerald-500/10 text-emerald-400 font-bold px-2.5 py-1 rounded-lg text-xs">
+                        +{task.reward_dogs != null ? parseFloat(task.reward_dogs) : 10} DOGS 🦴
+                      </span>
+                      {parseFloat(task.reward_tasky || 0) > 0 && (
+                        <span className="bg-indigo-500/10 text-indigo-400 font-bold px-2.5 py-1 rounded-lg text-xs">+{task.reward_tasky} TASKY</span>
+                      )}
                       {parseFloat(task.reward_gram || 0) > 0 && (
                         <span className="bg-amber-500/10 text-amber-400 font-bold px-2.5 py-1 rounded-lg text-xs">+{task.reward_gram} GRAM</span>
                       )}
