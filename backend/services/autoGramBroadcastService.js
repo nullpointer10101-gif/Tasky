@@ -50,76 +50,76 @@ async function sendWithRetry(sendFn, retries = 2) {
  */
 const TEMPLATES = [
   {
-    label: '1. 🦴 NEW: +100 DOGS per 1-Task Referral',
+    label: '1. 🦴 +100 DOGS / 1-Task Friend',
     text:
-      `🦴 <b>NEW FLOATING DOGS CAMPAIGN IS LIVE!</b>\n\n` +
-      `Earn <b>+100 DOGS</b> for every friend who joins via your invite link and completes just <b>1 simple task</b>! No ad-watch verification needed.\n\n` +
-      `⚡ <b>Min Withdrawal:</b> 300 DOGS (just 3 friends)\n` +
-      `💸 <b>Payout Mode:</b> Automatic on-chain to your TON wallet\n\n` +
-      `👇 <b>Open the floating 🦴 DOGS campaign inside @TaskyAppbot now:</b>`,
-    button: '🦴 Open DOGS Campaign & Earn +100'
+      `🦴 <b>DOGS CAMPAIGN IS LIVE!</b>\n\n` +
+      `• Invite 1 friend (1 task only) ➔ <b>+100 DOGS</b>\n` +
+      `• Reach <b>300 DOGS</b> ➔ <b>Auto-Payout to TON</b> ⚡\n\n` +
+      `👇 Tap the floating 🦴 button inside @TaskyAppbot:`,
+    button: '🦴 Open DOGS Campaign'
   },
   {
-    label: '2. ⚡ 3 Friends = 300 DOGS Auto-Payout',
+    label: '2. ⚡ 3 Friends = 300 DOGS Auto',
     text:
-      `⚡ <b>UNLOCK 300 DOGS AUTOMATICALLY ON TON!</b>\n\n` +
-      `Stack <b>+100 DOGS</b> per friend (only 1 approved task required). Once you hit <b>300 DOGS</b>, submit your TON address right inside the floating DOGS campaign and get paid automatically!\n\n` +
-      `🔥 <b>Tap below to invite & track your DOGS vault:</b>`,
-    button: '⚡ Claim 300 DOGS Auto-Payout'
+      `⚡ <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\n` +
+      `No ad-watch needed — just <b>1 task</b> per friend.\n` +
+      `Claim straight inside the floating DOGS campaign! 🦴\n\n` +
+      `👇 Invite & track your vault now:`,
+    button: '⚡ Claim 300 DOGS'
   },
   {
-    label: '3. 💎 50 Daily Ads = 0.02 GRAM Instant',
+    label: '3. 💎 50 Ads = 0.02 GRAM Daily',
     text:
-      `💎 <b>DAILY 0.02 GRAM QUEST READY!</b>\n\n` +
-      `Only <b>50 quick ads</b> today to claim <b>0.02 GRAM</b> straight to your TON wallet via automatic payout.\n\n` +
-      `🦴 <b>Bonus:</b> While you're in the app, open the floating <b>DOGS</b> bubble to earn <b>+100 DOGS</b> per friend!\n\n` +
-      `👇 <b>Start earning now:</b>`,
-    button: '💎 Watch 50 Ads & Claim 0.02 GRAM'
+      `💎 <b>0.02 GRAM DAILY QUEST READY</b>\n\n` +
+      `• Watch <b>50 quick ads</b> today\n` +
+      `• Instant <b>0.02 GRAM</b> auto-payout to TON ⚡\n\n` +
+      `👇 Complete your daily quest on @TaskyAppbot:`,
+    button: '💎 Claim 0.02 GRAM'
   },
   {
-    label: '4. 🚀 Double Bag: DOGS + GRAM Active',
+    label: '4. 🚀 Earn DOGS + GRAM Today',
     text:
-      `🚀 <b>EARN BOTH DOGS & GRAM TODAY ON TASKY!</b>\n\n` +
-      `1️⃣ <b>Floating DOGS Campaign:</b> +100 DOGS per friend (1 task) • Auto-withdraw at 300 DOGS\n` +
-      `2️⃣ <b>Daily Gram Quest:</b> Complete 50 ads ➔ 0.02 GRAM sent on-chain\n\n` +
-      `🔗 Check live verified payouts anytime on @TaskyPayouts!\n\n` +
-      `👉 <b>Launch @TaskyAppbot now:</b>`,
-    button: '🚀 Open Tasky & Earn Both'
+      `🚀 <b>DOUBLE REWARDS ACTIVE ON TASKY</b>\n\n` +
+      `🦴 <b>DOGS:</b> +100 / friend (1 task) • Min 300\n` +
+      `💎 <b>GRAM:</b> 50 daily ads ➔ 0.02 GRAM\n\n` +
+      `👇 Open @TaskyAppbot & stack both:`,
+    button: '🚀 Open Tasky Now'
   },
   {
-    label: '5. 🔥 Zero Ad-Watch Verification for DOGS',
+    label: '5. 🔥 Zero Verification for DOGS',
     text:
-      `🔥 <b>DOGS REFERRALS JUST GOT EASIER!</b>\n\n` +
-      `Your invited friends only need to finish <b>1 quick task</b> (zero ad-watch verification!) for you to receive <b>+100 DOGS</b>.\n\n` +
-      `🏆 3 friends = <b>300 DOGS</b> unlocked for instant automatic TON payout inside the floating campaign!\n\n` +
-      `👇 <b>Grab your invite link inside the app:</b>`,
-    button: '🦴 Get Invite Link & Stack DOGS'
+      `🔥 <b>EASIEST +100 DOGS AIRDROP</b>\n\n` +
+      `Friend finishes <b>1 simple task</b> ➔ You get <b>+100 DOGS</b>!\n` +
+      `Auto-withdraws to TON at <b>300 DOGS</b>. ⚡\n\n` +
+      `👇 Grab your invite link:`,
+    button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '6. ⚡ NFT Miners + +100 DOGS Vault',
+    label: '6. 💎 NFT Miners + +100 DOGS',
     text:
-      `⚡ <b>STACK GRAM DAILY + +100 DOGS REFERRALS!</b>\n\n` +
-      `Deploy high-yield NFT Digital Miners inside @TaskyAppbot for daily GRAM returns — plus don't forget to grab <b>+100 DOGS</b> per 1-task friend inside the floating DOGS campaign!\n\n` +
-      `👇 <b>Tap below to boost your earnings:</b>`,
-    button: '⚡ Open Tasky & Earn GRAM + DOGS'
+      `💎 <b>PASSIVE GRAM + INSTANT DOGS</b>\n\n` +
+      `• Deploy NFT Miners for daily GRAM yields\n` +
+      `• Invite 1-task friends for <b>+100 DOGS</b> each 🦴\n\n` +
+      `👇 Tap to open your @TaskyAppbot vault:`,
+    button: '💎 Boost Earnings Now'
   },
   {
-    label: '7. ⏳ Daily Reset: 50 Ad Slots + DOGS Live',
+    label: '7. ⏳ Daily Slots Refreshed',
     text:
-      `⏳ <b>FRESH DAILY REWARDS UNLOCKED!</b>\n\n` +
-      `Your daily <b>50-ad 0.02 GRAM</b> quest and the <b>+100 DOGS / referral</b> floating campaign are both live with automatic on-chain TON payouts.\n\n` +
-      `💸 <b>Open @TaskyAppbot before today's window resets:</b>`,
-    button: '📲 Launch Tasky Mini App'
+      `⏳ <b>DAILY SLOTS REFRESHED!</b>\n\n` +
+      `✅ 50-Ad Quest: <b>0.02 GRAM</b>\n` +
+      `✅ Floating Campaign: <b>+100 DOGS / ref</b>\n\n` +
+      `👇 Claim before today's reset:`,
+    button: '📲 Open @TaskyAppbot'
   },
   {
-    label: '8. 👑 Verified Auto-Payouts on @TaskyAppbot',
+    label: '8. 👑 Auto-Payouts Live on TON',
     text:
-      `👑 <b>INSTANT AUTO-PAYOUTS ACTIVE ON TON!</b>\n\n` +
-      `🦴 <b>DOGS Campaign:</b> +100 DOGS per 1-task referral • Auto-claim at 300 DOGS\n` +
-      `💎 <b>GRAM Daily:</b> 0.02 GRAM for 50 daily ads\n` +
-      `📢 Live TX proofs posted on @TaskyPayouts\n\n` +
-      `👇 <b>Tap below to open your vault:</b>`,
-    button: '👑 Open My Tasky Vault ⚡'
+      `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n` +
+      `🦴 <b>300 DOGS</b> • 💎 <b>0.02 GRAM</b>\n` +
+      `Live TX proofs posted on @TaskyPayouts ⚡\n\n` +
+      `👇 Launch Tasky now:`,
+    button: '👑 Launch Tasky Vault'
   }
 ];
 

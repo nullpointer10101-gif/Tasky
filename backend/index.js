@@ -311,7 +311,7 @@ initDB()
   .then(() => {
     global.dbConnected = true;
     console.log('Database connected and initialized.');
-    // startAutoApproveAI(); // Disabled so tasks show up in Admin Panel
+    startAutoApproveAI(); // Auto-approves non-YT pending tasks older than configured delay (default 1 hr)
     startMiningJob();
     startFakeLeaderboardJob();
     // Deposit watcher: check TON API every 5 min (was 60s) to reduce outbound bandwidth

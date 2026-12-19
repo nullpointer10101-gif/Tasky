@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, XCircle, ExternalLink, Search, Zap, Filter, Video, Send, Layers } from 'lucide-react';
+import { CheckCircle2, XCircle, ExternalLink, Search, Zap, Filter, Video, Send, Layers, Clock } from 'lucide-react';
 import api from '../api';
 import toast from 'react-hot-toast';
 
@@ -17,12 +17,43 @@ export default function TaskReviews() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [autoApproveCfg, setAutoApproveCfg] = useState({ enabled: true, delayMinutes: 60, excludeYoutube: true });
+  const [savingAutoCfg, setSavingAutoCfg] = useState(false);
 
   useEffect(() => {
     fetchTasks(true);
+    fetchAutoApproveCfg();
     const interval = setInterval(() => fetchTasks(false), 30000); // 30s — was 5s (saved ~1.4GB/mo)
     return () => clearInterval(interval);
   }, []);
+
+  const fetchAutoApproveCfg = async () => {
+    try {
+      const { data } = await api.get('/tasks/auto-approve-settings');
+      if (data) setAutoApproveCfg(data);
+    } catch (_) {}
+  };
+
+  const handleUpdateAutoApprove = async (patch) => {
+    const next = { ...autoApproveCfg, ...patch, excludeYoutube: true };
+    setSavingAutoCfg(true);
+    try {
+      const { data } = await api.post('/tasks/auto-approve-settings', next);
+      if (data?.settings) {
+        setAutoApproveCfg(data.settings);
+        toast.success(
+          data.settings.enabled
+            ? `Auto-approve ON (${data.settings.delayMinutes}m delay, skips YouTube)`
+            : 'Auto-approve paused'
+        );
+        fetchTasks(false);
+      }
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Failed to update auto-approve');
+    } finally {
+      setSavingAutoCfg(false);
+    }
+  };
 
   const fetchTasks = async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -275,6 +306,65 @@ export default function TaskReviews() {
         )}
       </div>
 
+      {/* 1-Hour Auto-Approve Rule Bar (Always Skips YouTube) */}
+      <div className="bg-surface-soft border border-emerald-500/30 rounded-3xl p-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border shrink-0 ${
+            autoApproveCfg.enabled
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              : 'bg-white/5 text-ink-soft border-border'
+          }`}>
+            <Clock size={18} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-ink">Auto-Approve Unreviewed Tasks</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                autoApproveCfg.enabled
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+              }`}>
+                {autoApproveCfg.enabled ? '🟢 Active' : '🔴 Paused'}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30 text-[10px] font-black uppercase">
+                Skips YouTube
+              </span>
+            </div>
+            <p className="text-[11px] text-ink-soft mt-0.5">
+              {autoApproveCfg.enabled
+                ? `Automatically approves non-YouTube tasks if pending for >= ${autoApproveCfg.delayMinutes} mins (credits TASKY, GRAM & DOGS referral).`
+                : 'Manual review only until re-enabled.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <select
+            value={autoApproveCfg.delayMinutes}
+            onChange={(e) => handleUpdateAutoApprove({ delayMinutes: Number(e.target.value) })}
+            disabled={savingAutoCfg}
+            className="px-3 py-2 bg-surface border border-border rounded-xl text-xs font-bold text-ink outline-none cursor-pointer"
+          >
+            <option value={30}>30 Mins</option>
+            <option value={60}>1 Hour (Default)</option>
+            <option value={120}>2 Hours</option>
+            <option value={180}>3 Hours</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => handleUpdateAutoApprove({ enabled: !autoApproveCfg.enabled })}
+            disabled={savingAutoCfg}
+            className={`px-3.5 py-2 rounded-xl font-black text-xs uppercase tracking-wider border transition-all disabled:opacity-50 ${
+              autoApproveCfg.enabled
+                ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 hover:bg-rose-500/25'
+                : 'bg-emerald-500 text-slate-950 border-emerald-400 hover:bg-emerald-400'
+            }`}
+          >
+            {autoApproveCfg.enabled ? 'Pause Auto' : 'Enable Auto'}
+          </button>
+        </div>
+      </div>
+
       {/* Search & Filters Controls */}
       <div className="bg-surface-soft border border-border rounded-3xl p-4 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
         <div className="relative w-full md:max-w-md">
@@ -356,7 +446,7 @@ export default function TaskReviews() {
                 {/* Proof Area */}
                 <div className="h-48 bg-[#0a0f1c] relative flex flex-col items-center justify-center border-b border-border/50">
                   {/* Task Type Badge */}
-                  <div className="absolute top-3 left-3 z-10">
+                  <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2">
                     {task.task_type === 'youtube' ? (
                       <span className="bg-red-500/20 text-red-400 border border-red-500/30 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                         <Video size={11} /> YouTube
@@ -370,6 +460,20 @@ export default function TaskReviews() {
                         <Send size={11} /> Telegram
                       </span>
                     )}
+
+                    {task.task_type === 'youtube' ? (
+                      <span className="bg-red-950/80 text-red-300 border border-red-500/30 px-2 py-0.5 rounded-lg text-[9.5px] font-black uppercase">
+                        Manual Only
+                      </span>
+                    ) : autoApproveCfg.enabled ? (() => {
+                      const minsElapsed = (Date.now() - new Date(task.submitted_at).getTime()) / 60000;
+                      const minsLeft = Math.max(0, Math.ceil((autoApproveCfg.delayMinutes || 60) - minsElapsed));
+                      return (
+                        <span className="bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-lg text-[9.5px] font-black">
+                          {minsLeft > 0 ? `⏱️ Auto in ${minsLeft}m` : '⚡ Auto-approving...'}
+                        </span>
+                      );
+                    })() : null}
                   </div>
 
                   {task.verification_type === 'proof_url' || task.verification_type === 'proof_username' ? (

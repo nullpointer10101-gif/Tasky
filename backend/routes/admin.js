@@ -7,6 +7,7 @@ const bot = require('../bot');
 const TelegramBot = require('node-telegram-bot-api');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
 const { DEFAULT_INTERVAL_HOURS, getAutoGramSettings, saveAutoGramSettings, TEMPLATES: BROADCAST_TEMPLATES } = require('../services/autoGramBroadcastService');
+const { getTaskAutoApproveSettings, runAutoApproveAI } = require('../autoApproveAI');
 
 function getActiveTelegramBot() {
   // Prefer the existing bot instance (already initialized with polling on Render)
@@ -628,6 +629,38 @@ router.post('/payout-channel/test', async (req, res) => {
 // ==========================================
 // 3. TASK REVIEWS
 // ==========================================
+router.get('/tasks/auto-approve-settings', async (req, res) => {
+  try {
+    const settings = await getTaskAutoApproveSettings();
+    res.json(settings);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/tasks/auto-approve-settings', async (req, res) => {
+  try {
+    const current = await getTaskAutoApproveSettings();
+    const updated = {
+      enabled: req.body.enabled !== undefined ? Boolean(req.body.enabled) : current.enabled,
+      delayMinutes: req.body.delayMinutes !== undefined ? Math.max(5, parseInt(req.body.delayMinutes, 10) || 60) : current.delayMinutes,
+      excludeYoutube: req.body.excludeYoutube !== undefined ? Boolean(req.body.excludeYoutube) : true
+    };
+    await pool.query(
+      `INSERT INTO system_settings (key, value)
+       VALUES ('task_auto_approve', $1::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value = $1::jsonb`,
+      [JSON.stringify(updated)]
+    );
+    if (updated.enabled) {
+      runAutoApproveAI().catch(() => {});
+    }
+    res.json({ success: true, settings: updated });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/tasks/pending', async (req, res) => {
   try {
     // Join with tasks and users to get full context
