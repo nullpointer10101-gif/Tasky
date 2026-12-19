@@ -93,11 +93,20 @@ async function hasTreasuryBalance(requiredTon) {
   }
 }
 
+function withSharedTreasuryTxLock(fn) {
+  global._sharedTreasuryTxQueue = (global._sharedTreasuryTxQueue || Promise.resolve()).then(
+    () => fn(),
+    () => fn()
+  );
+  return global._sharedTreasuryTxQueue;
+}
+
 /**
  * Send TON from treasury to recipient wallet
  * Returns { success: boolean, txHash?: string, error?: string }
  */
 async function sendTon(toAddress, amountTon, comment = '🎁 TASKY Daily Gram Payout 🎁') {
+  return withSharedTreasuryTxLock(async () => {
   try {
     if (!TREASURY_MNEMONIC) {
       return { success: false, error: 'TREASURY_MNEMONIC not configured in environment' };
@@ -169,6 +178,7 @@ async function sendTon(toAddress, amountTon, comment = '🎁 TASKY Daily Gram Pa
     console.error('[AutoPayout] sendTon error:', err.message);
     return { success: false, error: err.message };
   }
+  });
 }
 
 /**

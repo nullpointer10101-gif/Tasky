@@ -51,6 +51,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [withdrawDogsAmount, setWithdrawDogsAmount] = useState('');
   const [withdrawDogsWallet, setWithdrawDogsWallet] = useState('');
   const [isWithdrawingDogs, setIsWithdrawingDogs] = useState(false);
+  const dogsInfoRef = React.useRef(null);
 
   const fetchDogsData = async () => {
     try {
@@ -58,11 +59,34 @@ export default function Wallet({ user, refreshUser, navigate }) {
       if (!tid) return;
       const { data } = await getDogsStatus(tid);
       if (data) {
+        const prevLatest = dogsInfoRef.current?.withdrawals?.[0];
+        const nextLatest = data?.withdrawals?.[0];
+        const becamePaid = Boolean(
+          prevLatest &&
+          nextLatest &&
+          prevLatest.id === nextLatest.id &&
+          (prevLatest.status === 'pending' || prevLatest.status === 'processing') &&
+          nextLatest.status === 'approved'
+        );
+        dogsInfoRef.current = data;
         setDogsInfo(data);
+        if (becamePaid) {
+          triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+          showToast('⚡ DOGS sent automatically to your TON wallet!', 'success');
+          refreshUser?.();
+        }
         setWithdrawDogsWallet(curr => curr || data.wallet_address || tonAddressRaw || user?.gram_wallet_address || user?.wallet_address || '');
       }
     } catch (_) {}
   };
+
+  useEffect(() => {
+    if (activeTab !== 'withdraw' || !dogsInfo?.has_pending_withdrawal) return;
+    const iv = setInterval(() => {
+      fetchDogsData();
+    }, 4000);
+    return () => clearInterval(iv);
+  }, [activeTab, dogsInfo?.has_pending_withdrawal]);
 
   const handleWithdrawDogs = async () => {
     const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;

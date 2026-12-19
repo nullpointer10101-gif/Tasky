@@ -156,14 +156,14 @@ async function getTreasuryDogsBalance(walletAddress = null) {
 }
 
 /**
- * Serializes on-chain transfers from the shared TREASURY_MNEMONIC wallet to prevent seqno collisions.
+ * Serializes on-chain transfers from the shared TREASURY_MNEMONIC wallet across both TON & DOGS to prevent seqno collisions.
  */
 function withTreasuryTxLock(fn) {
-  global._dogsTxQueue = (global._dogsTxQueue || Promise.resolve()).then(
+  global._sharedTreasuryTxQueue = (global._sharedTreasuryTxQueue || Promise.resolve()).then(
     () => fn(),
     () => fn()
   );
-  return global._dogsTxQueue;
+  return global._sharedTreasuryTxQueue;
 }
 
 /**
@@ -379,7 +379,7 @@ async function processPendingDogsWithdrawals() {
     if (cfg.active === false || cfg.auto_payout === false) return;
 
     await pool.query(
-      `UPDATE dogs_withdrawals SET status = 'pending' WHERE status = 'processing' AND requested_at < NOW() - INTERVAL '5 minutes' AND processed_at IS NULL`
+      `UPDATE dogs_withdrawals SET status = 'pending' WHERE status = 'processing' AND requested_at < NOW() - INTERVAL '2 minutes' AND processed_at IS NULL`
     );
 
     const pendingRes = await pool.query(`
