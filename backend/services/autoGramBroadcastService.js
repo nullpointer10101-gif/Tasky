@@ -46,7 +46,7 @@ async function sendWithRetry(sendFn, retries = 2) {
 }
 
 /**
- * Brand-new Tasky broadcast templates (DOGS Floating Campaign + 50-Ad GRAM + Cyber Flip).
+ * Brand-new Tasky broadcast templates (DOGS Floating Campaign + 50-Ad GRAM + NFT Miners).
  */
 const TEMPLATES = [
   {
@@ -96,12 +96,12 @@ const TEMPLATES = [
     button: '🦴 Get Invite Link & Stack DOGS'
   },
   {
-    label: '6. 🪙 Cyber Flip 1.90X + DOGS Vault',
+    label: '6. ⚡ NFT Miners + +100 DOGS Vault',
     text:
-      `🪙 <b>MULTIPLY GRAM 1.90X IN 3 SECONDS!</b>\n\n` +
-      `Pick <b>HEADS</b> or <b>TAILS</b> in Cyber Flip for instant <b>1.90X payouts</b> — plus don't forget to collect your <b>+100 DOGS</b> referral drops in the floating campaign!\n\n` +
-      `⚡️ <b>Tap below to play & earn:</b>`,
-    button: '🪙 Play Flip 1.90X & Claim DOGS'
+      `⚡ <b>STACK GRAM DAILY + +100 DOGS REFERRALS!</b>\n\n` +
+      `Deploy high-yield NFT Digital Miners inside @TaskyAppbot for daily GRAM returns — plus don't forget to grab <b>+100 DOGS</b> per 1-task friend inside the floating DOGS campaign!\n\n` +
+      `👇 <b>Tap below to boost your earnings:</b>`,
+    button: '⚡ Open Tasky & Earn GRAM + DOGS'
   },
   {
     label: '7. ⏳ Daily Reset: 50 Ad Slots + DOGS Live',
@@ -272,7 +272,7 @@ async function executeHourlyBroadcast(templateIdx = 0, isAutomated = true, targe
       const latest = await getAutoGramSettings();
       latest.totalSentSuccess = (latest.totalSentSuccess || 0) + sentCount;
       await saveAutoGramSettings(latest);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   console.log(`[AUTO BROADCAST] Finished Template #${idx + 1} | Sent: ${sentCount}, Failed: ${failCount}`);

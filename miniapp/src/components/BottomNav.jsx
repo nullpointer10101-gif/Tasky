@@ -1,16 +1,14 @@
 import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Home, ListChecks, Users, Wallet, Gamepad2, Gem, Coins, Sparkles } from 'lucide-react'
+import { Home, ListChecks, Users, Wallet, Gem, Sparkles } from 'lucide-react'
 import { useTranslation } from '../i18n/I18nContext'
 import { getGramStatus } from '../api'
 
 const NAV_ITEMS = [
   { id: 'home',     key: 'nav.home',     Icon: Home },
   { id: 'rig',      key: 'nav.rig',      Icon: Gem },
-  { id: 'play',     key: 'Play',         Icon: Gamepad2 },
   { id: 'tasks',    key: 'nav.tasks',    Icon: ListChecks },
   { id: 'gram',     key: 'Gram',         Icon: Sparkles },
-  { id: 'flip',     key: 'Flip',         Icon: Coins },
   { id: 'referral', key: 'nav.referral', Icon: Users },
   { id: 'wallet',   key: 'nav.wallet',   Icon: Wallet },
 ]
@@ -71,9 +69,6 @@ export default function BottomNav({ active, onChange, user }) {
                 />
                 {id === 'gram' && showDot && (
                   <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-surface shadow-sm animate-pulse" />
-                )}
-                {id === 'flip' && (
-                  <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-rose-500 rounded-full border border-surface shadow-[0_0_8px_rgba(244,63,94,0.9)] animate-pulse" />
                 )}
               </div>
 

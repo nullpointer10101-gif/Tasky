@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import toast from 'react-hot-toast';
-import { Send, AlertTriangle, Code, RefreshCw, Gift, Rocket, Image as ImageIcon, Gem, Clock, Play, CheckCircle, Zap, Coins } from 'lucide-react';
+import { Send, AlertTriangle, Code, RefreshCw, Gift, Gem, Clock } from 'lucide-react';
 
 const StatusWidget = ({ status, themeColor = 'purple', onCancel, type }) => {
   if (!status) return null;
@@ -115,13 +115,6 @@ export default function Broadcast() {
   const [promoStatus, setPromoStatus] = useState(null);
   const [isBroadcastingPromo, setIsBroadcastingPromo] = useState(false);
 
-  // Cyber Flip (Heads or Tails) Broadcast State
-  const [flipTarget, setFlipTarget] = useState('admin'); // 'admin' or 'all'
-  const [flipStatus, setFlipStatus] = useState(null);
-  const [isBroadcastingFlip, setIsBroadcastingFlip] = useState(false);
-  const [flipTemplateIndex, setFlipTemplateIndex] = useState(0);
-  const [flipButtonText, setFlipButtonText] = useState('🪙 Play Cyber Flip (1.90X) Now ⚡');
-
   // Campaign / GRAM Broadcaster State
   const [gramTarget, setGramTarget] = useState('admin'); // 'admin' | 'all' | 'non_claimants'
   const [gramStatus, setGramStatus] = useState(null);
@@ -131,27 +124,6 @@ export default function Broadcast() {
   const [autoIntervalHours, setAutoIntervalHours] = useState(2);
   const [autoAudience, setAutoAudience] = useState('all');
   const [isTogglingAutoGram, setIsTogglingAutoGram] = useState(false);
-
-  const flipTemplates = [
-    {
-      label: '1. 🦴 DOGS + 1.90X Cyber Flip Combo',
-      text: `🦴 <b>DOGS CAMPAIGN + CYBER FLIP 1.90X ARE LIVE!</b> ⚡\n\nTwo instant ways to stack TON crypto right now on @TaskyAppbot:\n\n1️⃣ <b>Floating DOGS Campaign:</b> +100 DOGS per friend (1 task only!) • Auto-payout at <b>300 DOGS</b>\n2️⃣ <b>Cyber Flip (Heads/Tails):</b> Win <b>1.90X</b> instant GRAM payouts in 3 seconds!\n\n👉 <b>Tap below to play & earn now:</b>`
-    },
-    {
-      label: '2. 🪙 Cyber Flip 1.90X Instant Multiplier',
-      text: `🔥 <b>MULTIPLY YOUR GRAM BY 1.90X IN 3 SECONDS!</b> 🪙\n\nPick <b>HEADS</b> or <b>TAILS</b> inside @TaskyAppbot and collect instant wins:\n\n• <b>1.90X Instant Payout</b> straight to balance\n• <b>Starts from 2 GRAM</b> • Instant Tonkeeper deposit\n• Plus grab <b>+100 DOGS</b> per 1-task friend inside the floating DOGS bubble!\n\n⚡️ <b>Tap below to flip now:</b>`
-    },
-    {
-      label: '3. ⚡ Fast Cashout + TON Auto-Payouts',
-      text: `💎 <b>REAL TON & DOGS PAYOUTS HAPPENING LIVE!</b> 🚀\n\nVerify live payout TXs anytime on @TaskyPayouts, then open @TaskyAppbot to stack:\n• <b>+100 DOGS</b> per referral (1 task, auto-withdraws at 300)\n• <b>1.90X Flip Wins</b> & <b>0.02 GRAM</b> daily rewards\n\n👇 <b>Launch Tasky Mini App:</b>`
-    },
-    {
-      label: '4. ✍️ Custom Campaign Announcement',
-      text: `🦴 <b>SPECIAL TASKY CAMPAIGN UPDATE</b> ⚡️\n\nWrite your custom announcement message here...`
-    }
-  ];
-
-  const [flipCustomText, setFlipCustomText] = useState(flipTemplates[0].text);
 
   const defaultGramTemplates = [
     {
@@ -175,8 +147,8 @@ export default function Broadcast() {
       text: `🔥 <b>DOGS REFERRALS JUST GOT EASIER!</b>\n\nYour invited friends only need to finish <b>1 quick task</b> (zero ad-watch verification!) for you to receive <b>+100 DOGS</b>.\n\n🏆 3 friends = <b>300 DOGS</b> unlocked for instant automatic TON payout inside the floating campaign!\n\n👇 <b>Grab your invite link inside the app:</b>`
     },
     {
-      label: '6. 🪙 Cyber Flip 1.90X + DOGS Vault',
-      text: `🪙 <b>MULTIPLY GRAM 1.90X IN 3 SECONDS!</b>\n\nPick <b>HEADS</b> or <b>TAILS</b> in Cyber Flip for instant <b>1.90X payouts</b> — plus don't forget to collect your <b>+100 DOGS</b> referral drops in the floating campaign!\n\n⚡️ <b>Tap below to play & earn:</b>`
+      label: '6. ⚡ NFT Miners + +100 DOGS Vault',
+      text: `⚡ <b>STACK GRAM DAILY + +100 DOGS REFERRALS!</b>\n\nDeploy high-yield NFT Digital Miners inside @TaskyAppbot for daily GRAM returns — plus don't forget to grab <b>+100 DOGS</b> per 1-task friend inside the floating DOGS campaign!\n\n👇 <b>Tap below to boost your earnings:</b>`
     },
     {
       label: '7. ⏳ Daily Reset: 50 Ad Slots + DOGS Live',
@@ -191,18 +163,13 @@ export default function Broadcast() {
 
   const fetchAllStatuses = async () => {
     try {
-      const [flipRes, promoRes, gramRes, customRes, autoGramRes] = await Promise.allSettled([
-        api.get('/broadcast/flip-status'),
+      const [promoRes, gramRes, customRes, autoGramRes] = await Promise.allSettled([
         api.get('/broadcast/promo-status'),
         api.get('/broadcast/gram-reminder-status'),
         api.get('/broadcast/custom-status'),
         api.get('/broadcast/auto-gram-status')
       ]);
 
-      if (flipRes.status === 'fulfilled') {
-        setFlipStatus(flipRes.value.data);
-        setIsBroadcastingFlip(flipRes.value.data?.status === 'running');
-      }
       if (promoRes.status === 'fulfilled') {
         setPromoStatus(promoRes.value.data);
         setIsBroadcastingPromo(promoRes.value.data?.status === 'running');
@@ -230,10 +197,10 @@ export default function Broadcast() {
   // Heartbeat background sync
   useEffect(() => {
     fetchAllStatuses();
-    const anyRunning = isBroadcastingFlip || isBroadcastingPromo || isBroadcastingGram || isBroadcastingCustom;
+    const anyRunning = isBroadcastingPromo || isBroadcastingGram || isBroadcastingCustom;
     const interval = setInterval(fetchAllStatuses, anyRunning ? 1500 : 30000);
     return () => clearInterval(interval);
-  }, [isBroadcastingFlip, isBroadcastingPromo, isBroadcastingGram, isBroadcastingCustom]);
+  }, [isBroadcastingPromo, isBroadcastingGram, isBroadcastingCustom]);
 
   const handleCancel = async (type) => {
     if (!window.confirm(`Stop and cancel the ${type.toUpperCase()} broadcast?`)) return;
@@ -244,11 +211,6 @@ export default function Broadcast() {
     } catch (err) {
       toast.error('Failed to cancel broadcast');
     }
-  };
-
-  const handleSelectFlipTemplate = (idx) => {
-    setFlipTemplateIndex(idx);
-    setFlipCustomText(flipTemplates[idx].text);
   };
 
   const handleSendCustom = async () => {
@@ -311,41 +273,6 @@ export default function Broadcast() {
       toast.error(error.response?.data?.error || 'Failed to start broadcast');
       setIsBroadcastingPromo(false);
       setPromoStatus(null);
-    }
-  };
-
-  const handleSendFlip = async () => {
-    if (!flipCustomText.trim()) {
-      toast.error('Cyber Flip message content cannot be empty');
-      return;
-    }
-
-    const confirmMsg = flipTarget === 'admin'
-      ? 'Send Cyber Flip Broadcast preview to ADMIN ONLY (8823265955)?'
-      : 'Broadcast Cyber Flip announcement to ALL active users?';
-
-    if (!window.confirm(confirmMsg)) return;
-
-    try {
-      setFlipStatus({
-        target: flipTarget,
-        total: 0,
-        success: 0,
-        failed: 0,
-        status: 'running',
-        currentIdx: 0
-      });
-      setIsBroadcastingFlip(true);
-      await api.post('/broadcast/flip', { 
-        message: flipCustomText, 
-        target: flipTarget,
-        button_text: flipButtonText
-      });
-      toast.success('Cyber Flip broadcast started!');
-    } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to start Cyber Flip broadcast');
-      setIsBroadcastingFlip(false);
-      setFlipStatus(null);
     }
   };
 
@@ -437,124 +364,9 @@ export default function Broadcast() {
         <p className="text-ink-soft text-sm md:text-base">Push notifications and announcements directly to every user's Telegram account.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        {/* CARD 1: CYBER FLIP (HEADS OR TAILS) BROADCASTER */}
-        <div className="flex flex-col gap-4">
-          <div className="bg-amber-500/10 border border-amber-500/20 rounded-3xl p-4 flex gap-3 items-start shadow-sm shadow-amber-500/5">
-            <div className="w-9 h-9 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0 font-bold">
-              <Coins size={18} />
-            </div>
-            <div>
-              <h3 className="text-amber-400 font-bold mb-0.5 text-sm leading-tight">🪙 Cyber Flip (1.90X) Broadcaster</h3>
-              <p className="text-amber-400/80 text-[11px]">
-                Broadcast 1.90X instant payout Cyber Flip coin toss launch with direct Mini App deep link.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-surface-soft border border-amber-500/30 rounded-3xl p-5 shadow-xl shadow-black/20 relative overflow-hidden flex-1 flex flex-col justify-between space-y-4">
-            <div className="space-y-4">
-              
-              {/* Target Selector */}
-              <div>
-                <label className="text-[11px] font-bold text-ink-soft uppercase tracking-wider block mb-1.5">
-                  1. Broadcast Target
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFlipTarget('admin')}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition-all ${
-                      flipTarget === 'admin'
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-md font-black'
-                        : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
-                    }`}
-                  >
-                    🧪 Admin Only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFlipTarget('all')}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition-all ${
-                      flipTarget === 'all'
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-md font-black'
-                        : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
-                    }`}
-                  >
-                    📢 All Users
-                  </button>
-                </div>
-              </div>
-
-              {/* Button Text Selector */}
-              <div>
-                <label className="text-[11px] font-bold text-ink-soft uppercase tracking-wider block mb-1.5 flex items-center gap-1">
-                  <Zap size={12} className="text-amber-400" />
-                  2. Telegram Inline Button Text
-                </label>
-                <input
-                  type="text"
-                  value={flipButtonText}
-                  onChange={(e) => setFlipButtonText(e.target.value)}
-                  placeholder="Button Label..."
-                  className="w-full bg-[#0a0f1c] border border-border/50 rounded-xl px-3 py-2 text-ink text-xs font-semibold focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              {/* Variant Selector */}
-              <div>
-                <label className="text-[11px] font-bold text-ink-soft uppercase tracking-wider block mb-1.5">
-                  3. Text Template Variant
-                </label>
-                <div className="space-y-1">
-                  {flipTemplates.map((t, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSelectFlipTemplate(idx)}
-                      className={`w-full text-left py-1.5 px-2.5 rounded-xl text-[11px] font-bold border transition-all ${
-                        flipTemplateIndex === idx
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                          : 'bg-black/20 text-ink-soft border-white/5 hover:text-white'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Message Editor */}
-              <div>
-                <label className="text-[11px] font-bold text-ink-soft uppercase tracking-wider block mb-1.5">
-                  4. Message Content (HTML Supported)
-                </label>
-                <textarea
-                  value={flipCustomText}
-                  onChange={(e) => setFlipCustomText(e.target.value)}
-                  rows={4}
-                  className="w-full bg-[#0a0f1c] border border-border/50 rounded-xl p-3 text-ink text-[11px] font-mono focus:outline-none focus:border-amber-500 resize-none"
-                />
-              </div>
-
-              {/* Live Status Widget */}
-              <StatusWidget status={flipStatus} themeColor="amber" onCancel={handleCancel} type="flip" />
-            </div>
-
-            {/* Action Button */}
-            <button
-              onClick={handleSendFlip}
-              disabled={isBroadcastingFlip || !flipCustomText.trim()}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:opacity-95 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {isBroadcastingFlip ? <RefreshCw size={14} className="animate-spin text-black" /> : <Send size={14} className="text-black" />}
-              <span>{flipTarget === 'admin' ? 'Test Flip Broadcast (Admin)' : 'Broadcast Flip to ALL'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* CARD 2: GRAM CURRENCY BROADCASTER */}
+        {/* CARD 1: GRAM & DOGS CAMPAIGN BROADCASTER */}
         <div className="flex flex-col gap-4">
           <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-3xl p-4 flex gap-3 items-start shadow-sm shadow-emerald-500/5">
             <div className="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 font-bold">

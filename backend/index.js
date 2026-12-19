@@ -275,7 +275,6 @@ const dogsRoutes = require('./routes/dogs');
 app.use('/api/dogs', dogsRoutes.publicRouter);
 app.use('/api/admin/dogs', dogsRoutes.adminRouter);
 app.use('/api/admin', require('./routes/admin'));
-app.use('/api/flip', require('./routes/flip'));
 app.use('/mads-reward', require('./routes/mads'));
 app.use('/api/mads-reward', require('./routes/mads'));
 
