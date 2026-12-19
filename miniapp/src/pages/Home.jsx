@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bell, Wallet, Trophy, CheckCircle2, Users, Info, Zap, ChevronRight, Star, ShieldCheck, Rocket, Sparkles } from 'lucide-react';
+import { Bell, Wallet, Trophy, CheckCircle2, Users, Info, Zap, ChevronRight, Star, ShieldCheck, Rocket, Sparkles, Gift } from 'lucide-react';
 import DopamineBalanceTicker from '../components/DopamineBalanceTicker';
 import StreakFlameBadge from '../components/StreakFlameBadge';
 import DailyCheckin from '../components/DailyCheckin';
@@ -27,7 +27,7 @@ const itemVariants = {
   animate: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } }
 };
 
-export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }) {
+export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, onOpenPromoModal }) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const isAdmin = useIsAdmin();
@@ -159,6 +159,33 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }
       </motion.div>
 
 
+
+      {/* Prominent Redeem Bounty Code Banner */}
+      <motion.div
+        whileTap={{ scale: 0.98 }}
+        onClick={() => onOpenPromoModal ? onOpenPromoModal() : (navigate && navigate('tasks'))}
+        className="relative overflow-hidden bg-gradient-to-r from-[#2e1065] via-[#4c1d95] to-[#701a75] border border-fuchsia-400/50 p-3.5 rounded-3xl text-left cursor-pointer shadow-[0_0_20px_rgba(217,70,239,0.2)] flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-indigo-500 border border-white/25 flex items-center justify-center text-white shrink-0 shadow-md">
+            <Gift size={19} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-black text-white uppercase tracking-wide truncate">Redeem Bounty Code</h3>
+              <span className="px-1.5 py-0.5 rounded-full bg-fuchsia-400/20 text-fuchsia-200 border border-fuchsia-300/30 text-[9px] font-black uppercase">
+                DAILY DROP
+              </span>
+            </div>
+            <p className="text-[11px] text-fuchsia-100/80 font-semibold truncate">
+              Paste today&apos;s code for 1,000–10,000 TASKY!
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-white/15 border border-white/20 shrink-0">
+          <ChevronRight size={16} className="text-white" />
+        </div>
+      </motion.div>
 
       {/* Dynamic Streak Flame Badge */}
       <motion.div >

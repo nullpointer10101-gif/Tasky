@@ -154,7 +154,9 @@ const handleStartCommand = async (msg, rawParam) => {
         const isRedeemStart = rawStart.toLowerCase() === 'redeem';
         const isOpenStart = rawStart.toLowerCase() === 'open';
 
-        if (rawStart && !isRedeemStart && !isOpenStart) {
+        if (isRedeemStart) {
+            webAppUrl = `${STABLE_APP_URL}?startapp=redeem`;
+        } else if (rawStart && !isOpenStart) {
             webAppUrl = `${STABLE_APP_URL}?startapp=${rawStart}`;
         }
 

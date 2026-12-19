@@ -16,6 +16,7 @@ import WithdrawalPopup from './components/WithdrawalPopup'
 import SpecialOfferPopup from './components/SpecialOfferPopup'
 import CyberReactorModal, { CyberReactorFloatingBubble } from './components/CyberReactorModal'
 import DogsCampaignModal, { DogsCampaignFloatingBubble } from './components/DogsCampaignModal'
+import PromoCodeModal from './components/PromoCodeModal'
 import { registerUser } from './api'
 import { initAdexium, initMiniAds } from './adUtils'
 import { AdminProvider } from './AdminContext'
@@ -53,6 +54,14 @@ export default function App() {
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
   const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
+  const [isPromoModalOpen, setIsPromoModalOpen] = useState(() => {
+    try {
+      const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
+      return String(sp).trim().toLowerCase() === 'redeem';
+    } catch {
+      return false;
+    }
+  })
   const [dismissedVerification, setDismissedVerification] = useState(() => {
     try {
       return localStorage.getItem('tasky_verification_v2_dismissed') === 'true';
@@ -333,6 +342,7 @@ export default function App() {
             <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
           )}
           <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
+          <PromoCodeModal isOpen={isPromoModalOpen} onClose={() => setIsPromoModalOpen(false)} user={user} onRedeemSuccess={() => refreshUser()} />
           <WalletManager user={user} refreshUser={refreshUser} />
           <Header user={user} navigate={setActivePage} activePage={activePage} />
 
@@ -357,6 +367,7 @@ export default function App() {
                 refreshUser={refreshUser}
                 navigate={setActivePage}
                 onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
+                onOpenPromoModal={() => setIsPromoModalOpen(true)}
               />
             </motion.div>
           </main>
