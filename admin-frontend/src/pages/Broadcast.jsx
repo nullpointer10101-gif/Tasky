@@ -122,69 +122,72 @@ export default function Broadcast() {
   const [flipTemplateIndex, setFlipTemplateIndex] = useState(0);
   const [flipButtonText, setFlipButtonText] = useState('🪙 Play Cyber Flip (1.90X) Now ⚡');
 
-  // GRAM Currency Broadcast State
-  const [gramTarget, setGramTarget] = useState('admin'); // 'admin' or 'all'
+  // Campaign / GRAM Broadcaster State
+  const [gramTarget, setGramTarget] = useState('admin'); // 'admin' | 'all' | 'non_claimants'
   const [gramStatus, setGramStatus] = useState(null);
   const [isBroadcastingGram, setIsBroadcastingGram] = useState(false);
   const [gramTemplateIndex, setGramTemplateIndex] = useState(0);
   const [autoGramSettings, setAutoGramSettings] = useState(null);
+  const [autoIntervalHours, setAutoIntervalHours] = useState(2);
+  const [autoAudience, setAutoAudience] = useState('all');
   const [isTogglingAutoGram, setIsTogglingAutoGram] = useState(false);
 
   const flipTemplates = [
     {
-      label: 'Variant 1: 1.90X Game Launch 🪙',
-      text: `🚀 <b>NEW GAME LAUNCH: CYBER FLIP (HEADS OR TAILS)!</b> 🪙\n\nTasky family, multiply your GRAM in just 3 seconds!\n\n🎲 <b>How to Play:</b>\n1. Pick <b>HEADS</b> or <b>TAILS</b>\n2. Bet 2+ GRAM\n3. Win <b>1.90X instant payout</b> directly into your balance!\n\n💎 <b>Instant Deposit via Tonkeeper:</b> 1-tap top up & auto-verification!\n\n👉 <b>Tap below to flip your coin now:</b>`
+      label: '1. 🦴 DOGS + 1.90X Cyber Flip Combo',
+      text: `🦴 <b>DOGS CAMPAIGN + CYBER FLIP 1.90X ARE LIVE!</b> ⚡\n\nTwo instant ways to stack TON crypto right now on @TaskyAppbot:\n\n1️⃣ <b>Floating DOGS Campaign:</b> +100 DOGS per friend (1 task only!) • Auto-payout at <b>300 DOGS</b>\n2️⃣ <b>Cyber Flip (Heads/Tails):</b> Win <b>1.90X</b> instant GRAM payouts in 3 seconds!\n\n👉 <b>Tap below to play & earn now:</b>`
     },
     {
-      label: 'Variant 2: Instant Payout Urgency 🔥',
-      text: `🔥 <b>TEST YOUR LUCK: 1.90X INSTANT FLIP IS LIVE!</b> 🚀\n\nMultiply your crypto right now inside the Tasky Mini App!\n\n• <b>Instant 3-second rounds</b>\n• <b>1.90X Payout</b> on every win\n• Starts from just <b>2 GRAM</b>\n\n⚡️ <b>Tap below and make your first flip:</b>`
+      label: '2. 🪙 Cyber Flip 1.90X Instant Multiplier',
+      text: `🔥 <b>MULTIPLY YOUR GRAM BY 1.90X IN 3 SECONDS!</b> 🪙\n\nPick <b>HEADS</b> or <b>TAILS</b> inside @TaskyAppbot and collect instant wins:\n\n• <b>1.90X Instant Payout</b> straight to balance\n• <b>Starts from 2 GRAM</b> • Instant Tonkeeper deposit\n• Plus grab <b>+100 DOGS</b> per 1-task friend inside the floating DOGS bubble!\n\n⚡️ <b>Tap below to flip now:</b>`
     },
     {
-      label: 'Variant 3: Short & High-Converting 🎯',
-      text: `🪙 <b>HEADS OR TAILS? WIN 1.90X NOW!</b> 💎\n\nCyber Flip is officially live on Tasky! Pick your side, place your bet, and collect instant GRAM winnings directly.\n\n👇 <b>Play Cyber Flip Now:</b>`
+      label: '3. ⚡ Fast Cashout + TON Auto-Payouts',
+      text: `💎 <b>REAL TON & DOGS PAYOUTS HAPPENING LIVE!</b> 🚀\n\nVerify live payout TXs anytime on @TaskyPayouts, then open @TaskyAppbot to stack:\n• <b>+100 DOGS</b> per referral (1 task, auto-withdraws at 300)\n• <b>1.90X Flip Wins</b> & <b>0.02 GRAM</b> daily rewards\n\n👇 <b>Launch Tasky Mini App:</b>`
     },
     {
-      label: 'Variant 4: Custom Message ✍️',
-      text: `🪙 <b>CYBER FLIP SPECIAL ANNOUNCEMENT</b> ⚡️\n\nWrite your custom announcement message here...`
+      label: '4. ✍️ Custom Campaign Announcement',
+      text: `🦴 <b>SPECIAL TASKY CAMPAIGN UPDATE</b> ⚡️\n\nWrite your custom announcement message here...`
     }
   ];
 
   const [flipCustomText, setFlipCustomText] = useState(flipTemplates[0].text);
 
-  const gramTemplates = [
+  const defaultGramTemplates = [
     {
-      label: 'Variant 1: Daily 0.02 GRAM Quest Reminder 💎',
-      text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 60 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`
+      label: '1. 🦴 NEW: +100 DOGS per 1-Task Referral',
+      text: `🦴 <b>NEW FLOATING DOGS CAMPAIGN IS LIVE!</b>\n\nEarn <b>+100 DOGS</b> for every friend who joins via your invite link and completes just <b>1 simple task</b>! No ad-watch verification needed.\n\n⚡ <b>Min Withdrawal:</b> 300 DOGS (just 3 friends)\n💸 <b>Payout Mode:</b> Automatic on-chain to your TON wallet\n\n👇 <b>Open the floating 🦴 DOGS campaign inside @TaskyAppbot now:</b>`
     },
     {
-      label: 'Variant 2: Free GRAM Daily Payout 🎁',
-      text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 60 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`
+      label: '2. ⚡ 3 Friends = 300 DOGS Auto-Payout',
+      text: `⚡ <b>UNLOCK 300 DOGS AUTOMATICALLY ON TON!</b>\n\nStack <b>+100 DOGS</b> per friend (only 1 approved task required). Once you hit <b>300 DOGS</b>, submit your TON address right inside the floating DOGS campaign and get paid automatically!\n\n🔥 <b>Tap below to invite & track your DOGS vault:</b>`
     },
     {
-      label: 'Variant 3: Ad Slots Refreshed ⚡️',
-      text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 60 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`
+      label: '3. 💎 50 Daily Ads = 0.02 GRAM Instant',
+      text: `💎 <b>DAILY 0.02 GRAM QUEST READY!</b>\n\nOnly <b>50 quick ads</b> today to claim <b>0.02 GRAM</b> straight to your TON wallet via automatic payout.\n\n🦴 <b>Bonus:</b> While you're in the app, open the floating <b>DOGS</b> bubble to earn <b>+100 DOGS</b> per friend!\n\n👇 <b>Start earning now:</b>`
     },
     {
-      label: 'Variant 4: High Demand Cap Urgency 🚨',
-      text: `🚨 <b>URGENT: Gram rewards pool is active!</b>\n\nDaily cap is reaching limit. Finish your 60 ads right now and secure your <b>0.02 GRAM</b> direct payout before the reset!\n\n💰 <b>Secure your payout here:</b>`
+      label: '4. 🚀 Double Bag: DOGS + GRAM Active',
+      text: `🚀 <b>EARN BOTH DOGS & GRAM TODAY ON TASKY!</b>\n\n1️⃣ <b>Floating DOGS Campaign:</b> +100 DOGS per friend (1 task) • Auto-withdraw at 300 DOGS\n2️⃣ <b>Daily Gram Quest:</b> Complete 50 ads ➔ 0.02 GRAM sent on-chain\n\n🔗 Check live verified payouts anytime on @TaskyPayouts!\n\n👉 <b>Launch @TaskyAppbot now:</b>`
     },
     {
-      label: 'Variant 5: Claim & Rank Up 🏆',
-      text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 60 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`
+      label: '5. 🔥 Zero Ad-Watch Verification for DOGS',
+      text: `🔥 <b>DOGS REFERRALS JUST GOT EASIER!</b>\n\nYour invited friends only need to finish <b>1 quick task</b> (zero ad-watch verification!) for you to receive <b>+100 DOGS</b>.\n\n🏆 3 friends = <b>300 DOGS</b> unlocked for instant automatic TON payout inside the floating campaign!\n\n👇 <b>Grab your invite link inside the app:</b>`
     },
     {
-      label: 'Variant 6: Cyber Reactor Jackpot Special 💥',
-      text: `💥 <b>2.00 GRAM Jackpot Vault is Charging!</b>\n\nCharge your Cyber Reactor! Every ad watched brings you closer to unlocking the <b>2.00 GRAM</b> jackpot vault + 20,000 TASKY bonus!\n\n⚡️ <b>Charge Core & Earn GRAM:</b>`
+      label: '6. 🪙 Cyber Flip 1.90X + DOGS Vault',
+      text: `🪙 <b>MULTIPLY GRAM 1.90X IN 3 SECONDS!</b>\n\nPick <b>HEADS</b> or <b>TAILS</b> in Cyber Flip for instant <b>1.90X payouts</b> — plus don't forget to collect your <b>+100 DOGS</b> referral drops in the floating campaign!\n\n⚡️ <b>Tap below to play & earn:</b>`
     },
     {
-      label: 'Variant 7: Daily Bounty Refresh 💸',
-      text: `🎁 <b>Fresh Daily Bounty Available!</b>\n\nYour 0.02 GRAM daily task reward is ready for pickup. Complete your short ad sessions and cash out straight to TON!\n\n💸 <b>Claim your bounty below:</b>`
+      label: '7. ⏳ Daily Reset: 50 Ad Slots + DOGS Live',
+      text: `⏳ <b>FRESH DAILY REWARDS UNLOCKED!</b>\n\nYour daily <b>50-ad 0.02 GRAM</b> quest and the <b>+100 DOGS / referral</b> floating campaign are both live with automatic on-chain TON payouts.\n\n💸 <b>Open @TaskyAppbot before today's window resets:</b>`
     },
     {
-      label: 'Variant 8: Exclusive Instant Payout 👑',
-      text: `👑 <b>Exclusive GRAM Rewards Active!</b>\n\nDon't leave free crypto on the table! Tap below to open Tasky, complete your ads, and receive your <b>0.02 GRAM</b> reward instantly.\n\n💎 <b>Tap to launch Tasky:</b>`
+      label: '8. 👑 Verified Auto-Payouts on @TaskyAppbot',
+      text: `👑 <b>INSTANT AUTO-PAYOUTS ACTIVE ON TON!</b>\n\n🦴 <b>DOGS Campaign:</b> +100 DOGS per 1-task referral • Auto-claim at 300 DOGS\n💎 <b>GRAM Daily:</b> 0.02 GRAM for 50 daily ads\n📢 Live TX proofs posted on @TaskyPayouts\n\n👇 <b>Tap below to open your vault:</b>`
     }
   ];
+  const [gramTemplates, setGramTemplates] = useState(defaultGramTemplates);
 
   const fetchAllStatuses = async () => {
     try {
@@ -213,7 +216,13 @@ export default function Broadcast() {
         setIsBroadcastingCustom(customRes.value.data?.status === 'running');
       }
       if (autoGramRes.status === 'fulfilled' && autoGramRes.value.data) {
-        setAutoGramSettings(autoGramRes.value.data);
+        const s = autoGramRes.value.data;
+        setAutoGramSettings(s);
+        if (s.intervalHours) setAutoIntervalHours(Number(s.intervalHours));
+        if (s.targetAudience) setAutoAudience(s.targetAudience);
+        if (Array.isArray(s.templates) && s.templates.length > 0) {
+          setGramTemplates(s.templates);
+        }
       }
     } catch (_) {}
   };
@@ -369,11 +378,13 @@ export default function Broadcast() {
     }
   };
 
-  const handleToggleAutoGram = async (forceState) => {
+  const handleToggleAutoGram = async (forceState, customHours, customAudience) => {
     const nextEnabled = forceState !== undefined ? forceState : !autoGramSettings?.enabled;
+    const hoursToUse = customHours !== undefined ? customHours : autoIntervalHours;
+    const audienceToUse = customAudience !== undefined ? customAudience : autoAudience;
     const actionText = nextEnabled
-      ? 'Enable automated HOURLY broadcast reminder to all eligible users (unbanned users who have not claimed in 24h)?'
-      : 'Disable automated HOURLY broadcast reminders?';
+      ? `Enable automated ${hoursToUse}-HOUR rotating broadcast across the new DOGS & GRAM templates (${audienceToUse === 'all' ? 'All Unbanned Users' : 'No 24h Gram Claim'})?`
+      : 'Disable automated scheduled broadcast?';
 
     if (!window.confirm(actionText)) return;
 
@@ -381,14 +392,39 @@ export default function Broadcast() {
       setIsTogglingAutoGram(true);
       const { data } = await api.post('/broadcast/toggle-auto-gram', {
         enabled: nextEnabled,
-        templateIndex: gramTemplateIndex
+        templateIndex: gramTemplateIndex,
+        intervalHours: Number(hoursToUse),
+        targetAudience: audienceToUse
       });
       if (data.success) {
         setAutoGramSettings(data.settings);
-        toast.success(nextEnabled ? 'Hourly Auto-Broadcast ENABLED! 🚀' : 'Hourly Auto-Broadcast DISABLED ⏹️');
+        toast.success(nextEnabled ? `${hoursToUse}h Auto-Broadcast ENABLED! 🚀` : 'Auto-Broadcast DISABLED ⏹️');
       }
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to toggle Auto-Broadcast');
+    } finally {
+      setIsTogglingAutoGram(false);
+    }
+  };
+
+  const handleSaveScheduleConfig = async (newHours, newAudience) => {
+    setAutoIntervalHours(newHours);
+    setAutoAudience(newAudience);
+    if (!autoGramSettings) return;
+    try {
+      setIsTogglingAutoGram(true);
+      const { data } = await api.post('/broadcast/toggle-auto-gram', {
+        enabled: autoGramSettings.enabled,
+        templateIndex: gramTemplateIndex,
+        intervalHours: Number(newHours),
+        targetAudience: newAudience
+      });
+      if (data.success) {
+        setAutoGramSettings(data.settings);
+        toast.success(`Schedule updated: every ${newHours}h (${newAudience === 'all' ? 'All Users' : 'No 24h Claim'})`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update schedule');
     } finally {
       setIsTogglingAutoGram(false);
     }
@@ -525,9 +561,9 @@ export default function Broadcast() {
               <Gem size={18} />
             </div>
             <div>
-              <h3 className="text-emerald-400 font-bold mb-0.5 text-sm leading-tight">💎 GRAM Currency Broadcaster</h3>
+              <h3 className="text-emerald-400 font-bold mb-0.5 text-sm leading-tight">🦴 & 💎 Campaign Broadcaster</h3>
               <p className="text-emerald-400/80 text-[11px]">
-                Broadcast daily 0.02 GRAM quest rewards & 0.05 GRAM withdrawal limit updates.
+                All-new DOGS Referral (+100 DOGS / 1 task), 50-Ad GRAM & Flip templates with 2h auto-rotation.
               </p>
             </div>
           </div>
@@ -540,28 +576,39 @@ export default function Broadcast() {
                 <label className="text-[11px] font-bold text-ink-soft uppercase tracking-wider block mb-1.5">
                   1. Target Audience
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={() => setGramTarget('admin')}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition-all ${
+                    className={`py-2 px-2 rounded-xl text-[10.5px] font-black border transition-all ${
                       gramTarget === 'admin'
                         ? 'bg-emerald-600 text-white border-emerald-400 shadow-md'
                         : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
                     }`}
                   >
-                    🧪 Admin Only
+                    🧪 Admin
                   </button>
                   <button
                     type="button"
                     onClick={() => setGramTarget('all')}
-                    className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition-all ${
+                    className={`py-2 px-2 rounded-xl text-[10.5px] font-black border transition-all ${
                       gramTarget === 'all'
                         ? 'bg-emerald-600 text-white border-emerald-400 shadow-md'
                         : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
                     }`}
                   >
-                    📢 All Active Users
+                    📢 All Users
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGramTarget('non_claimants')}
+                    className={`py-2 px-2 rounded-xl text-[10.5px] font-black border transition-all ${
+                      gramTarget === 'non_claimants'
+                        ? 'bg-emerald-600 text-white border-emerald-400 shadow-md'
+                        : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
+                    }`}
+                  >
+                    ⏳ Unclaimed
                   </button>
                 </div>
               </div>
@@ -602,14 +649,14 @@ export default function Broadcast() {
               {/* Live Status Widget */}
               <StatusWidget status={gramStatus} themeColor="emerald" onCancel={handleCancel} type="gram" />
 
-              {/* Hourly Auto-Broadcast Control Section */}
+              {/* Scheduled Auto-Broadcast Control Section (2-Hour Default Delay) */}
               <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className={`w-2.5 h-2.5 rounded-full ${autoGramSettings?.enabled ? 'bg-emerald-400 animate-pulse shadow-md shadow-emerald-400/50' : 'bg-slate-500'}`}></div>
                     <span className="text-[11px] font-black text-ink uppercase tracking-wider flex items-center gap-1">
                       <Clock size={12} className="text-emerald-400" />
-                      Automated Hourly Broadcast
+                      Auto Broadcast ({autoIntervalHours}h Delay)
                     </span>
                   </div>
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -621,10 +668,41 @@ export default function Broadcast() {
                   </span>
                 </div>
 
+                {/* Delay & Audience Selectors */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[9.5px] font-bold text-emerald-200/70 uppercase block mb-1">Delay Interval</label>
+                    <select
+                      value={autoIntervalHours}
+                      onChange={(e) => handleSaveScheduleConfig(Number(e.target.value), autoAudience)}
+                      disabled={isTogglingAutoGram}
+                      className="w-full bg-black/50 border border-emerald-500/30 rounded-lg px-2 py-1.5 text-[11px] font-bold text-white focus:outline-none"
+                    >
+                      <option value={2}>Every 2 Hours</option>
+                      <option value={3}>Every 3 Hours</option>
+                      <option value={4}>Every 4 Hours</option>
+                      <option value={6}>Every 6 Hours</option>
+                      <option value={12}>Every 12 Hours</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[9.5px] font-bold text-emerald-200/70 uppercase block mb-1">Auto Audience</label>
+                    <select
+                      value={autoAudience}
+                      onChange={(e) => handleSaveScheduleConfig(autoIntervalHours, e.target.value)}
+                      disabled={isTogglingAutoGram}
+                      className="w-full bg-black/50 border border-emerald-500/30 rounded-lg px-2 py-1.5 text-[11px] font-bold text-white focus:outline-none"
+                    >
+                      <option value="all">All Active Users</option>
+                      <option value="non_claimants">No 24h Gram Claim</option>
+                    </select>
+                  </div>
+                </div>
+
                 <p className="text-[11px] text-emerald-200/70 leading-relaxed font-sans">
                   {autoGramSettings?.enabled 
-                    ? `Auto-dispatches Variant #${(autoGramSettings.templateIndex ?? gramTemplateIndex) + 1} every 60 mins to unbanned users who haven't claimed in 24h.`
-                    : 'Automatically sends GRAM reminder every hour to eligible users to boost ad views.'
+                    ? `Auto-rotates Variant #${(autoGramSettings.templateIndex ?? gramTemplateIndex) + 1} every ${autoIntervalHours} hours to ${autoAudience === 'all' ? 'all unbanned users' : 'users without 24h claim'}.`
+                    : `Automatically rotates all 8 new DOGS + GRAM templates every ${autoIntervalHours} hours.`
                   }
                 </p>
 
@@ -649,12 +727,12 @@ export default function Broadcast() {
                     <RefreshCw size={13} className="animate-spin" />
                   ) : autoGramSettings?.enabled ? (
                     <>
-                      <span>⏹️ Disable Hourly Auto-Broadcast</span>
+                      <span>⏹️ Disable {autoIntervalHours}h Auto-Broadcast</span>
                     </>
                   ) : (
                     <>
                       <Clock size={13} className="text-emerald-400" />
-                      <span>⏰ Enable Hourly Auto-Broadcast</span>
+                      <span>⏰ Enable {autoIntervalHours}h Auto-Broadcast</span>
                     </>
                   )}
                 </button>
@@ -668,7 +746,7 @@ export default function Broadcast() {
               className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {isBroadcastingGram ? <RefreshCw size={14} className="animate-spin" /> : <Gem size={14} />}
-              <span>{gramTarget === 'admin' ? 'Test GRAM Broadcast (Admin)' : 'Broadcast GRAM to ALL'}</span>
+              <span>{gramTarget === 'admin' ? 'Test Template (Admin Only)' : gramTarget === 'non_claimants' ? 'Broadcast to Unclaimed Users' : 'Broadcast to ALL Users'}</span>
             </button>
           </div>
         </div>

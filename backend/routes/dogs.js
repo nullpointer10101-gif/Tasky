@@ -289,9 +289,9 @@ adminRouter.post('/settings', async (req, res) => {
     };
 
     await pool.query(
-      `INSERT INTO system_settings (key, value, updated_at)
-       VALUES ('dogs_campaign', $1::jsonb, NOW())
-       ON CONFLICT (key) DO UPDATE SET value = $1::jsonb, updated_at = NOW()`,
+      `INSERT INTO system_settings (key, value)
+       VALUES ('dogs_campaign', $1::jsonb)
+       ON CONFLICT (key) DO UPDATE SET value = $1::jsonb`,
       [JSON.stringify(updated)]
     );
 

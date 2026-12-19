@@ -562,6 +562,21 @@ const initDB = async () => {
       ON CONFLICT (key) DO UPDATE
       SET value = jsonb_build_object('auto_payout', true) || COALESCE(system_settings.value, '{}'::jsonb)
       WHERE system_settings.value->'auto_payout' IS NULL;
+
+      -- Migrate legacy 1h auto_gram_broadcast schedule to proper 2h delay & reset rotating template index to new templates
+      UPDATE system_settings
+      SET value = COALESCE(value, '{}'::jsonb) || jsonb_build_object(
+        'intervalHours', 2,
+        'scheduleVersion', 2,
+        'templateIndex', 0,
+        'nextRunAt', CASE
+          WHEN (value->>'lastRunAt') IS NOT NULL AND (value->>'lastRunAt') ~ '^[0-9]+$'
+          THEN ((value->>'lastRunAt')::bigint + 7200000)
+          ELSE (EXTRACT(EPOCH FROM NOW())::bigint * 1000 + 7200000)
+        END
+      )
+      WHERE key = 'auto_gram_broadcast'
+        AND ((value->>'scheduleVersion') IS NULL OR (value->>'scheduleVersion')::int < 2);
     `;
 
     await client.query(initScript);

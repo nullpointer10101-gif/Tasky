@@ -6,7 +6,7 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const TelegramBot = require('node-telegram-bot-api');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
-const { getAutoGramSettings, saveAutoGramSettings } = require('../services/autoGramBroadcastService');
+const { DEFAULT_INTERVAL_HOURS, getAutoGramSettings, saveAutoGramSettings, TEMPLATES: BROADCAST_TEMPLATES } = require('../services/autoGramBroadcastService');
 
 function getActiveTelegramBot() {
   // Prefer the existing bot instance (already initialized with polling on Render)
@@ -2234,7 +2234,7 @@ router.get('/broadcast/gram-reminder-status', (req, res) => {
 router.get('/broadcast/auto-gram-status', async (req, res) => {
   try {
     const settings = await getAutoGramSettings();
-    res.json(settings);
+    res.json({ ...settings, templates: BROADCAST_TEMPLATES });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2242,21 +2242,33 @@ router.get('/broadcast/auto-gram-status', async (req, res) => {
 
 router.post('/broadcast/toggle-auto-gram', async (req, res) => {
   try {
-    const { enabled, templateIndex } = req.body;
+    const { enabled, templateIndex, intervalHours, targetAudience } = req.body;
     const settings = await getAutoGramSettings();
-    
+
+    const prevInterval = Number(settings.intervalHours || DEFAULT_INTERVAL_HOURS);
+    const parsedHours = intervalHours !== undefined ? Math.max(2, parseInt(intervalHours, 10) || DEFAULT_INTERVAL_HOURS) : prevInterval;
+    const intervalMs = parsedHours * 60 * 60 * 1000;
+
     settings.enabled = Boolean(enabled);
+    settings.intervalHours = parsedHours;
+    settings.scheduleVersion = 2;
+    if (targetAudience === 'all' || targetAudience === 'non_claimants') {
+      settings.targetAudience = targetAudience;
+    }
     if (typeof templateIndex !== 'undefined') {
-      settings.templateIndex = parseInt(templateIndex, 10) || 0;
+      settings.templateIndex = (parseInt(templateIndex, 10) || 0) % BROADCAST_TEMPLATES.length;
     }
-    
-    // If enabling and nextRunAt is missing or in the past, schedule first run 1 hour from now (or immediately)
-    if (settings.enabled && (!settings.nextRunAt || settings.nextRunAt < Date.now())) {
-      settings.nextRunAt = Date.now() + 60 * 60 * 1000;
+
+    // Recompute nextRunAt cleanly on enable or when delay interval changes
+    if (settings.enabled && (!settings.nextRunAt || settings.nextRunAt < Date.now() || parsedHours !== prevInterval)) {
+      const baseTime = settings.lastRunAt && (settings.lastRunAt + intervalMs > Date.now())
+        ? settings.lastRunAt
+        : Date.now();
+      settings.nextRunAt = baseTime + intervalMs;
     }
-    
+
     await saveAutoGramSettings(settings);
-    res.json({ success: true, settings });
+    res.json({ success: true, settings: { ...settings, templates: BROADCAST_TEMPLATES } });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2626,34 +2638,11 @@ router.post('/broadcast/gram-reminder', async (req, res) => {
   const { target, templateIndex } = req.body;
 
   if (global.gramReminderBroadcast && global.gramReminderBroadcast.status === 'running') {
-    return res.status(400).json({ error: 'Another Gram reminder broadcast is currently in progress.' });
+    return res.status(400).json({ error: 'Another campaign broadcast is currently in progress.' });
   }
 
-  const idx = parseInt(templateIndex, 10) || 0;
-  const templates = [
-    {
-      text: `⚠️ <b>You have not claimed your daily GRAM reward yet!</b>\n\nGo complete your 50 daily ads now and claim your <b>0.02 GRAM</b> reward directly to your TON wallet!\n\n💎 <b>Claim your GRAM now:</b>`,
-      button: "🎁 Claim GRAM 🚀"
-    },
-    {
-      text: `🔥 <b>Free GRAM waiting to be claimed!</b>\n\nDon't miss out on your daily yield. Watch your 50 short ads now and unlock <b>0.02 GRAM</b> paid instantly to your wallet!\n\n⚡️ <b>Get your free GRAM tokens here:</b>`,
-      button: "💎 Claim Free GRAM 🚀"
-    },
-    {
-      text: `🚀 <b>Ad slots refreshed! Ready for GRAM?</b>\n\nWatch 50 ads inside the Tasky Mini App to grab your daily <b>0.02 GRAM</b> reward. Fast, easy, and direct to your TON wallet.\n\n👉 <b>Click below to start:</b>`,
-      button: "📲 Watch & Earn GRAM 🎁"
-    },
-    {
-      text: `🚨 <b>URGENT: Gram rewards are filling up fast!</b>\n\nDaily cap is reaching limit. Finish your 50 ads right now and secure your <b>0.02 GRAM</b> direct payout before it resets!\n\n💰 <b>Secure your payout here:</b>`,
-      button: "⚡️ Secure My GRAM Now 💵"
-    },
-    {
-      text: `🏆 <b>Boost your Tasky status with free GRAM!</b>\n\nDaily active miners are already claiming. Watch your 50 ads to unlock <b>0.02 GRAM</b> and increase your daily rank!\n\n💎 <b>Claim & Rank Up:</b>`,
-      button: "🚀 Claim My Daily Yield 🏆"
-    }
-  ];
-
-  const selectedTemplate = templates[idx] || templates[0];
+  const idx = (parseInt(templateIndex, 10) || 0) % BROADCAST_TEMPLATES.length;
+  const selectedTemplate = BROADCAST_TEMPLATES[idx] || BROADCAST_TEMPLATES[0];
   const text = selectedTemplate.text;
   const buttonText = selectedTemplate.button;
 
@@ -2665,7 +2654,7 @@ router.post('/broadcast/gram-reminder', async (req, res) => {
     let targets = [];
     if (target === 'admin') {
       targets = adminIds;
-    } else {
+    } else if (target === 'non_claimants') {
       const query = `
         SELECT telegram_id FROM users 
         WHERE is_banned = false 
@@ -2678,6 +2667,9 @@ router.post('/broadcast/gram-reminder', async (req, res) => {
           )
       `;
       const usersRes = await pool.query(query);
+      targets = usersRes.rows.map(r => r.telegram_id);
+    } else {
+      const usersRes = await pool.query('SELECT telegram_id FROM users WHERE is_banned = false AND telegram_id IS NOT NULL');
       targets = usersRes.rows.map(r => r.telegram_id);
     }
 
