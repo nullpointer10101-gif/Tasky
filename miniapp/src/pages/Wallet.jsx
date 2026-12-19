@@ -10,7 +10,7 @@ import {
 import Card from '../components/Card';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
-import { getSwapRates, requestSwap, getSwapHistory, saveWalletAddress, getWithdrawalSettings, notifyUsdtUnlock, watchWithdrawalAd, getGramCurrencyBalance, requestGramWithdrawal, verifyGramSuffix, autoVerifyDeposit } from '../api';
+import { getSwapRates, requestSwap, getSwapHistory, saveWalletAddress, getWithdrawalSettings, notifyUsdtUnlock, watchWithdrawalAd, getGramCurrencyBalance, requestGramWithdrawal, verifyGramSuffix, autoVerifyDeposit, getDogsStatus, requestDogsWithdrawal } from '../api';
 import triggerConfetti from '../confetti';
 import { useToast } from '../App';
 import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
@@ -45,6 +45,66 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [suffixOk, setSuffixOk] = useState(false);
   const [suffixChecking, setSuffixChecking] = useState(false);
   const [suffixCopied, setSuffixCopied] = useState(false);
+
+  // ── DOGS CURRENCY WITHDRAWAL STATE (Min 50 DOGS) ──
+  const [dogsInfo, setDogsInfo] = useState(null);
+  const [withdrawDogsAmount, setWithdrawDogsAmount] = useState('');
+  const [withdrawDogsWallet, setWithdrawDogsWallet] = useState('');
+  const [isWithdrawingDogs, setIsWithdrawingDogs] = useState(false);
+
+  const fetchDogsData = async () => {
+    try {
+      const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+      if (!tid) return;
+      const { data } = await getDogsStatus(tid);
+      if (data) {
+        setDogsInfo(data);
+        setWithdrawDogsWallet(curr => curr || data.wallet_address || tonAddressRaw || user?.gram_wallet_address || user?.wallet_address || '');
+      }
+    } catch (_) {}
+  };
+
+  const handleWithdrawDogs = async () => {
+    const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+    if (!tid) return showToast('Telegram user ID required', 'error');
+
+    const minWalletDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 50);
+    const availDogs = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
+    const amt = parseFloat(withdrawDogsAmount);
+
+    if (!amt || amt < minWalletDogs) {
+      return showToast(`Minimum DOGS withdrawal is ${minWalletDogs} DOGS`, 'error');
+    }
+    if (amt > availDogs) {
+      return showToast(`Insufficient DOGS balance (${availDogs.toFixed(0)} DOGS available)`, 'error');
+    }
+    if (dogsInfo?.has_pending_withdrawal) {
+      return showToast('You already have a DOGS withdrawal in progress.', 'info');
+    }
+
+    const targetWallet = (withdrawDogsWallet || tonAddressRaw || dogsInfo?.wallet_address || user?.gram_wallet_address || user?.wallet_address || '').trim();
+    if (!targetWallet || targetWallet.length < 10) {
+      return showToast('Please enter or connect your TON wallet address first.', 'error');
+    }
+
+    setIsWithdrawingDogs(true);
+    try {
+      const { data, error } = await requestDogsWithdrawal(tid, amt, targetWallet, 'wallet');
+      if (error) {
+        showToast(error, 'error');
+      } else if (data?.success) {
+        showToast(data.message || `⚡ Sending ${amt} DOGS to your TON wallet!`, 'success');
+        triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        setWithdrawDogsAmount('');
+        await fetchDogsData();
+        refreshUser?.();
+      }
+    } catch (_) {
+      showToast('Failed to submit DOGS withdrawal', 'error');
+    } finally {
+      setIsWithdrawingDogs(false);
+    }
+  };
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -198,7 +258,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
       } else if (activeTab === 'withdraw') {
         const { data } = await getWithdrawalSettings();
         if (data) setWithdrawalSettings(data);
-        await fetchGramData();
+        await Promise.all([fetchGramData(), fetchDogsData()]);
       } else {
         const { data } = await getSwapHistory(user?.telegram_id || '123456');
         if (data) setHistory(data);
@@ -503,6 +563,117 @@ export default function Wallet({ user, refreshUser, navigate }) {
                 </div>
               )}
             </div>
+
+            {/* ── 2. DOGS CURRENCY CASHOUT CARD (Second Method - Min 50 DOGS) ── */}
+            {(() => {
+              const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
+              const minDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 50);
+              const dogsHistory = dogsInfo?.withdrawals || [];
+              return (
+                <div className="p-5 rounded-3xl relative overflow-hidden bg-gradient-to-br from-amber-950/40 via-[#1b1230] to-[#0c081c] border border-amber-400/40 shadow-[0_0_30px_rgba(251,191,36,0.08)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-base">
+                        🦴
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">Second Method • Auto TON</p>
+                        <h3 className="text-sm font-black text-white">DOGS Currency</h3>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-[9px] font-black uppercase text-white/40">Available</p>
+                      <p className="text-base font-black text-amber-300">
+                        {dogsAvail.toFixed(0)} <span className="text-[10px] text-amber-300/70">DOGS</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={minDogs}
+                        step="1"
+                        value={withdrawDogsAmount}
+                        onChange={(e) => setWithdrawDogsAmount(e.target.value)}
+                        placeholder={`Min ${minDogs} DOGS`}
+                        className="flex-1 bg-black/40 border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-sm font-bold placeholder-white/25 focus:outline-none focus:border-amber-400/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setWithdrawDogsAmount(String(Math.floor(dogsAvail)))}
+                        className="px-3.5 py-2.5 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs font-black hover:bg-amber-400/25 active:scale-95 transition-all"
+                      >
+                        MAX
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={withdrawDogsWallet}
+                      onChange={(e) => setWithdrawDogsWallet(e.target.value)}
+                      placeholder="TON Wallet Address (UQ... / EQ...)"
+                      className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white font-mono placeholder-white/25 focus:outline-none focus:border-amber-400/60"
+                    />
+
+                    <div className="flex justify-between items-center text-[10px] font-bold text-amber-300/75 px-1">
+                      <span>Min Withdraw: {minDogs} DOGS</span>
+                      <span>⚡ Automatic Jetton Payout</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleWithdrawDogs}
+                      disabled={isWithdrawingDogs || dogsInfo?.has_pending_withdrawal || !withdrawDogsAmount || parseFloat(withdrawDogsAmount) < minDogs}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400 text-black font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-40 disabled:active:scale-100 shadow-[0_0_20px_rgba(251,191,36,0.2)]"
+                    >
+                      {isWithdrawingDogs ? (
+                        <><Loader2 size={16} className="animate-spin" /> Processing...</>
+                      ) : dogsInfo?.has_pending_withdrawal ? (
+                        <><Clock size={16} /> DOGS Payout In Progress</>
+                      ) : (
+                        <><ArrowUpRight size={16} /> Withdraw DOGS to TON Wallet</>
+                      )}
+                    </button>
+                  </div>
+
+                  {dogsHistory.length > 0 && (
+                    <div className="mt-3.5 space-y-1.5 border-t border-white/5 pt-3">
+                      <p className="text-[9.5px] font-black uppercase tracking-widest text-white/30">Recent DOGS Withdrawals</p>
+                      {dogsHistory.slice(0, 3).map(w => (
+                        <div
+                          key={w.id}
+                          className={`flex items-center justify-between p-2 rounded-xl text-xs border ${
+                            w.status === 'approved' ? 'bg-emerald-500/10 border-emerald-500/20' :
+                            w.status === 'rejected' ? 'bg-red-500/10 border-red-500/20' :
+                            'bg-amber-500/10 border-amber-500/20'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-amber-300">{parseFloat(w.dogs_amount).toFixed(0)} DOGS</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-white/60 capitalize">{w.status === 'approved' ? 'paid' : w.status}</span>
+                            {w.tx_hash && (
+                              <a
+                                href={w.tx_hash.startsWith('http') ? w.tx_hash : `https://tonviewer.com/transaction/${w.tx_hash}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-cyan-300"
+                              >
+                                <ExternalLink size={12} />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* ── 2. TASKY ON-CHAIN TOKEN ROADMAP ── */}
             <div className="w-full bg-surface border border-border rounded-3xl p-5 space-y-4 text-left shadow-sm">

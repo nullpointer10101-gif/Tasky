@@ -151,7 +151,7 @@ const withMock = (mockValue, fn) => async (...args) => {
 
 export const registerUser   = withMock(() => ({ id: 1, balance: '28460', ...mockData.getUser }), (body) => () => api.post('/api/users/register', body))
 export const getUser        = withMock(() => ({ ...mockData.getUser }), (id) => () => api.get(`/api/users/${id}?_t=${Date.now()}`))
-export const checkin        = withMock({ bonus_earned: 100, streak_days: 14 }, (telegram_id) => () => api.post('/api/users/checkin', { telegram_id }))
+export const checkin        = withMock({ bonus_earned: 10, currency: 'DOGS', new_streak: 3 }, (telegram_id) => () => api.post('/api/users/checkin', { telegram_id }))
 export const playSpin       = withMock(() => {
   mockData.getUser.spins_used_today = (mockData.getUser.spins_used_today || 0) + 1;
   mockData.getUser.spins_available = Math.max(0, mockData.getUser.spins_available - 1);
@@ -416,13 +416,14 @@ export const recordCampaignAd = withMock(
   (telegram_id, provider = 'gigapub', session_token = null) => () => api.post('/api/campaign/watch-ad', { telegram_id, provider, session_token })
 )
 
-// --- DOGS REFERRAL CAMPAIGN ---
+// --- DOGS REFERRAL CAMPAIGN & WALLET WITHDRAWAL ---
 export const getDogsStatus = withMock(
   {
     active: true,
     auto_payout: true,
     reward_per_referral: 100,
     min_withdrawal: 300,
+    wallet_min_withdrawal: 50,
     dogs_balance: 0,
     dogs_earned_total: 0,
     dogs_referrals_count: 0,
@@ -438,6 +439,6 @@ export const getDogsStatus = withMock(
 
 export const requestDogsWithdrawal = withMock(
   { success: true, auto_payout_started: true, message: 'DOGS withdrawal submitted!' },
-  (telegram_id, dogs_amount, wallet_address) => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address, claim_source: 'campaign' })
+  (telegram_id, dogs_amount, wallet_address, claim_source = 'campaign') => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address, claim_source })
 )
 

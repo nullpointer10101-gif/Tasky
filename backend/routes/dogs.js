@@ -11,6 +11,7 @@ const DEFAULT_DOGS_SETTINGS = {
   auto_payout: true,
   reward_per_referral: 100,
   min_withdrawal: 300,
+  wallet_min_withdrawal: 50,
   jetton_master: DOGS_JETTON_MASTER
 };
 
@@ -80,6 +81,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       auto_payout: settings.auto_payout !== false,
       reward_per_referral: Number(settings.reward_per_referral ?? 100),
       min_withdrawal: Number(settings.min_withdrawal ?? 300),
+      wallet_min_withdrawal: Number(settings.wallet_min_withdrawal ?? 50),
       jetton_master: settings.jetton_master || DOGS_JETTON_MASTER,
       dogs_balance: dogsBalance,
       dogs_earned_total: totalEarnedDogs,
@@ -103,8 +105,8 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
 publicRouter.post('/withdraw', async (req, res) => {
   const { telegram_id, dogs_amount, wallet_address, claim_source } = req.body;
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
-  if (claim_source !== 'campaign') {
-    return res.status(403).json({ error: 'DOGS withdrawals must be placed inside the DOGS Campaign popup.' });
+  if (claim_source !== 'campaign' && claim_source !== 'wallet') {
+    return res.status(403).json({ error: 'Invalid DOGS withdrawal source.' });
   }
 
   const tidStr = String(telegram_id);
@@ -115,10 +117,12 @@ publicRouter.post('/withdraw', async (req, res) => {
     const settings = await getDogsCampaignSettings(client);
     if (settings.active === false) {
       await client.query('ROLLBACK');
-      return res.status(403).json({ error: 'DOGS campaign withdrawals are temporarily paused.' });
+      return res.status(403).json({ error: 'DOGS withdrawals are temporarily paused.' });
     }
 
-    const minWithdraw = Number(settings.min_withdrawal ?? 300);
+    const minWithdraw = claim_source === 'wallet'
+      ? Number(settings.wallet_min_withdrawal ?? 50)
+      : Number(settings.min_withdrawal ?? 300);
     const userRes = await client.query(
       'SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
       [tidStr]
@@ -286,6 +290,7 @@ adminRouter.post('/settings', async (req, res) => {
       auto_payout: req.body.auto_payout !== undefined ? Boolean(req.body.auto_payout) : (current.auto_payout !== false),
       reward_per_referral: req.body.reward_per_referral !== undefined ? Math.max(1, Number(req.body.reward_per_referral)) : current.reward_per_referral,
       min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
+      wallet_min_withdrawal: req.body.wallet_min_withdrawal !== undefined ? Math.max(1, Number(req.body.wallet_min_withdrawal)) : (current.wallet_min_withdrawal ?? 50),
     };
 
     await pool.query(

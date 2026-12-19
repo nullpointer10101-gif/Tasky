@@ -293,31 +293,35 @@ router.post('/checkin', async (req, res) => {
         }
         
         let newStreak = user.streak_days || 0;
-        // If they checked in less than 48 hours ago, increment streak. Else reset to 1.
+        // If they checked in less than 48 hours ago, increment streak continuously. Else reset to 1.
         if (lastCheckin && (now.getTime() - lastCheckin.getTime() < 2 * TWENTY_FOUR_HOURS)) {
             newStreak = newStreak + 1;
         } else {
             newStreak = 1;
         }
-        
-        let reward = 30;
-        if (newStreak % 30 === 0) reward = 500;
-        else if (newStreak % 14 === 0) reward = 200;
-        else if (newStreak % 7 === 0) reward = 100;
 
-        await client.query(`
+        // 7-Day Continuous DOGS Rewards: Day 1..7 -> 5, 7, 10, 12, 16, 20, 30 DOGS (100 DOGS per 7-day cycle)
+        const DOGS_CHECKIN_REWARDS = [5, 7, 10, 12, 16, 20, 30];
+        const dayIndex = (newStreak - 1) % 7;
+        const rewardDogs = DOGS_CHECKIN_REWARDS[dayIndex];
+
+        const updUser = await client.query(`
             UPDATE users 
-            SET balance = balance + $1, streak_days = $2, last_checkin = NOW()
+            SET dogs_balance = COALESCE(dogs_balance, 0) + $1, streak_days = $2, last_checkin = NOW()
             WHERE telegram_id::text = $3
-        `, [reward, newStreak, tidStr]);
-        
+            RETURNING dogs_balance, balance
+        `, [rewardDogs, newStreak, tidStr]);
+
         await client.query('COMMIT');
-        
-        // Recalculate tier instantly now that balance changed
-        await recalculateTier(tidStr);
-        
-        const newBalance = parseFloat(user.balance) + reward;
-        res.json({ bonus_earned: reward, new_streak: newStreak, new_balance: newBalance });
+
+        const newDogsBalance = parseFloat(updUser.rows[0]?.dogs_balance ?? ((parseFloat(user.dogs_balance || 0)) + rewardDogs));
+        res.json({
+            bonus_earned: rewardDogs,
+            currency: 'DOGS',
+            day_in_cycle: dayIndex + 1,
+            new_streak: newStreak,
+            new_dogs_balance: newDogsBalance
+        });
     } catch (err) {
         await client.query('ROLLBACK');
         console.error(err);

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Bell, Wallet, Trophy, CheckCircle2, Users, Info, Zap, ChevronRight, Star, ShieldCheck, Rocket, Sparkles } from 'lucide-react';
 import DopamineBalanceTicker from '../components/DopamineBalanceTicker';
 import StreakFlameBadge from '../components/StreakFlameBadge';
+import DailyCheckin from '../components/DailyCheckin';
 import WelcomeBackModal from '../components/WelcomeBackModal';
 import SwapProgressCard from '../components/SwapProgressCard';
 import TokenListingModal from '../components/TokenListingModal';
@@ -167,6 +168,9 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }
         />
       </motion.div>
 
+      {/* 7-Day Continuous DOGS Daily Check-In */}
+      <DailyCheckin user={user} refreshUser={refreshUser} />
+
       {/* Hero Balance Card */}
       <motion.div  className="relative group perspective-1000">
         <motion.div 
@@ -179,6 +183,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }
           <DopamineBalanceTicker 
             balance={user.balance} 
             gramBalance={user.gram_balance}
+            dogsBalance={user.dogs_balance}
             speedPerHour={miningSpeed} 
             usdtRate={taskyPerUsdt} 
           />
@@ -344,8 +349,8 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign }
             <div className="flex gap-4 items-start">
               <div className="w-8 h-8 rounded-lg bg-surface-soft flex items-center justify-center shrink-0 border border-border font-black text-sm text-ink-soft">2</div>
               <div>
-                <h4 className="text-sm font-black text-ink mb-0.5">Daily Check-in</h4>
-                <p className="text-[13px] text-ink-soft leading-snug">Log in every day to claim bonuses up to <strong className="text-indigo-500 dark:text-indigo-400">500 TASKY</strong> on milestones.</p>
+                <h4 className="text-sm font-black text-ink mb-0.5">7-Day DOGS Check-in</h4>
+                <p className="text-[13px] text-ink-soft leading-snug">Check in 7 days continuously to earn up to <strong className="text-amber-400">100 DOGS</strong>! Withdraw from 50 DOGS.</p>
               </div>
             </div>
 

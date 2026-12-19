@@ -12,6 +12,7 @@ export default function DogsCampaign() {
 
   const [rewardInput, setRewardInput] = useState(100);
   const [minWithdrawInput, setMinWithdrawInput] = useState(300);
+  const [walletMinWithdrawInput, setWalletMinWithdrawInput] = useState(50);
   const [activeInput, setActiveInput] = useState(true);
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
   const [copiedWallet, setCopiedWallet] = useState(false);
@@ -24,6 +25,7 @@ export default function DogsCampaign() {
       if (res.data?.settings) {
         setRewardInput(res.data.settings.reward_per_referral ?? 100);
         setMinWithdrawInput(res.data.settings.min_withdrawal ?? 300);
+        setWalletMinWithdrawInput(res.data.settings.wallet_min_withdrawal ?? 50);
         setActiveInput(res.data.settings.active !== false);
         setAutoPayoutInput(res.data.settings.auto_payout !== false);
       }
@@ -45,7 +47,8 @@ export default function DogsCampaign() {
         active: activeInput,
         auto_payout: autoPayoutInput,
         reward_per_referral: Number(rewardInput),
-        min_withdrawal: Number(minWithdrawInput)
+        min_withdrawal: Number(minWithdrawInput),
+        wallet_min_withdrawal: Number(walletMinWithdrawInput)
       });
       toast.success('DOGS campaign settings updated');
       fetchOverview();
@@ -208,7 +211,7 @@ export default function DogsCampaign() {
             </label>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
           <div>
             <label className="block text-[11px] font-bold text-ink-soft mb-1">DOGS per Valid Referral</label>
             <input
@@ -219,11 +222,20 @@ export default function DogsCampaign() {
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-ink-soft mb-1">Min Withdrawal (DOGS)</label>
+            <label className="block text-[11px] font-bold text-ink-soft mb-1">Campaign Min Withdraw (DOGS)</label>
             <input
               type="number"
               value={minWithdrawInput}
               onChange={e => setMinWithdrawInput(e.target.value)}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-ink font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-ink-soft mb-1">Wallet Min Withdraw (DOGS)</label>
+            <input
+              type="number"
+              value={walletMinWithdrawInput}
+              onChange={e => setWalletMinWithdrawInput(e.target.value)}
               className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-ink font-bold"
             />
           </div>
