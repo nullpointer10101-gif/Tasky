@@ -8,13 +8,14 @@ export default function PromoCodes() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [processing, setProcessing] = useState(null);
-  const [autoDrop, setAutoDrop] = useState({ enabled: true, minTasky: 1000, maxTasky: 10000, maxUses: 500 });
+  const [autoDrop, setAutoDrop] = useState({ enabled: true, dogsAmount: 50, maxUses: 500 });
   const [autoSaving, setAutoSaving] = useState(false);
   const [droppingNow, setDroppingNow] = useState(false);
 
   const [newPromo, setNewPromo] = useState({
     code: '',
-    reward_amount: 1000,
+    reward_dogs: 50,
+    reward_amount: 0,
     reward_gram: 0,
     max_uses: 100,
     expires_at: '',
@@ -50,8 +51,7 @@ export default function PromoCodes() {
     try {
       const { data } = await api.post('/promos/auto-drop-settings', {
         enabled: next.enabled,
-        minTasky: Number(next.minTasky),
-        maxTasky: Number(next.maxTasky),
+        dogsAmount: Number(next.dogsAmount ?? 50),
         maxUses: Number(next.maxUses)
       });
       if (data?.settings) {
@@ -66,13 +66,17 @@ export default function PromoCodes() {
   };
 
   const handleDropNow = async () => {
-    if (!window.confirm('Generate a random 1,000–10,000 TASKY code and send it to @Tasky_Official & @TaskyOfficialCommunity right now?')) return;
+    const dogsAmt = Number(autoDrop.dogsAmount ?? 50);
+    if (!window.confirm(`Generate a ${dogsAmt} DOGS code and send it to @Tasky_Official & @TaskyOfficialCommunity right now?`)) return;
     setDroppingNow(true);
     try {
       const { data } = await api.post('/promos/auto-drop-now');
       if (data?.promo) {
         setAutoDrop(data.settings || autoDrop);
-        toast.success(`Dropped ${data.promo.code} (${Number(data.promo.reward_amount).toLocaleString()} TASKY)!`);
+        const rewardLabel = Number(data.promo.reward_dogs || 0) > 0
+          ? `${data.promo.reward_dogs} DOGS`
+          : `${Number(data.promo.reward_amount).toLocaleString()} TASKY`;
+        toast.success(`Dropped ${data.promo.code} (${rewardLabel})!`);
         fetchPromos();
       }
     } catch (e) {
@@ -88,12 +92,12 @@ export default function PromoCodes() {
       toast.error('Promo code is required');
       return;
     }
-    if (newPromo.reward_amount < 0 || newPromo.reward_gram < 0) {
+    if (newPromo.reward_dogs < 0 || newPromo.reward_amount < 0 || newPromo.reward_gram < 0) {
       toast.error('Rewards cannot be negative');
       return;
     }
-    if (newPromo.reward_amount === 0 && newPromo.reward_gram === 0) {
-      toast.error('At least one reward (TASKY or GRAM) must be greater than 0');
+    if ((newPromo.reward_dogs || 0) === 0 && newPromo.reward_amount === 0 && newPromo.reward_gram === 0) {
+      toast.error('At least one reward (DOGS, TASKY, or GRAM) must be greater than 0');
       return;
     }
     if (newPromo.max_uses <= 0) {
@@ -111,7 +115,7 @@ export default function PromoCodes() {
       await api.post('/promos', payload);
       toast.success('Promo code created successfully!');
       setShowCreateModal(false);
-      setNewPromo({ code: '', reward_amount: 1000, reward_gram: 0, max_uses: 100, expires_at: '', require_ref: false });
+      setNewPromo({ code: '', reward_dogs: 50, reward_amount: 0, reward_gram: 0, max_uses: 100, expires_at: '', require_ref: false });
       fetchPromos();
     } catch (e) {
       toast.error(e.response?.data?.error || 'Failed to create promo code');
@@ -186,7 +190,7 @@ export default function PromoCodes() {
                 </span>
               </div>
               <p className="text-xs text-ink-soft mt-0.5">
-                Auto-generates TASKY-only code (1K–10K TASKY) daily &rarr; posts to <b>@Tasky_Official</b> &amp; <b>@TaskyOfficialCommunity</b>.
+                Auto-generates permanent <b>{autoDrop.dogsAmount ?? 50} DOGS 🦴</b> code daily &rarr; posts to <b>@Tasky_Official</b> &amp; <b>@TaskyOfficialCommunity</b>.
               </p>
             </div>
           </div>
@@ -215,29 +219,16 @@ export default function PromoCodes() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Min TASKY (1,000+)</label>
+            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Daily DOGS Reward (Permanent)</label>
             <input
               type="number"
-              min="1000"
-              max="10000"
-              step="100"
-              value={autoDrop.minTasky}
-              onChange={e => setAutoDrop({ ...autoDrop, minTasky: Number(e.target.value) })}
-              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-ink-soft uppercase mb-1">Max TASKY (10,000 max)</label>
-            <input
-              type="number"
-              min="1000"
-              max="10000"
-              step="100"
-              value={autoDrop.maxTasky}
-              onChange={e => setAutoDrop({ ...autoDrop, maxTasky: Number(e.target.value) })}
-              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
+              min="1"
+              step="1"
+              value={autoDrop.dogsAmount ?? 50}
+              onChange={e => setAutoDrop({ ...autoDrop, dogsAmount: Number(e.target.value) })}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-emerald-400"
             />
           </div>
           <div>
@@ -264,7 +255,11 @@ export default function PromoCodes() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-black/25 rounded-xl px-3.5 py-2 border border-white/5 text-ink-soft">
             <span>
               Last Auto Code: <b className="text-amber-300 font-mono">{autoDrop.lastCode || 'Pending 1st Drop'}</b>
-              {autoDrop.lastRewardTasky ? ` (${Number(autoDrop.lastRewardTasky).toLocaleString()} TASKY)` : ''}
+              {autoDrop.lastRewardDogs
+                ? ` (${autoDrop.lastRewardDogs} DOGS 🦴)`
+                : autoDrop.lastRewardTasky
+                ? ` (${Number(autoDrop.lastRewardTasky).toLocaleString()} TASKY)`
+                : ''}
             </span>
             <span>
               Next Auto Drop: <b className="text-ink">{autoDrop.nextRunAt ? new Date(autoDrop.nextRunAt).toLocaleString() : 'Within 1 min of server start'}</b>
@@ -301,8 +296,11 @@ export default function PromoCodes() {
                   <p className="text-sm text-ink-soft flex items-center justify-between">
                     <span>Reward:</span> 
                     <span className="font-bold text-ink">
-                      {Number(promo.reward_amount).toLocaleString()} TASKY
-                      {parseFloat(promo.reward_gram || 0) > 0 && ` + ${promo.reward_gram} GRAM`}
+                      {[
+                        parseFloat(promo.reward_dogs || 0) > 0 ? `${parseFloat(promo.reward_dogs)} DOGS 🦴` : null,
+                        parseFloat(promo.reward_amount || 0) > 0 ? `${Number(promo.reward_amount).toLocaleString()} TASKY` : null,
+                        parseFloat(promo.reward_gram || 0) > 0 ? `${promo.reward_gram} GRAM` : null
+                      ].filter(Boolean).join(' + ') || '0 DOGS'}
                     </span>
                   </p>
                   <p className="text-sm text-ink-soft flex items-center justify-between">
@@ -368,7 +366,17 @@ export default function PromoCodes() {
                 />
               </div>
               
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-ink-soft mb-1.5 uppercase tracking-wider">DOGS 🦴</label>
+                  <input 
+                    type="number"
+                    min="0"
+                    value={newPromo.reward_dogs}
+                    onChange={e => setNewPromo({...newPromo, reward_dogs: Number(e.target.value)})}
+                    className="w-full bg-surface-soft border border-border rounded-xl px-3 py-2.5 text-emerald-400 font-bold focus:outline-none focus:border-emerald-500 transition-colors"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-ink-soft mb-1.5 uppercase tracking-wider">TASKY</label>
                   <input 

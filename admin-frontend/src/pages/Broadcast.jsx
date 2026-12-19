@@ -143,8 +143,8 @@ export default function Broadcast() {
       text: `💎 <b>0.02 GRAM DAILY QUEST READY</b>\n\n• Watch <b>50 quick ads</b> today\n• Auto-payout <b>0.02 GRAM</b> straight to TON ⚡\n\n👇 Complete your daily quest on @TaskyAppbot:`
     },
     {
-      label: '5. 🎁 Daily Bounty Code (1K–10K TASKY)',
-      text: `🎁 <b>DAILY BOUNTY CODE DROPS!</b>\n\nFresh <b>1,000 – 10,000 TASKY</b> redeem codes drop daily in @Tasky_Official & @TaskyOfficialCommunity 🔥\n\n👇 Tap Home ➔ Redeem Bounty Code to claim:`
+      label: '5. 🎁 Daily 50 DOGS Bounty Code',
+      text: `🎁 <b>DAILY 50 DOGS CODE DROPS!</b>\n\nFresh <b>50 DOGS 🦴</b> redeem code drops daily in @Tasky_Official & @TaskyOfficialCommunity 🔥\n\n👇 Tap Home ➔ Redeem Bounty Code to claim:`
     },
     {
       label: '6. 🔥 3 Friends = 300 DOGS On-Chain',

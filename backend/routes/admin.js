@@ -1878,13 +1878,13 @@ router.get('/promos/auto-drop-settings', async (req, res) => {
 router.post('/promos/auto-drop-settings', async (req, res) => {
   try {
     const current = await getAutoPromoSettings();
-    const minT = req.body.minTasky !== undefined ? Math.max(1000, Math.min(10000, parseInt(req.body.minTasky, 10) || 1000)) : current.minTasky;
-    const maxT = req.body.maxTasky !== undefined ? Math.max(minT, Math.min(10000, parseInt(req.body.maxTasky, 10) || 10000)) : Math.max(minT, current.maxTasky);
+    const dogsAmt = req.body.dogsAmount !== undefined ? Math.max(1, Number(req.body.dogsAmount) || 50) : (current.dogsAmount ?? 50);
     const updated = {
       ...current,
       enabled: req.body.enabled !== undefined ? Boolean(req.body.enabled) : current.enabled,
-      minTasky: minT,
-      maxTasky: maxT,
+      dogsAmount: dogsAmt,
+      minTasky: 0,
+      maxTasky: 0,
       maxUses: req.body.maxUses !== undefined ? Math.max(1, parseInt(req.body.maxUses, 10) || 500) : current.maxUses
     };
     if (updated.enabled && (!updated.nextRunAt || updated.nextRunAt < Date.now())) {
@@ -1905,7 +1905,8 @@ router.post('/promos/auto-drop-now', async (req, res) => {
       const updated = {
         ...settings,
         lastCode: result.promo.code,
-        lastRewardTasky: Number(result.promo.reward_amount),
+        lastRewardDogs: Number(result.promo.reward_dogs || 50),
+        lastRewardTasky: Number(result.promo.reward_amount || 0),
         lastRunAt: Date.now()
       };
       await saveAutoPromoSettings(updated);
@@ -1923,7 +1924,7 @@ router.post('/promos/rebroadcast-today', async (req, res) => {
     let existingPromo = null;
     if (settings.lastCode) {
       const pRes = await pool.query(
-        'SELECT * FROM promo_codes WHERE code = $1 AND is_active = TRUE LIMIT 1',
+        'SELECT * FROM promo_codes WHERE code = $1 AND is_active = TRUE AND COALESCE(reward_dogs, 0) > 0 LIMIT 1',
         [settings.lastCode]
       );
       if (pRes.rows.length > 0) existingPromo = pRes.rows[0];
@@ -1931,7 +1932,7 @@ router.post('/promos/rebroadcast-today', async (req, res) => {
     if (!existingPromo) {
       const latestRes = await pool.query(
         `SELECT * FROM promo_codes
-         WHERE is_active = TRUE AND COALESCE(reward_gram, 0) = 0 AND reward_amount BETWEEN 1000 AND 10000
+         WHERE is_active = TRUE AND COALESCE(reward_dogs, 0) > 0
          ORDER BY created_at DESC LIMIT 1`
       );
       if (latestRes.rows.length > 0) existingPromo = latestRes.rows[0];
@@ -1943,6 +1944,13 @@ router.post('/promos/rebroadcast-today', async (req, res) => {
       existingPromo
     });
     if (result.promo) {
+      const updated = {
+        ...settings,
+        lastCode: result.promo.code,
+        lastRewardDogs: Number(result.promo.reward_dogs || 50),
+        lastRewardTasky: Number(result.promo.reward_amount || 0)
+      };
+      await saveAutoPromoSettings(updated);
       res.json({ success: true, reused: Boolean(existingPromo), promo: result.promo, delivery: result.delivery });
     } else {
       res.status(500).json({ error: result.error || 'Failed to rebroadcast code' });
@@ -1962,12 +1970,15 @@ router.get('/promos', async (req, res) => {
 });
 
 router.post('/promos', async (req, res) => {
-  const { code, reward_amount, max_uses, expires_at, reward_gram, require_ref } = req.body;
+  const { code, reward_amount, reward_dogs, max_uses, expires_at, reward_gram, require_ref } = req.body;
   try {
+    const dogsVal = reward_dogs != null ? Number(reward_dogs) : 0;
+    const taskyVal = reward_amount != null ? Number(reward_amount) : 0;
+    const gramVal = reward_gram != null ? Number(reward_gram) : 0;
     const result = await pool.query(
-      `INSERT INTO promo_codes (code, reward_amount, max_uses, expires_at, reward_gram, require_ref) 
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [code.toUpperCase(), reward_amount, max_uses, expires_at || null, reward_gram || 0, require_ref === true]
+      `INSERT INTO promo_codes (code, reward_amount, reward_dogs, max_uses, expires_at, reward_gram, require_ref) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [code.toUpperCase(), taskyVal, dogsVal, max_uses, expires_at || null, gramVal, require_ref === true]
     );
     const promo = result.rows[0];
 
@@ -1976,10 +1987,11 @@ router.post('/promos', async (req, res) => {
       try {
         const adminId = '8823265955';
         const STABLE_APP_URL = 'https://tasky-v3.vercel.app';
-        let rewardText = `<b>${promo.reward_amount} TASKY</b>`;
-        if (parseFloat(promo.reward_gram || 0) > 0) {
-          rewardText += ` & <b>${promo.reward_gram} GRAM</b>`;
-        }
+        const parts = [];
+        if (parseFloat(promo.reward_dogs || 0) > 0) parts.push(`<b>${promo.reward_dogs} DOGS 🦴</b>`);
+        if (parseFloat(promo.reward_amount || 0) > 0) parts.push(`<b>${promo.reward_amount} TASKY</b>`);
+        if (parseFloat(promo.reward_gram || 0) > 0) parts.push(`<b>${promo.reward_gram} GRAM 💎</b>`);
+        const rewardText = parts.length > 0 ? parts.join(' & ') : '<b>50 DOGS 🦴</b>';
         let msg = `<b>[BROADCAST PREVIEW]</b>\n\n🎁 <b>New Daily Gift Code!</b>\n\nA new secret code has been dropped!\nUse the code below in the app to instantly claim <b>${rewardText}</b>!\n\n🎟 <b>Code:</b> <code>${promo.code}</code>\n⚡️ <b>Max Uses:</b> ${promo.max_uses}\n\n`;
         if (promo.require_ref) {
           msg += `⚠️ <b>Note:</b> You must invite 1 new user to claim this code!\n\n`;

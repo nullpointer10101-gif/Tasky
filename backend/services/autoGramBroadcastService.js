@@ -88,12 +88,12 @@ const TEMPLATES = [
     button: '💎 Claim 0.02 GRAM'
   },
   {
-    label: '5. 🎁 Daily Bounty Code (1K–10K TASKY)',
+    label: '5. 🎁 Daily 50 DOGS Bounty Code',
     text:
-      `🎁 <b>DAILY BOUNTY CODE DROPS!</b>\n\n` +
-      `Fresh <b>1,000 – 10,000 TASKY</b> redeem codes drop daily in @Tasky_Official & @TaskyOfficialCommunity 🔥\n\n` +
+      `🎁 <b>DAILY 50 DOGS CODE DROPS!</b>\n\n` +
+      `Fresh <b>50 DOGS 🦴</b> redeem code drops daily in @Tasky_Official & @TaskyOfficialCommunity 🔥\n\n` +
       `👇 Tap Home ➔ Redeem Bounty Code to claim:`,
-    button: '🎁 Redeem Bounty Code'
+    button: '🎁 Redeem 50 DOGS'
   },
   {
     label: '6. 🔥 3 Friends = 300 DOGS On-Chain',

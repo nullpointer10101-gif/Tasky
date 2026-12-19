@@ -365,6 +365,7 @@ const initDB = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS gram_balance NUMERIC DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reward_gram NUMERIC DEFAULT 0;
       ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_gram NUMERIC DEFAULT 0;
+      ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS reward_dogs NUMERIC(18, 4) DEFAULT 0;
 
       CREATE TABLE IF NOT EXISTS gram_withdrawals (
         id SERIAL PRIMARY KEY,
@@ -570,7 +571,21 @@ const initDB = async () => {
       ON CONFLICT (key) DO NOTHING;
 
       INSERT INTO system_settings (key, value)
-      VALUES ('auto_promo_drop', '{"enabled": true, "minTasky": 1000, "maxTasky": 10000, "maxUses": 500, "lastRunDate": null, "lastRunAt": null, "nextRunAt": null, "lastCode": null, "lastRewardTasky": null, "runCount": 0}'::jsonb)
+      VALUES ('auto_promo_drop', '{"enabled": true, "dogsAmount": 50, "minTasky": 0, "maxTasky": 0, "maxUses": 500, "lastRunDate": null, "lastRunAt": null, "nextRunAt": null, "lastCode": null, "lastRewardDogs": null, "lastRewardTasky": null, "runCount": 0}'::jsonb)
+      ON CONFLICT (key) DO NOTHING;
+
+      -- One-time migration: switch daily auto redeem codes permanently to 50 DOGS (instead of TASKY)
+      UPDATE system_settings
+      SET value = COALESCE(value, '{}'::jsonb) || jsonb_build_object(
+        'dogsAmount', 50,
+        'minTasky', 0,
+        'maxTasky', 0
+      )
+      WHERE key = 'auto_promo_drop'
+        AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = 'promo_dogs_migration_v1');
+
+      INSERT INTO system_settings (key, value)
+      VALUES ('promo_dogs_migration_v1', '{"done": true}'::jsonb)
       ON CONFLICT (key) DO NOTHING;
 
       -- Migrate legacy 1h auto_gram_broadcast schedule to proper 2h delay & reset rotating template index to new templates

@@ -440,10 +440,17 @@ bot.on('callback_query', async (query) => {
             const { rows } = await pool.query('SELECT telegram_id FROM users WHERE is_banned = FALSE');
             let successCount = 0;
 
-            let rewardText = `<b>${promo.reward_amount} TASKY</b>`;
-            if (parseFloat(promo.reward_gram || 0) > 0) {
-                rewardText += ` & <b>${promo.reward_gram} GRAM</b>`;
+            const rewardParts = [];
+            if (parseFloat(promo.reward_dogs || 0) > 0) {
+                rewardParts.push(`<b>${promo.reward_dogs} DOGS 🦴</b>`);
             }
+            if (parseFloat(promo.reward_amount || 0) > 0) {
+                rewardParts.push(`<b>${promo.reward_amount} TASKY</b>`);
+            }
+            if (parseFloat(promo.reward_gram || 0) > 0) {
+                rewardParts.push(`<b>${promo.reward_gram} GRAM</b>`);
+            }
+            const rewardText = rewardParts.length > 0 ? rewardParts.join(' & ') : '<b>50 DOGS 🦴</b>';
             let broadcastMsg = `🎁 <b>New Daily Gift Code!</b>\n\nUse code <b>${promo.code}</b> in the app to claim <b>${rewardText}</b>!\n\n`;
             if (promo.require_ref) {
                 broadcastMsg += `⚠️ <b>Note:</b> You must invite 1 new user to claim this code!\n\n`;

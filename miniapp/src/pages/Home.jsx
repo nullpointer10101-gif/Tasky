@@ -178,7 +178,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
               </span>
             </div>
             <p className="text-[11px] text-fuchsia-100/80 font-semibold truncate">
-              Paste today&apos;s code for 1,000–10,000 TASKY!
+              Paste today&apos;s code for +50 DOGS 🦴 daily!
             </p>
           </div>
         </div>

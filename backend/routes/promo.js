@@ -91,29 +91,34 @@ router.post('/redeem', async (req, res) => {
       [promo.id]
     );
 
-    // 6. Update user balance (TASKY)
+    // 6. Credit user balances (DOGS, TASKY, GRAM)
+    const dogsReward = parseFloat(promo.reward_dogs || 0);
+    const taskyReward = parseFloat(promo.reward_amount || 0);
+    const gramReward = parseFloat(promo.reward_gram || 0);
+
     await client.query(
-      'UPDATE users SET balance = balance + $1 WHERE telegram_id = $2',
-      [promo.reward_amount, telegram_id]
+      `UPDATE users
+       SET dogs_balance = COALESCE(dogs_balance, 0) + $1,
+           balance = COALESCE(balance, 0) + $2,
+           gram_balance = COALESCE(gram_balance, 0) + $3
+       WHERE telegram_id = $4`,
+      [dogsReward, taskyReward, gramReward, telegram_id]
     );
 
-    // 7. Award GRAM if promo has a gram reward
-    const gramReward = parseFloat(promo.reward_gram || 0);
-    if (gramReward > 0) {
-      await client.query(
-        'UPDATE users SET gram_balance = COALESCE(gram_balance, 0) + $1 WHERE telegram_id = $2',
-        [gramReward, telegram_id]
-      );
-    }
-
     await client.query('COMMIT');
-    
-    const gramMsg = gramReward > 0 ? ` + ${gramReward} GRAM` : '';
+
+    const rewardParts = [];
+    if (dogsReward > 0) rewardParts.push(`${dogsReward} DOGS 🦴`);
+    if (taskyReward > 0) rewardParts.push(`${taskyReward} TASKY`);
+    if (gramReward > 0) rewardParts.push(`${gramReward} GRAM 💎`);
+    const summaryText = rewardParts.length > 0 ? rewardParts.join(' + ') : '0 DOGS';
+
     res.json({
       success: true,
-      reward_amount: promo.reward_amount,
+      reward_dogs: dogsReward,
+      reward_amount: taskyReward,
       reward_gram: gramReward,
-      message: `Successfully redeemed ${promo.reward_amount} TASKY${gramMsg}!`
+      message: `Successfully redeemed ${summaryText}!`
     });
 
   } catch (error) {

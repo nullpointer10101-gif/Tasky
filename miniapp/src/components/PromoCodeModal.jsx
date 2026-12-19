@@ -37,12 +37,15 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
       const data = await res.json();
       
       if (data.success) {
-        showToast(data.message || `Redeemed ${data.reward_amount} TASKY!`, 'success');
+        const fallbackMsg = Number(data.reward_dogs || 0) > 0
+          ? `Redeemed +${data.reward_dogs} DOGS 🦴!`
+          : `Redeemed ${data.reward_amount} TASKY!`;
+        showToast(data.message || fallbackMsg, 'success');
         try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success'); } catch(e){}
         triggerConfetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
         setCode('');
         if (onRedeemSuccess) {
-          onRedeemSuccess(data.reward_amount);
+          onRedeemSuccess(data.reward_dogs || data.reward_amount);
         }
         setTimeout(() => onClose(), 1500);
       } else {
@@ -90,7 +93,7 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
                 Redeem Bounty
               </h2>
               <p className="text-sm text-indigo-200/70 mb-6 font-medium">
-                Enter a secret bounty code below to claim instant TASKY rewards!
+                Enter today&apos;s daily bounty code below to claim instant +50 DOGS 🦴 rewards!
               </p>
 
               <div className="relative mb-6">
