@@ -22,8 +22,8 @@ export default function Header({ title, right, user, navigate, activePage }) {
   const isProfile = activePage === 'profile';
   
   return (
-    <header className="sticky top-0 z-30 bg-surface border-b border-border h-14 flex items-center justify-between px-4 flex-shrink-0">
-      <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-30 bg-surface border-b border-border h-14 flex items-center justify-between px-3 flex-shrink-0 gap-2 overflow-hidden">
+      <div className="flex items-center gap-2 min-w-0">
         {user && navigate ? (
           <button 
             onClick={() => navigate(isProfile ? 'home' : 'profile')}
@@ -42,7 +42,7 @@ export default function Header({ title, right, user, navigate, activePage }) {
                 </div>
               </div>
             )}
-            <span className="text-brand font-black text-[15px] tracking-tight truncate max-w-[100px] text-left">
+            <span className="text-brand font-black text-[14px] tracking-tight truncate max-w-[82px] sm:max-w-[115px] text-left">
               {isProfile ? 'Back' : (user.first_name || 'TASKY')}
             </span>
             {!isProfile && <ChevronRight size={14} className="text-ink-soft opacity-70" />}

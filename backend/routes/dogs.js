@@ -4,7 +4,7 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const { checkFraud } = require('../utils/fraud');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
-const { DOGS_JETTON_MASTER, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs } = require('../services/dogsPayoutService');
+const { DOGS_JETTON_MASTER, getTreasuryWalletAddress, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs } = require('../services/dogsPayoutService');
 
 const DEFAULT_DOGS_SETTINGS = {
   active: true,
@@ -234,14 +234,15 @@ adminRouter.use((req, res, next) => {
 // GET /api/admin/dogs/overview
 adminRouter.get('/overview', async (req, res) => {
   try {
-    const [settings, treasuryDogs, withdrawalsRes, statsRes] = await Promise.all([
+    const [settings, treasuryWalletAddress, treasuryDogs, withdrawalsRes, statsRes] = await Promise.all([
       getDogsCampaignSettings(),
+      getTreasuryWalletAddress(),
       getTreasuryDogsBalance(),
       pool.query(`
         SELECT dw.*, u.username, u.first_name, u.valid_referrals, u.total_referrals, u.dogs_balance
         FROM dogs_withdrawals dw
         LEFT JOIN users u ON dw.telegram_id = u.telegram_id
-        ORDER BY CASE WHEN dw.status = 'pending' THEN 0 ELSE 1 END, dw.requested_at DESC
+        ORDER BY CASE WHEN dw.status = 'pending' THEN 0 WHEN dw.status = 'processing' THEN 1 ELSE 2 END, dw.requested_at DESC
         LIMIT 100
       `),
       pool.query(`
@@ -250,13 +251,14 @@ adminRouter.get('/overview', async (req, res) => {
           (SELECT COUNT(*) FROM dogs_referral_rewards) as total_rewarded_referrals,
           (SELECT COALESCE(SUM(dogs_balance), 0) FROM users) as circulating_dogs,
           (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status = 'approved') as total_paid_dogs,
-          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'pending') as pending_count
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status IN ('pending', 'processing')) as pending_count
       `)
     ]);
 
     const st = statsRes.rows[0] || {};
     res.json({
       settings,
+      treasuryWalletAddress,
       treasuryDogs,
       hasTreasuryMnemonic: Boolean(process.env.TREASURY_MNEMONIC),
       stats: {

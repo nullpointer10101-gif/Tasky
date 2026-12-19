@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, CheckCircle, XCircle, Send, Wallet, Users, Save, ExternalLink, AlertTriangle } from 'lucide-react';
+import { RefreshCw, CheckCircle, XCircle, Send, Wallet, Users, Save, ExternalLink, AlertTriangle, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api';
 
@@ -14,6 +14,7 @@ export default function DogsCampaign() {
   const [minWithdrawInput, setMinWithdrawInput] = useState(300);
   const [activeInput, setActiveInput] = useState(true);
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
+  const [copiedWallet, setCopiedWallet] = useState(false);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -102,6 +103,16 @@ export default function DogsCampaign() {
   const withdrawals = data?.withdrawals || [];
   const filtered = withdrawals.filter(w => filter === 'all' ? true : w.status === filter);
   const treasuryBal = Number(data?.treasuryDogs?.balance || 0);
+  const treasuryWalletAddr = data?.treasuryWalletAddress || data?.treasuryDogs?.walletAddress || '';
+  const treasuryTonGas = data?.treasuryDogs?.tonBalance;
+
+  const handleCopyTreasuryWallet = () => {
+    if (!treasuryWalletAddr) return;
+    navigator.clipboard.writeText(treasuryWalletAddr);
+    setCopiedWallet(true);
+    toast.success('Treasury DOGS deposit address copied!');
+    setTimeout(() => setCopiedWallet(false), 2000);
+  };
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6 pb-20">
@@ -123,6 +134,32 @@ export default function DogsCampaign() {
         </button>
       </div>
 
+      {/* Treasury Deposit Address Card (exact TREASURY_MNEMONIC payout wallet) */}
+      {treasuryWalletAddr && (
+        <div className="bg-amber-500/10 border border-amber-400/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+              Load DOGS & Gas TON into THIS Treasury Wallet (Payout Signer)
+            </p>
+            <p className="font-mono text-xs text-ink break-all font-bold select-all">
+              {treasuryWalletAddr}
+            </p>
+            <p className="text-[11px] text-ink-soft">
+              Live Gas: <b className={Number(treasuryTonGas || 0) >= 0.065 ? 'text-emerald-400' : 'text-rose-400'}>
+                {treasuryTonGas !== null && treasuryTonGas !== undefined ? `${Number(treasuryTonGas).toFixed(4)} TON` : 'Checking...'}
+              </b> (keep &ge; 0.065 TON per Jetton send)
+            </p>
+          </div>
+          <button
+            onClick={handleCopyTreasuryWallet}
+            className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shrink-0"
+          >
+            {copiedWallet ? <Check size={14} /> : <Copy size={14} />}
+            {copiedWallet ? 'Copied!' : 'Copy Wallet'}
+          </button>
+        </div>
+      )}
+
       {/* Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-surface-soft border border-amber-500/30 rounded-2xl p-4">
@@ -131,7 +168,7 @@ export default function DogsCampaign() {
           </div>
           <p className="text-2xl font-black text-ink">{treasuryBal.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
           <p className="text-[11px] text-ink-soft mt-0.5">
-            {data?.treasuryDogs?.jettonWalletAddress ? 'Jetton Wallet Active' : 'Deposit DOGS to ADMIN_WALLET'}
+            {data?.treasuryDogs?.jettonWalletAddress ? 'Jetton Wallet Active' : 'Load DOGS into Treasury Wallet above'}
           </p>
         </div>
 

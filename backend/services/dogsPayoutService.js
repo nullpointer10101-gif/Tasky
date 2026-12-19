@@ -11,7 +11,7 @@ const { broadcastPayoutProof } = require('../utils/payoutChannel');
 
 const DOGS_JETTON_MASTER = 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS';
 const DOGS_DECIMALS = 9;
-const DEFAULT_ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const FALLBACK_ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
 const TREASURY_MNEMONIC = process.env.TREASURY_MNEMONIC || '';
 const IS_MAINNET = process.env.TON_NETWORK !== 'testnet';
 
@@ -58,6 +58,28 @@ function normalizeRaw(addr) {
 
 const DOGS_MASTER_RAW = normalizeRaw(DOGS_JETTON_MASTER);
 
+let cachedTreasuryWallet = null;
+/**
+ * Derives the exact WalletV4 friendly address controlled by TREASURY_MNEMONIC
+ * (this is the wallet that signs & sends DOGS/TON payouts, and where DOGS must be loaded).
+ */
+async function getTreasuryWalletAddress() {
+  if (cachedTreasuryWallet) return cachedTreasuryWallet;
+  if (!TREASURY_MNEMONIC || !TREASURY_MNEMONIC.trim()) {
+    return FALLBACK_ADMIN_WALLET;
+  }
+  try {
+    const words = TREASURY_MNEMONIC.trim().split(/\s+/);
+    const key = await mnemonicToWalletKey(words);
+    const wallet = WalletContractV4.create({ publicKey: key.publicKey, workchain: 0 });
+    cachedTreasuryWallet = wallet.address.toString({ bounceable: false, urlSafe: true });
+    return cachedTreasuryWallet;
+  } catch (err) {
+    console.warn('[DogsPayout] Failed to derive treasury wallet address:', err.message);
+    return FALLBACK_ADMIN_WALLET;
+  }
+}
+
 let lastLowDogsAlertTime = 0;
 function notifyAdminLowDogsTreasury(message) {
   const now = Date.now();
@@ -70,15 +92,35 @@ function notifyAdminLowDogsTreasury(message) {
 }
 
 /**
- * Fetches live DOGS Jetton balance and treasury jetton wallet address from TonAPI.
+ * Fetches live DOGS Jetton balance, TON gas balance, and treasury jetton wallet address.
  */
-async function getTreasuryDogsBalance(walletAddress = DEFAULT_ADMIN_WALLET) {
+async function getTreasuryDogsBalance(walletAddress = null) {
+  const targetWallet = walletAddress || await getTreasuryWalletAddress();
   try {
-    const res = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(walletAddress)}/jettons`);
-    if (!res.ok) {
-      return { balance: 0, jettonWalletAddress: null, error: `TonAPI HTTP ${res.status}` };
+    const [jetRes, accRes] = await Promise.all([
+      fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(targetWallet)}/jettons`),
+      fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(targetWallet)}`)
+    ]);
+
+    let tonBalance = null;
+    if (accRes.ok) {
+      const accJson = await accRes.json();
+      if (accJson?.balance !== undefined) {
+        tonBalance = Number(accJson.balance) / 1e9;
+      }
     }
-    const json = await res.json();
+
+    if (!jetRes.ok) {
+      return {
+        walletAddress: targetWallet,
+        tonBalance,
+        balance: 0,
+        jettonWalletAddress: null,
+        error: `TonAPI HTTP ${jetRes.status}`
+      };
+    }
+
+    const json = await jetRes.json();
     const balances = Array.isArray(json?.balances) ? json.balances : [];
     const dogsEntry = balances.find(b => {
       const addrRaw = normalizeRaw(b?.jetton?.address);
@@ -87,13 +129,21 @@ async function getTreasuryDogsBalance(walletAddress = DEFAULT_ADMIN_WALLET) {
     });
 
     if (!dogsEntry) {
-      return { balance: 0, jettonWalletAddress: null, masterAddress: DOGS_JETTON_MASTER };
+      return {
+        walletAddress: targetWallet,
+        tonBalance,
+        balance: 0,
+        jettonWalletAddress: null,
+        masterAddress: DOGS_JETTON_MASTER
+      };
     }
 
     const decimals = Number(dogsEntry.jetton?.decimals ?? DOGS_DECIMALS);
     const balance = parseFloat(dogsEntry.balance || '0') / Math.pow(10, decimals);
     const jettonWalletAddress = dogsEntry.wallet_address?.address || null;
     return {
+      walletAddress: targetWallet,
+      tonBalance,
       balance,
       jettonWalletAddress,
       masterAddress: DOGS_JETTON_MASTER,
@@ -101,107 +151,123 @@ async function getTreasuryDogsBalance(walletAddress = DEFAULT_ADMIN_WALLET) {
     };
   } catch (err) {
     console.error('[DogsPayout] getTreasuryDogsBalance error:', err.message);
-    return { balance: 0, jettonWalletAddress: null, error: err.message };
+    return { walletAddress: targetWallet, tonBalance: null, balance: 0, jettonWalletAddress: null, error: err.message };
   }
+}
+
+/**
+ * Serializes on-chain transfers from the shared TREASURY_MNEMONIC wallet to prevent seqno collisions.
+ */
+function withTreasuryTxLock(fn) {
+  global._dogsTxQueue = (global._dogsTxQueue || Promise.resolve()).then(
+    () => fn(),
+    () => fn()
+  );
+  return global._dogsTxQueue;
 }
 
 /**
  * Sends DOGS Jettons on-chain from TREASURY_MNEMONIC via TEP-74 transfer.
  */
 async function sendDogsJetton(toAddress, amountDogs, comment = '🐶 TASKY DOGS Campaign Payout') {
-  try {
-    if (!TREASURY_MNEMONIC) {
-      return { success: false, error: 'TREASURY_MNEMONIC not configured on server' };
-    }
+  return withTreasuryTxLock(async () => {
+    try {
+      if (!TREASURY_MNEMONIC) {
+        return { success: false, error: 'TREASURY_MNEMONIC not configured on server' };
+      }
 
-    const parsedDest = Address.parse(String(toAddress).trim());
-    const mnemonic = TREASURY_MNEMONIC.trim().split(/\s+/);
-    const key = await mnemonicToWalletKey(mnemonic);
-    const wallet = WalletContractV4.create({ publicKey: key.publicKey, workchain: 0 });
-    const treasuryFriendly = wallet.address.toString({ bounceable: false, urlSafe: true });
+      const parsedDest = Address.parse(String(toAddress).trim());
+      const mnemonic = TREASURY_MNEMONIC.trim().split(/\s+/);
+      const key = await mnemonicToWalletKey(mnemonic);
+      const wallet = WalletContractV4.create({ publicKey: key.publicKey, workchain: 0 });
+      const treasuryFriendly = wallet.address.toString({ bounceable: false, urlSafe: true });
 
-    const treasuryInfo = await getTreasuryDogsBalance(treasuryFriendly);
-    if (!treasuryInfo.jettonWalletAddress) {
-      return { success: false, error: 'Treasury wallet has no DOGS Jetton wallet yet. Deposit DOGS into treasury first.' };
-    }
-    if (treasuryInfo.balance < Number(amountDogs)) {
-      return {
-        success: false,
-        error: `Insufficient DOGS in treasury (${treasuryInfo.balance.toFixed(2)} DOGS available, need ${amountDogs} DOGS)`
-      };
-    }
+      const treasuryInfo = await getTreasuryDogsBalance(treasuryFriendly);
+      if (!treasuryInfo.jettonWalletAddress) {
+        return {
+          success: false,
+          error: `No DOGS found in Treasury wallet (${treasuryFriendly}). Load DOGS into ${treasuryFriendly} first.`
+        };
+      }
+      if (treasuryInfo.balance < Number(amountDogs)) {
+        return {
+          success: false,
+          error: `Insufficient DOGS in treasury (${treasuryInfo.balance.toFixed(2)} DOGS in ${treasuryFriendly}, need ${amountDogs} DOGS)`
+        };
+      }
 
-    const client = getClient();
-    const contract = client.open(wallet);
-    const tonBal = parseFloat(fromNano(await withRetry(() => contract.getBalance())));
-    if (tonBal < 0.065) {
-      return { success: false, error: `Treasury TON gas too low (${tonBal.toFixed(4)} TON, need >= 0.065 TON for Jetton transfer)` };
-    }
+      const client = getClient();
+      const contract = client.open(wallet);
+      const tonBal = parseFloat(fromNano(await withRetry(() => contract.getBalance())));
+      if (tonBal < 0.065) {
+        return { success: false, error: `Treasury TON gas too low (${tonBal.toFixed(4)} TON in ${treasuryFriendly}, need >= 0.065 TON)` };
+      }
 
-    const jettonAmount = BigInt(Math.round(Number(amountDogs) * Math.pow(10, DOGS_DECIMALS)));
-    const forwardPayload = beginCell()
-      .storeUint(0, 32)
-      .storeStringTail(comment)
-      .endCell();
+      const jettonAmount = BigInt(Math.round(Number(amountDogs) * Math.pow(10, DOGS_DECIMALS)));
+      const forwardPayload = beginCell()
+        .storeUint(0, 32)
+        .storeStringTail(comment)
+        .endCell();
 
-    const body = beginCell()
-      .storeUint(0x0f8a7ea5, 32)
-      .storeUint(0, 64)
-      .storeCoins(jettonAmount)
-      .storeAddress(parsedDest)
-      .storeAddress(wallet.address)
-      .storeBit(0)
-      .storeCoins(toNano('0.000000001'))
-      .storeBit(1)
-      .storeRef(forwardPayload)
-      .endCell();
+      const body = beginCell()
+        .storeUint(0x0f8a7ea5, 32)
+        .storeUint(0, 64)
+        .storeCoins(jettonAmount)
+        .storeAddress(parsedDest)
+        .storeAddress(wallet.address)
+        .storeBit(0)
+        .storeCoins(toNano('0.000000001'))
+        .storeBit(1)
+        .storeRef(forwardPayload)
+        .endCell();
 
-    await sleep(800);
-    const seqno = await withRetry(() => contract.getSeqno());
-    await withRetry(() => contract.sendTransfer({
-      secretKey: key.secretKey,
-      seqno,
-      sendMode: SendMode.PAY_GAS_SEPARATELY | SendMode.IGNORE_ERRORS,
-      messages: [
-        internal({
-          to: Address.parse(treasuryInfo.jettonWalletAddress),
-          value: toNano('0.055'),
-          bounce: true,
-          body,
-        })
-      ]
-    }));
+      await sleep(800);
+      const seqno = await withRetry(() => contract.getSeqno());
+      await withRetry(() => contract.sendTransfer({
+        secretKey: key.secretKey,
+        seqno,
+        sendMode: SendMode.PAY_GAS_SEPARATELY | SendMode.IGNORE_ERRORS,
+        messages: [
+          internal({
+            to: Address.parse(treasuryInfo.jettonWalletAddress),
+            value: toNano('0.055'),
+            bounce: true,
+            body,
+          })
+        ]
+      }));
 
-    let confirmed = false;
-    for (let i = 0; i < 8; i++) {
-      await sleep(3500);
+      let confirmed = false;
+      for (let i = 0; i < 8; i++) {
+        await sleep(3500);
+        try {
+          const newSeqno = await contract.getSeqno();
+          if (newSeqno > seqno) {
+            confirmed = true;
+            break;
+          }
+        } catch (_) {}
+      }
+
+      let realTxHash = null;
       try {
-        const newSeqno = await contract.getSeqno();
-        if (newSeqno > seqno) {
-          confirmed = true;
-          break;
+        await sleep(1500);
+        const txs = await withRetry(() => client.getTransactions(wallet.address, { limit: 1 }), 3, 2000);
+        if (txs && txs.length > 0) {
+          realTxHash = txs[0].hash().toString('hex');
         }
       } catch (_) {}
+
+      return {
+        success: true,
+        txHash: realTxHash || `dogs_seq_${seqno}_${Date.now()}`,
+        confirmed
+      };
+    } catch (err) {
+      console.error('[DogsPayout] sendDogsJetton error:', err.message);
+      return { success: false, error: err.message };
     }
-
-    let realTxHash = null;
-    try {
-      await sleep(1500);
-      const txs = await withRetry(() => client.getTransactions(wallet.address, { limit: 1 }), 3, 2000);
-      if (txs && txs.length > 0) {
-        realTxHash = txs[0].hash().toString('hex');
-      }
-    } catch (_) {}
-
-    return {
-      success: true,
-      txHash: realTxHash || `dogs_seq_${seqno}_${Date.now()}`,
-      confirmed
-    };
-  } catch (err) {
-    console.error('[DogsPayout] sendDogsJetton error:', err.message);
-    return { success: false, error: err.message };
-  }
+  });
 }
 
 /**
@@ -312,7 +378,6 @@ async function processPendingDogsWithdrawals() {
     const cfg = settingsRes.rows[0]?.value || {};
     if (cfg.active === false || cfg.auto_payout === false) return;
 
-    // Recover any stale processing rows older than 5 minutes back to pending
     await pool.query(
       `UPDATE dogs_withdrawals SET status = 'pending' WHERE status = 'processing' AND requested_at < NOW() - INTERVAL '5 minutes' AND processed_at IS NULL`
     );
@@ -327,7 +392,7 @@ async function processPendingDogsWithdrawals() {
 
     for (const row of pendingRes.rows) {
       const res = await tryAutoPayoutDogs(row.id, parseFloat(row.dogs_amount), row.wallet_address, row.telegram_id, false, null);
-      if (!res.success && !res.skipped) break; // Stop batch if treasury/gas low
+      if (!res.success && !res.skipped) break;
       await sleep(2500);
     }
   } catch (err) {
@@ -345,6 +410,7 @@ function startDogsAutoPayoutProcessor() {
 
 module.exports = {
   DOGS_JETTON_MASTER,
+  getTreasuryWalletAddress,
   getTreasuryDogsBalance,
   sendDogsJetton,
   tryAutoPayoutDogs,
