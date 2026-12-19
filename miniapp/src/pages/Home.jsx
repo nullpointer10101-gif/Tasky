@@ -120,6 +120,40 @@ export default function Home({ user, refreshUser, navigate }) {
         </div>
       </motion.div>
 
+      {/* DOGS Referral Campaign Banner */}
+      <motion.div
+        whileTap={{ scale: 0.98 }}
+        onClick={() => navigate && navigate('referral')}
+        className="relative overflow-hidden bg-gradient-to-r from-[#1a1625] via-[#271b3d] to-[#111827] border-2 border-amber-400/50 p-4 rounded-3xl text-left cursor-pointer shadow-[0_0_24px_rgba(251,191,36,0.18)] group"
+      >
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-2xl shrink-0">
+              🦴
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-black text-[9px] font-black uppercase tracking-wider">
+                  NEW CAMPAIGN
+                </span>
+                <span className="text-[10px] font-black text-emerald-400">
+                  {parseFloat(user?.dogs_balance || 0).toFixed(0)} DOGS
+                </span>
+              </div>
+              <h3 className="text-sm font-black text-white leading-tight truncate">
+                Earn <span className="text-amber-300">100 DOGS</span> / Referral
+              </h3>
+              <p className="text-[10.5px] text-white/70 font-semibold truncate">
+                Min Withdraw: 300 DOGS straight to TON Wallet
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-amber-400/20 border border-amber-400/40 shrink-0">
+            <ChevronRight size={16} className="text-amber-300" />
+          </div>
+        </div>
+      </motion.div>
+
 
 
       {/* Dynamic Streak Flame Badge */}

@@ -26,6 +26,7 @@ export default function Layout({ setAuth }) {
     pendingWithdrawals: 0,
     pendingGramClaims: 0,
     pendingGramWithdrawals: 0,
+    pendingDogsWithdrawals: 0,
   });
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export default function Layout({ setAuth }) {
           pendingWithdrawals: data.pendingWithdrawals || 0,
           pendingGramClaims: data.pendingGramClaims || 0,
           pendingGramWithdrawals: data.pendingGramWithdrawals || 0,
+          pendingDogsWithdrawals: data.pendingDogsWithdrawals || 0,
         });
       } catch (_) {}
     };
@@ -69,6 +71,7 @@ export default function Layout({ setAuth }) {
     { path: '/gram-claims', label: 'Gram Claims', icon: Coins, badge: badges.pendingGramClaims },
     { path: '/gram-watchers', label: '📺 Gram Watchers', icon: Tv },
     { path: '/gram-withdrawals', label: '💎 GRAM Withdrawals', icon: Coins, badge: badges.pendingGramWithdrawals },
+    { path: '/dogs-campaign', label: '🦴 DOGS Campaign', icon: Gift, badge: badges.pendingDogsWithdrawals },
     { path: '/settings', label: 'Dynamic Settings', icon: Settings },
     { path: '/broadcast', label: 'Broadcast', icon: Send },
     { path: '/machines', label: 'Machines', icon: Server },
@@ -80,7 +83,7 @@ export default function Layout({ setAuth }) {
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
   // Total pending count for mobile top bar
-  const totalPending = badges.pendingTasks + badges.pendingWithdrawals + badges.pendingGramClaims + badges.pendingGramWithdrawals;
+  const totalPending = badges.pendingTasks + badges.pendingWithdrawals + badges.pendingGramClaims + badges.pendingGramWithdrawals + badges.pendingDogsWithdrawals;
 
   return (
     <div className="flex h-screen bg-surface relative">

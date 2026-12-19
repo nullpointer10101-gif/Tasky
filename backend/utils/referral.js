@@ -39,16 +39,45 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
             );
             if (referrerRes.rowCount > 0 && !isPaused) {
                 await client.query(`UPDATE users SET balance = balance + $1, valid_referrals = valid_referrals + 1, spins_available = spins_available + $3 WHERE telegram_id = $2`, [rules.reward_per_referral, referred_by, rules.spin_reward_per_referral]);
+
+                // Credit DOGS Campaign Referral Reward (e.g. +100 DOGS per valid referral)
+                let dogsCredited = 0;
+                try {
+                    const dogsSettingsRes = await client.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
+                    const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100 };
+                    const dogsReward = Number(dogsCfg.reward_per_referral ?? 100);
+                    if (dogsCfg.active !== false && dogsReward > 0) {
+                        const dogsIns = await client.query(
+                            `INSERT INTO dogs_referral_rewards (referrer_telegram_id, referred_telegram_id, dogs_amount)
+                             VALUES ($1, $2, $3)
+                             ON CONFLICT (referred_telegram_id) DO NOTHING
+                             RETURNING id`,
+                            [referred_by, telegram_id, dogsReward]
+                        );
+                        if (dogsIns.rowCount > 0) {
+                            await client.query(
+                                `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
+                                [dogsReward, referred_by]
+                            );
+                            dogsCredited = dogsReward;
+                        }
+                    }
+                } catch (dogsErr) {
+                    console.warn('[Referral] DOGS campaign credit warning:', dogsErr.message);
+                }
+
                 if (bot && bot.sendMessage) {
                     const userRes = await client.query('SELECT username, first_name FROM users WHERE telegram_id = $1', [telegram_id]);
                     const u = userRes.rows[0] || {};
                     const name = u.username ? `@${u.username}` : (u.first_name || 'Your referral');
+                    const dogsLine = dogsCredited > 0 ? `➕ <b>+${dogsCredited} DOGS 🦴</b>\n` : '';
                     const message = `💰 <b>Referral Reward Unlocked!</b>\n\n` +
                                     `👤 <b>${name}</b> is now active!\n\n` +
                                     `🎁 <b>You received:</b>\n` +
+                                    dogsLine +
                                     `➕ <b>+${rules.reward_per_referral} TASKY</b>\n` +
                                     `➕ <b>+${rules.spin_reward_per_referral} Spin Wheel Ticket${rules.spin_reward_per_referral > 1 ? 's' : ''}</b>\n\n` +
-                                    `Let's keep the streak going! Invite more friends to climb the leaderboard! 🚀`;
+                                    `Let's keep the streak going! Invite more friends to unlock DOGS withdrawals! 🚀`;
                     try { bot.sendMessage(referred_by, message, { parse_mode: 'HTML' }); } catch (e) {}
                 }
             }

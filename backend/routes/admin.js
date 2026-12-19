@@ -97,7 +97,8 @@ router.get('/stats', async (req, res) => {
           (SELECT COUNT(*) FROM user_tasks WHERE status = 'pending') as pending_tasks,
           (SELECT COUNT(*) FROM withdrawals WHERE status = 'pending') as pending_withdrawals,
           (SELECT COUNT(*) FROM gram_claims WHERE status IN ('pending', 'processing')) as pending_gram_claims,
-          (SELECT COUNT(*) FROM gram_withdrawals WHERE status = 'pending') as pending_gram_withdrawals
+          (SELECT COUNT(*) FROM gram_withdrawals WHERE status = 'pending') as pending_gram_withdrawals,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'pending') as pending_dogs_withdrawals
         `),
       pool.query(`
         SELECT 
@@ -168,6 +169,7 @@ router.get('/stats', async (req, res) => {
       pendingWithdrawals: parseInt(pRow.pending_withdrawals || 0, 10),
       pendingGramClaims: parseInt(pRow.pending_gram_claims || 0, 10),
       pendingGramWithdrawals: parseInt(pRow.pending_gram_withdrawals || 0, 10),
+      pendingDogsWithdrawals: parseInt(pRow.pending_dogs_withdrawals || 0, 10),
       totalCirculatingTasky: parseFloat(uRow.total_tasky || 0),
       totalCirculatingGram: parseFloat(uRow.total_gram || 0),
       todayGramAds: parseInt(gRow.today || 0, 10),

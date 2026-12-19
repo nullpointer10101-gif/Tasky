@@ -525,6 +525,41 @@ const initDB = async () => {
         admin_only = FALSE,
         is_featured = TRUE
       WHERE verification_type = 'telegram_suffix';
+
+      -- DOGS REFERRAL CAMPAIGN
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS dogs_balance NUMERIC(18, 4) DEFAULT 0.0000;
+
+      CREATE TABLE IF NOT EXISTS dogs_referral_rewards (
+        id SERIAL PRIMARY KEY,
+        referrer_telegram_id BIGINT NOT NULL,
+        referred_telegram_id BIGINT NOT NULL UNIQUE,
+        dogs_amount NUMERIC(18, 4) NOT NULL DEFAULT 100,
+        credited_at TIMESTAMPTZ DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_dogs_ref_rewards_referrer ON dogs_referral_rewards(referrer_telegram_id);
+
+      CREATE TABLE IF NOT EXISTS dogs_withdrawals (
+        id SERIAL PRIMARY KEY,
+        telegram_id BIGINT NOT NULL,
+        dogs_amount NUMERIC(18, 4) NOT NULL,
+        wallet_address TEXT NOT NULL,
+        status VARCHAR(20) DEFAULT 'pending',
+        tx_hash TEXT,
+        rejection_reason TEXT,
+        is_flagged BOOLEAN DEFAULT FALSE,
+        flag_reason TEXT,
+        requested_at TIMESTAMPTZ DEFAULT NOW(),
+        processed_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_telegram_id ON dogs_withdrawals(telegram_id);
+      CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_status ON dogs_withdrawals(status);
+
+      INSERT INTO system_settings (key, value)
+      VALUES (
+        'dogs_campaign',
+        '{"active": true, "reward_per_referral": 100, "min_withdrawal": 300, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
+      )
+      ON CONFLICT (key) DO NOTHING;
     `;
 
     await client.query(initScript);

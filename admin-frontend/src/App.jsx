@@ -24,6 +24,7 @@ import GramDeposits from './pages/GramDeposits';
 import LeaderboardRewards from './pages/LeaderboardRewards';
 import ChampionshipPayouts from './pages/ChampionshipPayouts';
 import TreasuryAndSystem from './pages/TreasuryAndSystem';
+import DogsCampaign from './pages/DogsCampaign';
 
 
 import api from './api';
@@ -80,6 +81,7 @@ function App() {
             <Route path="nft-holders" element={<NftHolders />} />
             <Route path="gram-deposits" element={<GramDeposits />} />
             <Route path="treasury-status" element={<TreasuryAndSystem />} />
+            <Route path="dogs-campaign" element={<DogsCampaign />} />
             <Route path="leaderboard-rewards" element={<LeaderboardRewards />} />
             <Route path="championship-payouts" element={<ChampionshipPayouts />} />
 

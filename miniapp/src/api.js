@@ -426,3 +426,27 @@ export const recordCampaignAd = withMock(
   (telegram_id, provider = 'gigapub', session_token = null) => () => api.post('/api/campaign/watch-ad', { telegram_id, provider, session_token })
 )
 
+// --- DOGS REFERRAL CAMPAIGN ---
+export const getDogsStatus = withMock(
+  {
+    active: true,
+    reward_per_referral: 100,
+    min_withdrawal: 300,
+    dogs_balance: 0,
+    dogs_earned_total: 0,
+    dogs_referrals_count: 0,
+    valid_referrals: 0,
+    total_referrals: 0,
+    wallet_address: '',
+    has_pending_withdrawal: false,
+    recent_rewards: [],
+    withdrawals: []
+  },
+  (telegram_id) => () => api.get(`/api/dogs/status/${telegram_id}?_t=${Date.now()}`)
+)
+
+export const requestDogsWithdrawal = withMock(
+  { success: true, message: 'DOGS withdrawal submitted!' },
+  (telegram_id, dogs_amount, wallet_address) => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address })
+)
+

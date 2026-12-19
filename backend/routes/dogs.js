@@ -1,0 +1,404 @@
+const express = require('express');
+const { Address } = require('@ton/core');
+const { pool } = require('../db');
+const bot = require('../bot');
+const { checkFraud } = require('../utils/fraud');
+const { broadcastPayoutProof } = require('../utils/payoutChannel');
+const { DOGS_JETTON_MASTER, getTreasuryDogsBalance, sendDogsJetton } = require('../services/dogsPayoutService');
+
+const DEFAULT_DOGS_SETTINGS = {
+  active: true,
+  reward_per_referral: 100,
+  min_withdrawal: 300,
+  jetton_master: DOGS_JETTON_MASTER
+};
+
+async function getDogsCampaignSettings(db = pool) {
+  try {
+    const res = await db.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
+    if (res.rows.length > 0 && res.rows[0].value) {
+      return { ...DEFAULT_DOGS_SETTINGS, ...res.rows[0].value };
+    }
+  } catch (e) {
+    console.warn('[DOGS] Failed to read settings:', e.message);
+  }
+  return DEFAULT_DOGS_SETTINGS;
+}
+
+function sendAdminTelegram(msg) {
+  const adminId = process.env.ADMIN_TELEGRAM_ID || '8823265955';
+  if (bot && !bot.isDummy && typeof bot.sendMessage === 'function' && adminId) {
+    bot.sendMessage(adminId, msg, { parse_mode: 'HTML' }).catch(() => {});
+  }
+}
+
+// ─── PUBLIC USER ROUTER (/api/dogs) ───────────────────────────────────────────
+const publicRouter = express.Router();
+
+// GET /api/dogs/status/:telegram_id
+publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
+  const tidStr = String(req.params.telegram_id);
+  try {
+    const [settings, userRes, rewardsRes, withdrawalsRes] = await Promise.all([
+      getDogsCampaignSettings(),
+      pool.query(
+        'SELECT telegram_id, username, first_name, referral_code, dogs_balance, total_referrals, valid_referrals, gram_wallet_address, wallet_address FROM users WHERE telegram_id::text = $1',
+        [tidStr]
+      ),
+      pool.query(
+        `SELECT dr.id, dr.referred_telegram_id, dr.dogs_amount, dr.credited_at, u.username, u.first_name
+         FROM dogs_referral_rewards dr
+         LEFT JOIN users u ON dr.referred_telegram_id = u.telegram_id
+         WHERE dr.referrer_telegram_id::text = $1
+         ORDER BY dr.credited_at DESC
+         LIMIT 25`,
+        [tidStr]
+      ),
+      pool.query(
+        `SELECT id, dogs_amount, wallet_address, status, tx_hash, rejection_reason, requested_at, processed_at
+         FROM dogs_withdrawals
+         WHERE telegram_id::text = $1
+         ORDER BY requested_at DESC
+         LIMIT 20`,
+        [tidStr]
+      )
+    ]);
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const user = userRes.rows[0];
+    const dogsBalance = parseFloat(user.dogs_balance || 0);
+    const totalEarnedDogs = rewardsRes.rows.reduce((sum, r) => sum + parseFloat(r.dogs_amount || 0), 0);
+    const activeWallet = user.gram_wallet_address || user.wallet_address || '';
+    const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
+
+    res.json({
+      active: settings.active !== false,
+      reward_per_referral: Number(settings.reward_per_referral ?? 100),
+      min_withdrawal: Number(settings.min_withdrawal ?? 300),
+      jetton_master: settings.jetton_master || DOGS_JETTON_MASTER,
+      dogs_balance: dogsBalance,
+      dogs_earned_total: totalEarnedDogs,
+      dogs_referrals_count: rewardsRes.rows.length,
+      total_referrals: parseInt(user.total_referrals || 0, 10),
+      valid_referrals: parseInt(user.valid_referrals || 0, 10),
+      referral_code: user.referral_code,
+      referral_link: refLink,
+      wallet_address: activeWallet,
+      has_pending_withdrawal: withdrawalsRes.rows.some(w => w.status === 'pending'),
+      recent_rewards: rewardsRes.rows,
+      withdrawals: withdrawalsRes.rows
+    });
+  } catch (err) {
+    console.error('[DOGS] /status error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/dogs/withdraw
+publicRouter.post('/withdraw', async (req, res) => {
+  const { telegram_id, dogs_amount, wallet_address } = req.body;
+  if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
+
+  const tidStr = String(telegram_id);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const settings = await getDogsCampaignSettings(client);
+    if (settings.active === false) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'DOGS campaign withdrawals are temporarily paused.' });
+    }
+
+    const minWithdraw = Number(settings.min_withdrawal ?? 300);
+    const userRes = await client.query(
+      'SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      [tidStr]
+    );
+    if (userRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const user = userRes.rows[0];
+    if (user.is_banned) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Account suspended' });
+    }
+
+    const currentBalance = parseFloat(user.dogs_balance || 0);
+    const amount = dogs_amount !== undefined && dogs_amount !== '' ? parseFloat(dogs_amount) : currentBalance;
+
+    if (!Number.isFinite(amount) || amount < minWithdraw) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `Minimum DOGS withdrawal is ${minWithdraw} DOGS.` });
+    }
+    if (amount > currentBalance) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `Insufficient DOGS balance (${currentBalance.toFixed(2)} DOGS available).` });
+    }
+
+    const pendingRes = await client.query(
+      `SELECT id FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status = 'pending'`,
+      [tidStr]
+    );
+    if (pendingRes.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'You already have a pending DOGS withdrawal request.' });
+    }
+
+    const targetWallet = (wallet_address || user.gram_wallet_address || user.wallet_address || '').trim();
+    if (!targetWallet) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Please connect or enter your TON wallet address first.' });
+    }
+    try {
+      Address.parse(targetWallet);
+    } catch {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid TON wallet address format.' });
+    }
+
+    const fraud = await checkFraud(tidStr, targetWallet, client);
+
+    await client.query(
+      `UPDATE users SET dogs_balance = dogs_balance - $1, gram_wallet_address = COALESCE(gram_wallet_address, $2) WHERE telegram_id::text = $3`,
+      [amount, targetWallet, tidStr]
+    );
+
+    const wRes = await client.query(
+      `INSERT INTO dogs_withdrawals (telegram_id, dogs_amount, wallet_address, status, is_flagged, flag_reason)
+       VALUES ($1, $2, $3, 'pending', $4, $5)
+       RETURNING *`,
+      [tidStr, amount, targetWallet, fraud.flagged, fraud.reason]
+    );
+
+    await client.query('COMMIT');
+
+    const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
+    const flagText = fraud.flagged ? `\n🚩 <b>Flagged:</b> <code>${fraud.reason}</code>` : '';
+    sendAdminTelegram(
+      `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
+      `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
+      `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
+      `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}\n` +
+      `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
+      `📋 Review in Admin Panel → 🐶 DOGS Campaign`
+    );
+
+    res.json({
+      success: true,
+      message: `🐶 Withdrawal request for ${amount} DOGS submitted!`,
+      withdrawal: wRes.rows[0],
+      new_dogs_balance: parseFloat((currentBalance - amount).toFixed(4))
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[DOGS] /withdraw error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// ─── ADMIN ROUTER (/api/admin/dogs) ───────────────────────────────────────────
+const adminRouter = express.Router();
+
+adminRouter.use((req, res, next) => {
+  const password = req.headers['x-admin-password'];
+  if (!process.env.ADMIN_PASSWORD || password !== process.env.ADMIN_PASSWORD) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+});
+
+// GET /api/admin/dogs/overview
+adminRouter.get('/overview', async (req, res) => {
+  try {
+    const [settings, treasuryDogs, withdrawalsRes, statsRes] = await Promise.all([
+      getDogsCampaignSettings(),
+      getTreasuryDogsBalance(),
+      pool.query(`
+        SELECT dw.*, u.username, u.first_name, u.valid_referrals, u.total_referrals, u.dogs_balance
+        FROM dogs_withdrawals dw
+        LEFT JOIN users u ON dw.telegram_id = u.telegram_id
+        ORDER BY CASE WHEN dw.status = 'pending' THEN 0 ELSE 1 END, dw.requested_at DESC
+        LIMIT 100
+      `),
+      pool.query(`
+        SELECT
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_referral_rewards) as total_credited_dogs,
+          (SELECT COUNT(*) FROM dogs_referral_rewards) as total_rewarded_referrals,
+          (SELECT COALESCE(SUM(dogs_balance), 0) FROM users) as circulating_dogs,
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status = 'approved') as total_paid_dogs,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'pending') as pending_count
+      `)
+    ]);
+
+    const st = statsRes.rows[0] || {};
+    res.json({
+      settings,
+      treasuryDogs,
+      hasTreasuryMnemonic: Boolean(process.env.TREASURY_MNEMONIC),
+      stats: {
+        totalCreditedDogs: parseFloat(st.total_credited_dogs || 0),
+        totalRewardedReferrals: parseInt(st.total_rewarded_referrals || 0, 10),
+        circulatingDogs: parseFloat(st.circulating_dogs || 0),
+        totalPaidDogs: parseFloat(st.total_paid_dogs || 0),
+        pendingCount: parseInt(st.pending_count || 0, 10),
+      },
+      withdrawals: withdrawalsRes.rows
+    });
+  } catch (err) {
+    console.error('[DOGS Admin] /overview error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/admin/dogs/settings
+adminRouter.post('/settings', async (req, res) => {
+  try {
+    const current = await getDogsCampaignSettings();
+    const updated = {
+      ...current,
+      active: req.body.active !== undefined ? Boolean(req.body.active) : current.active,
+      reward_per_referral: req.body.reward_per_referral !== undefined ? Math.max(1, Number(req.body.reward_per_referral)) : current.reward_per_referral,
+      min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
+    };
+
+    await pool.query(
+      `INSERT INTO system_settings (key, value, updated_at)
+       VALUES ('dogs_campaign', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = $1::jsonb, updated_at = NOW()`,
+      [JSON.stringify(updated)]
+    );
+
+    res.json({ success: true, settings: updated });
+  } catch (err) {
+    console.error('[DOGS Admin] /settings error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/admin/dogs/withdrawals/:id/approve
+adminRouter.post('/withdrawals/:id/approve', async (req, res) => {
+  const { id } = req.params;
+  const { tx_hash, auto_send } = req.body || {};
+
+  try {
+    const wRes = await pool.query('SELECT * FROM dogs_withdrawals WHERE id = $1', [id]);
+    if (wRes.rows.length === 0) return res.status(404).json({ error: 'Withdrawal not found' });
+    const w = wRes.rows[0];
+    if (w.status !== 'pending') {
+      return res.status(400).json({ error: `Withdrawal is already ${w.status}` });
+    }
+
+    let finalTxHash = tx_hash ? String(tx_hash).trim() : null;
+
+    if (auto_send) {
+      const sendRes = await sendDogsJetton(w.wallet_address, parseFloat(w.dogs_amount));
+      if (!sendRes.success) {
+        return res.status(400).json({ error: sendRes.error || 'Failed to send DOGS on-chain' });
+      }
+      finalTxHash = sendRes.txHash;
+    }
+
+    if (!finalTxHash) {
+      return res.status(400).json({ error: 'Transaction hash is required (or use Send On-Chain)' });
+    }
+
+    const upd = await pool.query(
+      `UPDATE dogs_withdrawals
+       SET status = 'approved', tx_hash = $1, processed_at = NOW()
+       WHERE id = $2 AND status = 'pending'
+       RETURNING *`,
+      [finalTxHash, id]
+    );
+    if (upd.rows.length === 0) return res.status(400).json({ error: 'Could not update withdrawal' });
+
+    const userRes = await pool.query('SELECT username, first_name FROM users WHERE telegram_id = $1', [w.telegram_id]);
+    const u = userRes.rows[0] || {};
+
+    if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+      const txLink = finalTxHash.startsWith('http') ? finalTxHash : `https://tonviewer.com/transaction/${finalTxHash}`;
+      bot.sendMessage(
+        w.telegram_id,
+        `🐶 <b>DOGS Withdrawal Approved & Paid!</b>\n\n` +
+        `🦴 <b>Amount:</b> <b>${parseFloat(w.dogs_amount)} DOGS</b>\n` +
+        `🏦 <b>Wallet:</b> <code>${w.wallet_address}</code>\n` +
+        `🔗 <a href="${txLink}">View Transaction</a>`,
+        { parse_mode: 'HTML' }
+      ).catch(() => {});
+    }
+
+    broadcastPayoutProof(bot, {
+      type: 'DOGS Referral Campaign',
+      amount: String(parseFloat(w.dogs_amount)),
+      token: 'DOGS',
+      wallet: w.wallet_address,
+      tx_hash: finalTxHash,
+      telegram_id: w.telegram_id,
+      username: u.username,
+      first_name: u.first_name
+    }).catch(() => {});
+
+    res.json({ success: true, withdrawal: upd.rows[0] });
+  } catch (err) {
+    console.error('[DOGS Admin] approve error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/admin/dogs/withdrawals/:id/reject
+adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
+  const { id } = req.params;
+  const reason = (req.body?.rejection_reason || 'Withdrawal rejected by admin.').trim();
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    const wRes = await client.query('SELECT * FROM dogs_withdrawals WHERE id = $1 FOR UPDATE', [id]);
+    if (wRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Withdrawal not found' });
+    }
+    const w = wRes.rows[0];
+    if (w.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `Withdrawal is already ${w.status}` });
+    }
+
+    await client.query(
+      `UPDATE dogs_withdrawals SET status = 'rejected', rejection_reason = $1, processed_at = NOW() WHERE id = $2`,
+      [reason, id]
+    );
+    await client.query(
+      `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
+      [w.dogs_amount, w.telegram_id]
+    );
+
+    await client.query('COMMIT');
+
+    if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+      bot.sendMessage(
+        w.telegram_id,
+        `❌ <b>DOGS Withdrawal Rejected</b>\n\n` +
+        `Your withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected and refunded to your DOGS balance.\n` +
+        `<b>Reason:</b> ${reason}`,
+        { parse_mode: 'HTML' }
+      ).catch(() => {});
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[DOGS Admin] reject error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    client.release();
+  }
+});
+
+module.exports = { publicRouter, adminRouter };
