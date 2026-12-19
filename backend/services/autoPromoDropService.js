@@ -196,17 +196,28 @@ async function sendToTargetChannel(activeBot, target, text, primaryMarkup, fallb
   return { ok: false, error: lastError || 'Unknown send error' };
 }
 
+function getNextDailyIstRunTimestamp(targetHourIst = 17) {
+  // Compute next occurrence of targetHourIst:00 IST (UTC+05:30)
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const nowIstMs = Date.now() + IST_OFFSET_MS;
+  const istDate = new Date(nowIstMs);
+  istDate.setUTCHours(targetHourIst, 0, 0, 0);
+  // Schedule for tomorrow at targetHourIst:00 IST
+  istDate.setUTCDate(istDate.getUTCDate() + 1);
+  return istDate.getTime() - IST_OFFSET_MS;
+}
+
 /**
- * Generates a daily TASKY-only redeem code and posts it to Main Channel & Tasky Community.
+ * Generates or reuses a TASKY-only promo code and posts it to Main Channel & Tasky Community.
  */
-async function executeDailyPromoDrop({ isAutomated = true, customSettings = null } = {}) {
+async function executeDailyPromoDrop({ isAutomated = true, customSettings = null, existingPromo = null } = {}) {
   const settings = customSettings || await getAutoPromoSettings();
   const activeBot = getActiveTelegramBot();
   if (!activeBot) {
     return { success: false, error: 'Telegram bot is not initialized' };
   }
 
-  const promo = await createDailyRandomPromo({
+  const promo = existingPromo || await createDailyRandomPromo({
     minTasky: settings.minTasky,
     maxTasky: settings.maxTasky,
     maxUses: settings.maxUses
@@ -268,8 +279,8 @@ async function checkAndRunDailyPromoDrop() {
       return;
     }
 
-    // Reserve schedule lock BEFORE dispatching
-    const nextRun = now + 24 * 60 * 60 * 1000;
+    // Reserve schedule lock BEFORE dispatching (next run anchored to 17:00 IST tomorrow)
+    const nextRun = getNextDailyIstRunTimestamp(17);
     const updatedPre = {
       ...settings,
       lastRunDate: todayIst,
@@ -309,6 +320,7 @@ module.exports = {
   CHANNEL_TARGETS,
   getAutoPromoSettings,
   saveAutoPromoSettings,
+  getNextDailyIstRunTimestamp,
   executeDailyPromoDrop,
   buildDailyPromoMessage,
   startAutoPromoDropService

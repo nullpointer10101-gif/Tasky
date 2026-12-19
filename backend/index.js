@@ -87,9 +87,9 @@ app.use(express.static(path.join(__dirname, 'public'), staticCacheOptions));
 app.get('/api/version', (req, res) => {
   res.json({
     status: 'ok',
-    version: '1.0.4',
-    deploy_time: '2026-09-23T00:44:00Z',
-    message: 'Referral, Ad verification & payout locking active'
+    version: '1.0.5',
+    deploy_time: '2026-12-19T17:30:00Z',
+    message: 'DOGS currency, 7-day check-in, auto-payouts, 1h task auto-approve & daily promo drops active'
   });
 });
 

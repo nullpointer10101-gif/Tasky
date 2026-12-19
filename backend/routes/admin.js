@@ -1896,6 +1896,41 @@ router.post('/promos/auto-drop-now', async (req, res) => {
   }
 });
 
+router.post('/promos/rebroadcast-today', async (req, res) => {
+  try {
+    const settings = await getAutoPromoSettings();
+    let existingPromo = null;
+    if (settings.lastCode) {
+      const pRes = await pool.query(
+        'SELECT * FROM promo_codes WHERE code = $1 AND is_active = TRUE LIMIT 1',
+        [settings.lastCode]
+      );
+      if (pRes.rows.length > 0) existingPromo = pRes.rows[0];
+    }
+    if (!existingPromo) {
+      const latestRes = await pool.query(
+        `SELECT * FROM promo_codes
+         WHERE is_active = TRUE AND COALESCE(reward_gram, 0) = 0 AND reward_amount BETWEEN 1000 AND 10000
+         ORDER BY created_at DESC LIMIT 1`
+      );
+      if (latestRes.rows.length > 0) existingPromo = latestRes.rows[0];
+    }
+
+    const result = await executeDailyPromoDrop({
+      isAutomated: false,
+      customSettings: settings,
+      existingPromo
+    });
+    if (result.promo) {
+      res.json({ success: true, reused: Boolean(existingPromo), promo: result.promo, delivery: result.delivery });
+    } else {
+      res.status(500).json({ error: result.error || 'Failed to rebroadcast code' });
+    }
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/promos', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM promo_codes ORDER BY created_at DESC');
