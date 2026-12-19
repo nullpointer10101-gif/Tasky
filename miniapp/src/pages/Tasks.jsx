@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { showRewardedAd, showMiniAdsInterstitial } from '../adUtils';
+import { showRewardedAd, showPostTaskAd } from '../adUtils';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PackageOpen, Clock, CheckCircle2, XCircle, ExternalLink, Image as ImageIcon, AlertCircle, ShieldAlert, Twitter, Send, Globe, Youtube, Repeat, CheckSquare, Cpu, Zap, Bot, Video, Rocket, Gift, Flame, Coins, Sparkles, Gem, ChevronRight } from 'lucide-react';
@@ -279,7 +279,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
         reloadData();
         refreshUser();
         if (activeTask.verification_type !== 'auto_ad') {
-          showMiniAdsInterstitial();
+          showPostTaskAd().catch(() => {});
         }
       } else {
         showToast(res.error || 'Failed to submit', 'error');

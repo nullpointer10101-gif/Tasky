@@ -46,79 +46,80 @@ async function sendWithRetry(sendFn, retries = 2) {
 }
 
 /**
- * Brand-new Tasky broadcast templates (DOGS Floating Campaign + 50-Ad GRAM + NFT Miners).
+ * Brand-new Tasky broadcast templates (+10 DOGS/Task, 7-Day Check-In, +100 DOGS/Ref, 50 DOGS Auto-Payout, Daily Bounty Code, 50-Ad GRAM).
  */
 const TEMPLATES = [
   {
-    label: '1. 🦴 +100 DOGS / 1-Task Friend',
+    label: '1. 🦴 +10 DOGS / Task + +100 / Ref',
     text:
-      `🦴 <b>DOGS CAMPAIGN IS LIVE!</b>\n\n` +
-      `• Invite 1 friend (1 task only) ➔ <b>+100 DOGS</b>\n` +
-      `• Reach <b>300 DOGS</b> ➔ <b>Auto-Payout to TON</b> ⚡\n\n` +
-      `👇 Tap the floating 🦴 button inside @TaskyAppbot:`,
-    button: '🦴 Open DOGS Campaign'
+      `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n` +
+      `• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n` +
+      `• Invite 1 friend (1 task) ➔ <b>+100 DOGS</b> ⚡\n` +
+      `• Wallet withdraw from just <b>50 DOGS</b>!\n\n` +
+      `👇 Start stacking DOGS inside @TaskyAppbot:`,
+    button: '🦴 Earn DOGS Now'
   },
   {
-    label: '2. ⚡ 3 Friends = 300 DOGS Auto',
+    label: '2. 🗓️ 7-Day DOGS Check-In Streak',
     text:
-      `⚡ <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\n` +
-      `No ad-watch needed — just <b>1 task</b> per friend.\n` +
-      `Claim straight inside the floating DOGS campaign! 🦴\n\n` +
-      `👇 Invite & track your vault now:`,
-    button: '⚡ Claim 300 DOGS'
+      `🗓️ <b>7-DAY DOGS CHECK-IN IS LIVE!</b>\n\n` +
+      `Claim free DOGS every single day:\n` +
+      `Day 1 <b>+5</b> ➔ Day 4 <b>+12</b> ➔ Day 7 <b>+30 DOGS</b> 🦴\n\n` +
+      `👇 Claim today's streak before reset:`,
+    button: '🗓️ Claim Daily DOGS'
   },
   {
-    label: '3. 💎 50 Ads = 0.02 GRAM Daily',
+    label: '3. ⚡ 50 DOGS Auto-Payout to TON',
+    text:
+      `⚡ <b>50 DOGS AUTO-PAYOUT LIVE!</b>\n\n` +
+      `• Wallet Withdraw: Min <b>50 DOGS</b> 🦴\n` +
+      `• Referral Campaign: Min <b>300 DOGS</b> 🚀\n` +
+      `Sent automatically on-chain to your TON wallet!\n\n` +
+      `👇 Open Wallet & check your balance:`,
+    button: '⚡ Withdraw DOGS'
+  },
+  {
+    label: '4. 💎 50 Ads = 0.02 GRAM Daily',
     text:
       `💎 <b>0.02 GRAM DAILY QUEST READY</b>\n\n` +
       `• Watch <b>50 quick ads</b> today\n` +
-      `• Instant <b>0.02 GRAM</b> auto-payout to TON ⚡\n\n` +
+      `• Auto-payout <b>0.02 GRAM</b> straight to TON ⚡\n\n` +
       `👇 Complete your daily quest on @TaskyAppbot:`,
     button: '💎 Claim 0.02 GRAM'
   },
   {
-    label: '4. 🚀 Earn DOGS + GRAM Today',
+    label: '5. 🎁 Daily Bounty Code (1K–10K TASKY)',
     text:
-      `🚀 <b>DOUBLE REWARDS ACTIVE ON TASKY</b>\n\n` +
-      `🦴 <b>DOGS:</b> +100 / friend (1 task) • Min 300\n` +
-      `💎 <b>GRAM:</b> 50 daily ads ➔ 0.02 GRAM\n\n` +
-      `👇 Open @TaskyAppbot & stack both:`,
-    button: '🚀 Open Tasky Now'
+      `🎁 <b>DAILY BOUNTY CODE DROPS!</b>\n\n` +
+      `Fresh <b>1,000 – 10,000 TASKY</b> redeem codes drop daily in @Tasky_Official & @TaskyOfficialCommunity 🔥\n\n` +
+      `👇 Tap Home ➔ Redeem Bounty Code to claim:`,
+    button: '🎁 Redeem Bounty Code'
   },
   {
-    label: '5. 🔥 Zero Verification for DOGS',
+    label: '6. 🔥 3 Friends = 300 DOGS On-Chain',
     text:
-      `🔥 <b>EASIEST +100 DOGS AIRDROP</b>\n\n` +
-      `Friend finishes <b>1 simple task</b> ➔ You get <b>+100 DOGS</b>!\n` +
-      `Auto-withdraws to TON at <b>300 DOGS</b>. ⚡\n\n` +
-      `👇 Grab your invite link:`,
+      `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\n` +
+      `No ad-watch needed — friend completes just <b>1 task</b> ➔ You get <b>+100 DOGS</b> 🦴\n` +
+      `Plus <b>+10 DOGS</b> for every task you do!\n\n` +
+      `👇 Tap the floating 🦴 Campaign button:`,
     button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '6. 💎 NFT Miners + +100 DOGS',
+    label: '7. 💎 NFT Miners + DOGS Stacking',
     text:
       `💎 <b>PASSIVE GRAM + INSTANT DOGS</b>\n\n` +
-      `• Deploy NFT Miners for daily GRAM yields\n` +
-      `• Invite 1-task friends for <b>+100 DOGS</b> each 🦴\n\n` +
-      `👇 Tap to open your @TaskyAppbot vault:`,
+      `• Deploy NFT Miners for daily GRAM yields ⛏️\n` +
+      `• Earn <b>+10 DOGS</b> per task & <b>+100 DOGS</b> per ref 🦴\n\n` +
+      `👇 Open @TaskyAppbot & grow all 3 balances:`,
     button: '💎 Boost Earnings Now'
   },
   {
-    label: '7. ⏳ Daily Slots Refreshed',
-    text:
-      `⏳ <b>DAILY SLOTS REFRESHED!</b>\n\n` +
-      `✅ 50-Ad Quest: <b>0.02 GRAM</b>\n` +
-      `✅ Floating Campaign: <b>+100 DOGS / ref</b>\n\n` +
-      `👇 Claim before today's reset:`,
-    button: '📲 Open @TaskyAppbot'
-  },
-  {
-    label: '8. 👑 Auto-Payouts Live on TON',
+    label: '8. 👑 Live Auto-Payouts on @TaskyPayouts',
     text:
       `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n` +
-      `🦴 <b>300 DOGS</b> • 💎 <b>0.02 GRAM</b>\n` +
-      `Live TX proofs posted on @TaskyPayouts ⚡\n\n` +
-      `👇 Launch Tasky now:`,
+      `🦴 <b>50 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>\n` +
+      `Real on-chain TX proofs posted on @TaskyPayouts ⚡\n\n` +
+      `👇 Launch Tasky & earn today:`,
     button: '👑 Launch Tasky Vault'
   }
 ];

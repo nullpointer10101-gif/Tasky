@@ -246,6 +246,20 @@ export async function showMiniAdsRewarded(providerName = 'miniads') {
 }
 
 /**
+ * Shows an ad right after a user completes/submits a non-ad task:
+ * 1st: Adexium interstitial -> 2nd fallback: Mini Ads (MiniEmpire).
+ * Non-blocking so task rewards and UI remain instant.
+ */
+export async function showPostTaskAd() {
+  try {
+    console.log('[AdManager] 🎬 Triggering post-task ad (1st Adexium -> 2nd Mini Ads)...');
+    return await showAdexiumAd(true);
+  } catch (_) {
+    return { success: false };
+  }
+}
+
+/**
  * Shows a non-blocking Mini Ads interstitial at natural breaks.
  */
 export function showMiniAdsInterstitial() {
