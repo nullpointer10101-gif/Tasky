@@ -46,7 +46,7 @@ async function sendWithRetry(sendFn, retries = 2) {
 }
 
 /**
- * Brand-new Tasky broadcast templates (+10 DOGS/Task, 7-Day Check-In, +100 DOGS/Ref, 50 DOGS Auto-Payout, Daily Bounty Code, 50-Ad GRAM).
+ * Brand-new Tasky broadcast templates (+10 DOGS/Task, 7-Day Check-In, +100 DOGS/Ref, 100 DOGS Auto-Payout, Daily Bounty Code, 50-Ad GRAM, DOGS Yield Plans).
  */
 const TEMPLATES = [
   {
@@ -54,8 +54,8 @@ const TEMPLATES = [
     text:
       `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n` +
       `• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n` +
-      `• Invite 1 friend (1 task) ➔ <b>+100 DOGS</b> ⚡\n` +
-      `• Wallet withdraw from just <b>50 DOGS</b>!\n\n` +
+      `• Invite 1 friend (3 tasks) ➔ <b>+100 DOGS</b> ⚡\n` +
+      `• Wallet withdraw from just <b>100 DOGS</b>!\n\n` +
       `👇 Start stacking DOGS inside @TaskyAppbot:`,
     button: '🦴 Earn DOGS Now'
   },
@@ -69,10 +69,10 @@ const TEMPLATES = [
     button: '🗓️ Claim Daily DOGS'
   },
   {
-    label: '3. ⚡ 50 DOGS Auto-Payout to TON',
+    label: '3. ⚡ 100 DOGS Auto-Payout to TON',
     text:
-      `⚡ <b>50 DOGS AUTO-PAYOUT LIVE!</b>\n\n` +
-      `• Wallet Withdraw: Min <b>50 DOGS</b> 🦴\n` +
+      `⚡ <b>100 DOGS AUTO-PAYOUT LIVE!</b>\n\n` +
+      `• Wallet Withdraw: Min <b>100 DOGS</b> 🦴\n` +
       `• Referral Campaign: Min <b>300 DOGS</b> 🚀\n` +
       `Sent automatically on-chain to your TON wallet!\n\n` +
       `👇 Open Wallet & check your balance:`,
@@ -99,13 +99,22 @@ const TEMPLATES = [
     label: '6. 🔥 3 Friends = 300 DOGS On-Chain',
     text:
       `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\n` +
-      `No ad-watch needed — friend completes just <b>1 task</b> ➔ You get <b>+100 DOGS</b> 🦴\n` +
+      `No ad-watch needed — friend completes <b>3 tasks</b> ➔ You get <b>+100 DOGS</b> 🦴\n` +
       `Plus <b>+10 DOGS</b> for every task you do!\n\n` +
       `👇 Tap the floating 🦴 Campaign button:`,
     button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '7. 💎 NFT Miners + DOGS Stacking',
+    label: '7. 👑 NEW: DOGS Daily Yield Plans',
+    text:
+      `👑 <b>NEW: DOGS DAILY PLANS ARE LIVE!</b>\n\n` +
+      `• 🎁 <b>Free Plan (10 New Refs):</b> <b>500 DOGS/day</b> × 3 Days\n` +
+      `• 💎 <b>Pro Plan (0.2 GRAM Wallet):</b> <b>1,500 DOGS/day</b> × 5 Days\n\n` +
+      `Claims add directly to your DOGS balance! 👇`,
+    button: '👑 Open DOGS Plans'
+  },
+  {
+    label: '8. 💎 NFT Miners + DOGS Stacking',
     text:
       `💎 <b>PASSIVE GRAM + INSTANT DOGS</b>\n\n` +
       `• Deploy NFT Miners for daily GRAM yields ⛏️\n` +
@@ -114,10 +123,10 @@ const TEMPLATES = [
     button: '💎 Boost Earnings Now'
   },
   {
-    label: '8. 👑 Live Auto-Payouts on @TaskyPayouts',
+    label: '9. ⚡ Live Auto-Payouts on @TaskyPayouts',
     text:
       `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n` +
-      `🦴 <b>50 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>\n` +
+      `🦴 <b>100 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>\n` +
       `Real on-chain TX proofs posted on @TaskyPayouts ⚡\n\n` +
       `👇 Launch Tasky & earn today:`,
     button: '👑 Launch Tasky Vault'

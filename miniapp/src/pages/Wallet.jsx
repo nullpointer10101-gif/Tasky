@@ -69,12 +69,14 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [suffixChecking, setSuffixChecking] = useState(false);
   const [suffixCopied, setSuffixCopied] = useState(false);
 
-  // ── DOGS CURRENCY WITHDRAWAL STATE (Min 50 DOGS) ──
+  // ── DOGS CURRENCY WITHDRAWAL STATE (Min 100 DOGS) ──
   const [dogsInfo, setDogsInfo] = useState(null);
   const [withdrawDogsAmount, setWithdrawDogsAmount] = useState('');
   const [withdrawDogsWallet, setWithdrawDogsWallet] = useState('');
   const [isWithdrawingDogs, setIsWithdrawingDogs] = useState(false);
   const [dogsCooldownStr, setDogsCooldownStr] = useState('');
+  const [dogsUnlockTimeStr, setDogsUnlockTimeStr] = useState('');
+  const [currentTimeStr, setCurrentTimeStr] = useState('');
   const dogsInfoRef = React.useRef(null);
 
   const { showToast } = useToast();
@@ -121,17 +123,37 @@ export default function Wallet({ user, refreshUser, navigate }) {
   }, [activeTab, dogsInfo?.has_pending_withdrawal]);
 
   useEffect(() => {
-    if (!dogsInfo?.has_reached_daily_limit || !dogsInfo?.next_withdrawal_at) {
+    if (!dogsInfo?.has_reached_daily_limit || (!dogsInfo?.next_withdrawal_at && !dogsInfo?.seconds_until_next_withdrawal)) {
       setDogsCooldownStr('');
+      setDogsUnlockTimeStr('');
+      setCurrentTimeStr('');
       return;
     }
-    const targetMs = new Date(dogsInfo.next_withdrawal_at).getTime();
-    if (Number.isNaN(targetMs)) {
+
+    const serverNowMs = dogsInfo?.server_now ? new Date(dogsInfo.server_now).getTime() : Date.now();
+    const serverOffset = Number.isFinite(serverNowMs) ? serverNowMs - Date.now() : 0;
+    const rawTargetMs = dogsInfo?.next_withdrawal_at ? new Date(dogsInfo.next_withdrawal_at).getTime() : NaN;
+    const fallbackTargetMs = Number.isFinite(Number(dogsInfo?.seconds_until_next_withdrawal))
+      ? Date.now() + Number(dogsInfo.seconds_until_next_withdrawal) * 1000
+      : NaN;
+    const targetMs = Number.isFinite(rawTargetMs) ? rawTargetMs - serverOffset : fallbackTargetMs;
+
+    if (!Number.isFinite(targetMs)) {
       setDogsCooldownStr('');
+      setDogsUnlockTimeStr('');
       return;
     }
+
+    setDogsUnlockTimeStr(
+      new Date(targetMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    );
+
     const tick = () => {
-      const diff = Math.max(0, targetMs - Date.now());
+      const now = Date.now();
+      setCurrentTimeStr(
+        new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      );
+      const diff = Math.max(0, targetMs - now);
       if (diff <= 0) {
         setDogsCooldownStr('00:00:00');
         fetchDogsData();
@@ -147,13 +169,13 @@ export default function Wallet({ user, refreshUser, navigate }) {
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [dogsInfo?.has_reached_daily_limit, dogsInfo?.next_withdrawal_at]);
+  }, [dogsInfo?.has_reached_daily_limit, dogsInfo?.next_withdrawal_at, dogsInfo?.seconds_until_next_withdrawal, dogsInfo?.server_now]);
 
   const handleWithdrawDogs = async () => {
     const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     if (!tid) return showToast('Telegram user ID required', 'error');
 
-    const minWalletDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 50);
+    const minWalletDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 100);
     const availDogs = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
     const amt = parseFloat(withdrawDogsAmount);
 
@@ -461,7 +483,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   ];
 
   const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
-  const minDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 50);
+  const minDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 100);
   const dogsHistory = dogsInfo?.withdrawals || [];
 
   return (
@@ -758,6 +780,12 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       </>
                     )}
                   </Button>
+
+                  {dogsInfo?.has_reached_daily_limit && dogsUnlockTimeStr && (
+                    <p className="text-[11px] font-mono text-ink-soft text-center tabular-nums">
+                      Unlocks at <strong className="text-ink">{dogsUnlockTimeStr}</strong> · Current time: {currentTimeStr}
+                    </p>
+                  )}
                 </div>
               </div>
 

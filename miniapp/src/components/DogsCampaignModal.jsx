@@ -58,6 +58,8 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const [activeTab, setActiveTab] = useState('claims'); // 'claims' | 'friends'
   const [copied, setCopied] = useState(false);
   const [cooldownStr, setCooldownStr] = useState('');
+  const [unlockTimeStr, setUnlockTimeStr] = useState('');
+  const [currentTimeStr, setCurrentTimeStr] = useState('');
 
   const loadCampaign = useCallback(async (silent = false) => {
     if (!telegramId) return;
@@ -106,21 +108,43 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const dailyUsed = Number(status?.daily_withdrawals_used ?? 0);
   const hasReachedDailyLimit = Boolean(status?.has_reached_daily_limit || dailyUsed >= dailyLimit);
   const nextWithdrawalAt = status?.next_withdrawal_at || null;
+  const serverNow = status?.server_now || null;
+  const secondsUntilNextWithdrawal = status?.seconds_until_next_withdrawal ?? null;
   const recentRewards = status?.recent_rewards || [];
   const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight && !hasReachedDailyLimit;
 
   useEffect(() => {
-    if (!isOpen || !hasReachedDailyLimit || !nextWithdrawalAt) {
+    if (!isOpen || !hasReachedDailyLimit || (!nextWithdrawalAt && !secondsUntilNextWithdrawal)) {
       setCooldownStr('');
+      setUnlockTimeStr('');
+      setCurrentTimeStr('');
       return;
     }
-    const targetMs = new Date(nextWithdrawalAt).getTime();
-    if (Number.isNaN(targetMs)) {
+
+    const serverNowMs = serverNow ? new Date(serverNow).getTime() : Date.now();
+    const serverOffset = Number.isFinite(serverNowMs) ? serverNowMs - Date.now() : 0;
+    const rawTargetMs = nextWithdrawalAt ? new Date(nextWithdrawalAt).getTime() : NaN;
+    const fallbackTargetMs = Number.isFinite(Number(secondsUntilNextWithdrawal))
+      ? Date.now() + Number(secondsUntilNextWithdrawal) * 1000
+      : NaN;
+    const targetMs = Number.isFinite(rawTargetMs) ? rawTargetMs - serverOffset : fallbackTargetMs;
+
+    if (!Number.isFinite(targetMs)) {
       setCooldownStr('');
+      setUnlockTimeStr('');
       return;
     }
+
+    setUnlockTimeStr(
+      new Date(targetMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    );
+
     const tick = () => {
-      const diff = Math.max(0, targetMs - Date.now());
+      const now = Date.now();
+      setCurrentTimeStr(
+        new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      );
+      const diff = Math.max(0, targetMs - now);
       if (diff <= 0) {
         setCooldownStr('00:00:00');
         loadCampaign(true);
@@ -136,7 +160,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [isOpen, hasReachedDailyLimit, nextWithdrawalAt, loadCampaign]);
+  }, [isOpen, hasReachedDailyLimit, nextWithdrawalAt, secondsUntilNextWithdrawal, serverNow, loadCampaign]);
 
   const referralLink = `https://t.me/TaskyAppbot?start=${user?.referral_code || telegramId || ''}`;
 
@@ -406,6 +430,11 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                         </>
                       )}
                     </button>
+                    {hasReachedDailyLimit && unlockTimeStr && (
+                      <p className="text-[11px] font-mono text-ink-soft text-center tabular-nums">
+                        Unlocks at <strong className="text-ink">{unlockTimeStr}</strong> · Current time: {currentTimeStr}
+                      </p>
+                    )}
                   </div>
 
                   {/* Activity Tabs */}

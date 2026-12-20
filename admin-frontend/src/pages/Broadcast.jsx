@@ -128,15 +128,15 @@ export default function Broadcast() {
   const defaultGramTemplates = [
     {
       label: '1. 🦴 +10 DOGS / Task + +100 / Ref',
-      text: `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n• Invite 1 friend (3 tasks) ➔ <b>+100 DOGS</b> ⚡\n• Wallet withdraw from just <b>50 DOGS</b>!\n\n👇 Start stacking DOGS inside @TaskyAppbot:`
+      text: `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n• Invite 1 friend (3 tasks) ➔ <b>+100 DOGS</b> ⚡\n• Wallet withdraw from just <b>100 DOGS</b>!\n\n👇 Start stacking DOGS inside @TaskyAppbot:`
     },
     {
       label: '2. 🗓️ 7-Day DOGS Check-In Streak',
       text: `🗓️ <b>7-DAY DOGS CHECK-IN IS LIVE!</b>\n\nClaim free DOGS every single day:\nDay 1 <b>+5</b> ➔ Day 4 <b>+12</b> ➔ Day 7 <b>+30 DOGS</b> 🦴\n\n👇 Claim today's streak before reset:`
     },
     {
-      label: '3. ⚡ 50 DOGS Auto-Payout to TON',
-      text: `⚡ <b>50 DOGS AUTO-PAYOUT LIVE!</b>\n\n• Wallet Withdraw: Min <b>50 DOGS</b> 🦴\n• Referral Campaign: Min <b>300 DOGS</b> 🚀\nSent automatically on-chain to your TON wallet!\n\n👇 Open Wallet & check your balance:`
+      label: '3. ⚡ 100 DOGS Auto-Payout to TON',
+      text: `⚡ <b>100 DOGS AUTO-PAYOUT LIVE!</b>\n\n• Wallet Withdraw: Min <b>100 DOGS</b> 🦴\n• Referral Campaign: Min <b>300 DOGS</b> 🚀\nSent automatically on-chain to your TON wallet!\n\n👇 Open Wallet & check your balance:`
     },
     {
       label: '4. 💎 50 Ads = 0.02 GRAM Daily',
@@ -151,12 +151,16 @@ export default function Broadcast() {
       text: `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\nNo ad-watch needed — friend completes <b>3 tasks</b> ➔ You get <b>+100 DOGS</b> 🦴\nPlus <b>+10 DOGS</b> for every task you do!\n\n👇 Tap the floating 🦴 Campaign button:`
     },
     {
-      label: '7. 💎 NFT Miners + DOGS Stacking',
+      label: '7. 👑 NEW: DOGS Daily Yield Plans',
+      text: `👑 <b>NEW: DOGS DAILY PLANS ARE LIVE!</b>\n\n• 🎁 <b>Free Plan (10 New Refs):</b> <b>500 DOGS/day</b> × 3 Days\n• 💎 <b>Pro Plan (0.2 GRAM Wallet):</b> <b>1,500 DOGS/day</b> × 5 Days\n\nClaims add directly to your DOGS balance! 👇`
+    },
+    {
+      label: '8. 💎 NFT Miners + DOGS Stacking',
       text: `💎 <b>PASSIVE GRAM + INSTANT DOGS</b>\n\n• Deploy NFT Miners for daily GRAM yields ⛏️\n• Earn <b>+10 DOGS</b> per task & <b>+100 DOGS</b> per ref 🦴\n\n👇 Open @TaskyAppbot & grow all 3 balances:`
     },
     {
-      label: '8. 👑 Live Auto-Payouts on @TaskyPayouts',
-      text: `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n🦴 <b>50 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>\nReal on-chain TX proofs posted on @TaskyPayouts ⚡\n\n👇 Launch Tasky & earn today:`
+      label: '9. ⚡ Live Auto-Payouts on @TaskyPayouts',
+      text: `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n🦴 <b>100 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>\nReal on-chain TX proofs posted on @TaskyPayouts ⚡\n\n👇 Launch Tasky & earn today:`
     }
   ];
   const [gramTemplates, setGramTemplates] = useState(defaultGramTemplates);

@@ -124,7 +124,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
             Referrals &amp; Commissions
           </h1>
           <p className="text-xs text-ink-soft mt-0.5">
-            Invite friends to unlock +100 DOGS per 3-task referral and 3-tier NFT commissions.
+            Invite friends to unlock +100 DOGS per 3-task referral, TASKY bonuses, and spin rewards.
           </p>
         </div>
 
@@ -271,79 +271,38 @@ export default function Referral({ user, onOpenDogsCampaign }) {
             })}
           </div>
 
-          {/* Team NFT Commission Vault */}
-          <Card padding="p-5" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
-                <Zap size={18} />
+          {/* Legacy Commission Vault (hidden unless user has unclaimed balance > 0) */}
+          {parseFloat(refData?.unclaimed_commission || 0) > 0 && (
+            <Card padding="p-5" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
+                  <Zap size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-ink">Unclaimed Referral Commission</h3>
+                  <p className="text-xs text-ink-soft mt-0.5">
+                    Min claim 1.0 GRAM · Instant transfer to your Vault balance
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-ink">Team NFT Commission Vault</h3>
-                <p className="text-xs text-ink-soft mt-0.5">
-                  Min claim 1.0 GRAM · Instant transfer to your Vault balance
-                </p>
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-4">
-              <div className="text-left sm:text-right">
-                <p className="text-[10px] uppercase text-ink-soft font-medium">Unclaimed</p>
-                <p className="font-mono text-base font-bold text-ink tabular-nums">
-                  {parseFloat(refData?.unclaimed_commission || 0).toFixed(3)} GRAM
-                </p>
+              <div className="flex items-center justify-between sm:justify-end gap-4">
+                <div className="text-left sm:text-right">
+                  <p className="text-[10px] uppercase text-ink-soft font-medium">Unclaimed</p>
+                  <p className="font-mono text-base font-bold text-ink tabular-nums">
+                    {parseFloat(refData?.unclaimed_commission || 0).toFixed(3)} GRAM
+                  </p>
+                </div>
+                <Button
+                  variant={parseFloat(refData?.unclaimed_commission || 0) >= 1.0 ? 'emerald' : 'secondary'}
+                  onClick={handleClaimCommission}
+                  disabled={parseFloat(refData?.unclaimed_commission || 0) < 1.0 || claimingComm}
+                >
+                  {claimingComm ? 'Claiming...' : 'Claim'}
+                </Button>
               </div>
-              <Button
-                variant={parseFloat(refData?.unclaimed_commission || 0) >= 1.0 ? 'emerald' : 'secondary'}
-                onClick={handleClaimCommission}
-                disabled={parseFloat(refData?.unclaimed_commission || 0) < 1.0 || claimingComm}
-              >
-                {claimingComm ? 'Claiming...' : 'Claim'}
-              </Button>
-            </div>
-          </Card>
-
-          {/* Commission Matrix Table */}
-          <Card padding="p-5" className="space-y-3">
-            <h3 className="text-sm font-bold text-ink">3-Level NFT Commission Schedule</h3>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-border bg-surface-soft text-[10.5px] font-mono uppercase text-ink-soft">
-                    <th className="p-3">NFT Card</th>
-                    <th className="p-3">Price</th>
-                    <th className="p-3 text-success">L1 Direct (30%)</th>
-                    <th className="p-3 text-brand-ink">L2 Upline (10%)</th>
-                    <th className="p-3 text-ink-soft">L3 Upline (4%)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border font-mono tabular-nums">
-                  <tr>
-                    <td className="p-3 font-sans font-semibold text-ink">Starter Miner #01</td>
-                    <td className="p-3 text-ink-soft">0.50 GRAM</td>
-                    <td className="p-3 text-success font-bold">+0.15 GRAM</td>
-                    <td className="p-3 text-brand-ink">+0.05 GRAM</td>
-                    <td className="p-3 text-ink-soft">+0.02 GRAM</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-sans font-semibold text-ink">Turbo Miner #02</td>
-                    <td className="p-3 text-ink-soft">1.00 GRAM</td>
-                    <td className="p-3 text-success font-bold">+0.30 GRAM</td>
-                    <td className="p-3 text-brand-ink">+0.10 GRAM</td>
-                    <td className="p-3 text-ink-soft">+0.04 GRAM</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-sans font-semibold text-ink flex items-center gap-1.5">
-                      <Flame size={13} className="text-warning" /> Mega Miner #03
-                    </td>
-                    <td className="p-3 text-ink-soft">5.00 GRAM</td>
-                    <td className="p-3 text-success font-bold">+1.50 GRAM</td>
-                    <td className="p-3 text-brand-ink">+0.50 GRAM</td>
-                    <td className="p-3 text-ink-soft">+0.20 GRAM</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Card>
+            </Card>
+          )}
 
           <Card padding="p-5" className="space-y-3">
             <h3 className="text-sm font-bold text-ink">Program Guidelines</h3>

@@ -96,12 +96,18 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [copiedMemo, setCopiedMemo] = useState(false);
 
-  // Tick every second so active timers count down live
+  // Tick every second so active timers count down live (server-synced)
   const [nowMs, setNowMs] = useState(Date.now());
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [awaitingPayPoll, setAwaitingPayPoll] = useState(false);
+  const actionLockRef = React.useRef(false);
+
   useEffect(() => {
     const iv = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(iv);
   }, []);
+
+  const effectiveNowMs = nowMs + serverOffsetMs;
 
   const loadOverview = useCallback(
     async (silent = false) => {
@@ -110,9 +116,15 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       try {
         const { data, error } = await getDogsPlansOverview(telegramId);
         if (!error && data) {
+          if (data.server_now) {
+            const sMs = new Date(data.server_now).getTime();
+            if (!Number.isNaN(sMs)) setServerOffsetMs(sMs - Date.now());
+          }
           setOverview(data);
           if (data.pending_invoice) {
             setInvoice((prev) => prev || { ...data.pending_invoice, admin_wallet: data.admin_wallet });
+          } else {
+            setInvoice(null);
           }
         }
       } catch (err) {
@@ -128,7 +140,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     loadOverview(false);
   }, [loadOverview]);
 
-  const activeValidRefs = Number(overview?.active_valid_referrals ?? user?.valid_referrals ?? 0);
+  const activeValidRefs = Number(overview?.active_valid_referrals ?? 0);
   const dogsBalance = Number(overview?.dogs_balance ?? user?.dogs_balance ?? 0);
   const freePlanUsed = Boolean(overview?.free_plan_used);
   const hasActivePaidPlan = Boolean(overview?.has_active_paid_plan);
@@ -137,16 +149,17 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const plansList = overview?.plans || [];
   const activePlans = plansList.filter((p) => {
     const expMs = new Date(p.expires_at).getTime();
-    return p.status === 'active' && p.claims_made < p.max_claims && nowMs < expMs;
+    return p.status === 'active' && p.claims_made < p.max_claims && effectiveNowMs < expMs;
   });
   const pastPlans = plansList.filter((p) => !activePlans.some((a) => a.id === p.id));
 
   const handleActivateFree = async () => {
-    if (!telegramId) return;
+    if (!telegramId || actionLockRef.current || activatingFree) return;
     if (activeValidRefs < 10) {
-      showToast(`Need 10 active valid referrals to activate (you have ${activeValidRefs}/10).`, 'error');
+      showToast(`Need 10 new active valid referrals to activate (you have ${activeValidRefs}/10).`, 'error');
       return;
     }
+    actionLockRef.current = true;
     setActivatingFree(true);
     try {
       const { data, error } = await activateFreeDogsPlan(telegramId);
@@ -162,15 +175,17 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       showToast('Connection error activating Free Plan.', 'error');
     } finally {
       setActivatingFree(false);
+      actionLockRef.current = false;
     }
   };
 
   const handleOpenPaidCheckout = async () => {
-    if (!telegramId) return;
+    if (!telegramId || actionLockRef.current || creatingInvoice) return;
     if (hasActivePaidPlan) {
       showToast('You already have an active Pro 1500 Plan.', 'info');
       return;
     }
+    actionLockRef.current = true;
     setCreatingInvoice(true);
     try {
       const { data, error } = await createDogsPlanInvoice(telegramId);
@@ -179,11 +194,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         return;
       }
       setInvoice(data.invoice);
+      setAwaitingPayPoll(false);
       setPaymentModalOpen(true);
     } catch {
       showToast('Network error creating invoice.', 'error');
     } finally {
       setCreatingInvoice(false);
+      actionLockRef.current = false;
     }
   };
 
@@ -199,6 +216,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       showToast('Memo copied! Opening external TON wallet...', 'info');
     } catch {}
 
+    setAwaitingPayPoll(true);
     const tonkeeperUrl = `https://app.tonkeeper.com/transfer/${wallet}?amount=${nanoAmount}&text=${encodeURIComponent(
       memo
     )}`;
@@ -211,7 +229,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   };
 
   const handlePayWithTonConnect = async () => {
-    if (!invoice) return;
+    if (!invoice || actionLockRef.current) return;
     const price = parseFloat(invoice.price_gram || 0.2);
     const nanoAmount = Math.round(price * 1e9);
     const wallet = invoice.admin_wallet || adminWallet;
@@ -223,52 +241,73 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       return;
     }
 
+    actionLockRef.current = true;
     try {
       setVerifyingPay(true);
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 600,
         messages: [{ address: wallet, amount: nanoAmount.toString() }],
       });
-      showToast('Transaction sent! Wait ~20s then tap Verify Payment.', 'success');
+      setAwaitingPayPoll(true);
+      showToast('Transaction sent! Auto-checking blockchain...', 'success');
     } catch (err) {
       console.warn('[TonConnect] cancel/error:', err?.message);
-      showToast('Cancelled or failed — you can also pay via Tonkeeper button below.', 'info');
+      showToast('Cancelled or failed — you can also pay via Tonkeeper button above.', 'info');
     } finally {
       setVerifyingPay(false);
+      actionLockRef.current = false;
     }
   };
 
-  const handleVerifyPayment = async () => {
-    if (!telegramId || !invoice) return;
-    setVerifyingPay(true);
+  const handleVerifyPayment = useCallback(async (silent = false) => {
+    if (!telegramId || !invoice || actionLockRef.current) return;
+    actionLockRef.current = true;
+    if (!silent) setVerifyingPay(true);
     try {
-      const { data, error } = await verifyDogsPlanPayment(telegramId, invoice.id, txHashInput.trim());
+      const { data, error } = await verifyDogsPlanPayment(
+        telegramId,
+        invoice.id,
+        txHashInput.trim(),
+        connectedAddress || ''
+      );
       if (error) {
-        showToast(error, 'error');
+        if (!silent) showToast(error, 'error');
         return;
       }
       if (data?.success && data?.status === 'active') {
         triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
         showToast(data.message || 'Pro 1500 Plan activated!', 'success');
+        setAwaitingPayPoll(false);
         setPaymentModalOpen(false);
         setTxHashInput('');
         await loadOverview(true);
         refreshUser?.();
-      } else {
+      } else if (!silent) {
         showToast(
           data?.message || 'Transfer not detected yet. Wait 15–30s after paying and tap Verify again.',
           'info'
         );
       }
     } catch {
-      showToast('Network error verifying payment.', 'error');
+      if (!silent) showToast('Network error verifying payment.', 'error');
     } finally {
-      setVerifyingPay(false);
+      if (!silent) setVerifyingPay(false);
+      actionLockRef.current = false;
     }
-  };
+  }, [telegramId, invoice, txHashInput, connectedAddress, loadOverview, refreshUser, showToast]);
+
+  // Background auto-poll inside modal after user opens wallet to pay
+  useEffect(() => {
+    if (!paymentModalOpen || !awaitingPayPoll || !invoice) return;
+    const iv = setInterval(() => {
+      handleVerifyPayment(true);
+    }, 7000);
+    return () => clearInterval(iv);
+  }, [paymentModalOpen, awaitingPayPoll, invoice, handleVerifyPayment]);
 
   const handleClaimPlan = async (planId) => {
-    if (!telegramId) return;
+    if (!telegramId || actionLockRef.current || claimingPlanId !== null) return;
+    actionLockRef.current = true;
     setClaimingPlanId(planId);
     try {
       const { data, error } = await claimDogsPlanReward(telegramId, planId);
@@ -285,6 +324,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       showToast('Connection error claiming reward.', 'error');
     } finally {
       setClaimingPlanId(null);
+      actionLockRef.current = false;
     }
   };
 
@@ -375,9 +415,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               {activePlans.map((plan) => {
                 const isPro = plan.plan_key === 'pro_1500';
                 const expMs = new Date(plan.expires_at).getTime();
-                const expirySec = Math.max(0, Math.floor((expMs - nowMs) / 1000));
+                const expirySec = Math.max(0, Math.floor((expMs - effectiveNowMs) / 1000));
                 const nextClaimSec = plan.last_claimed_at
-                  ? Math.max(0, Math.ceil((new Date(plan.last_claimed_at).getTime() + 86400000 - nowMs) / 1000))
+                  ? Math.max(0, Math.ceil((new Date(plan.last_claimed_at).getTime() + 86400000 - effectiveNowMs) / 1000))
                   : 0;
                 const canClaimNow = !plan.last_claimed_at || nextClaimSec <= 0;
 
@@ -801,7 +841,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 <Button
                   variant="emerald"
                   className="w-full py-3.5"
-                  onClick={handleVerifyPayment}
+                  onClick={() => handleVerifyPayment(false)}
                   disabled={verifyingPay}
                 >
                   {verifyingPay ? (
@@ -814,6 +854,11 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     </>
                   )}
                 </Button>
+                {awaitingPayPoll && !verifyingPay && (
+                  <p className="text-[11px] font-mono text-success text-center flex items-center justify-center gap-1.5">
+                    <Loader2 size={11} className="animate-spin" /> Auto-checking TON blockchain for your transfer...
+                  </p>
+                )}
               </motion.div>
             </div>
           )}

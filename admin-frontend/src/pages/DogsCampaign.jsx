@@ -12,7 +12,7 @@ export default function DogsCampaign() {
 
   const [rewardInput, setRewardInput] = useState(100);
   const [minWithdrawInput, setMinWithdrawInput] = useState(300);
-  const [walletMinWithdrawInput, setWalletMinWithdrawInput] = useState(50);
+  const [walletMinWithdrawInput, setWalletMinWithdrawInput] = useState(100);
   const [activeInput, setActiveInput] = useState(true);
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
   const [copiedWallet, setCopiedWallet] = useState(false);
@@ -25,7 +25,7 @@ export default function DogsCampaign() {
       if (res.data?.settings) {
         setRewardInput(res.data.settings.reward_per_referral ?? 100);
         setMinWithdrawInput(res.data.settings.min_withdrawal ?? 300);
-        setWalletMinWithdrawInput(res.data.settings.wallet_min_withdrawal ?? 50);
+        setWalletMinWithdrawInput(res.data.settings.wallet_min_withdrawal ?? 100);
         setActiveInput(res.data.settings.active !== false);
         setAutoPayoutInput(res.data.settings.auto_payout !== false);
       }

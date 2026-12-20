@@ -6,6 +6,7 @@
 const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
+const { processPendingPlanPayments } = require('../routes/dogsPlans');
 const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -166,6 +167,9 @@ async function processIncomingDeposits() {
         }
       }
     }
+
+    // Automatically activate any paid Pro 1500 DOGS Plan invoices matching DPLAN_ memos
+    await processPendingPlanPayments(events);
 
     return { credited: creditedCount };
   } catch (err) {

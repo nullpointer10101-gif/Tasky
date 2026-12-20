@@ -10,6 +10,42 @@ const {
 } = require('../utils/tonDepositMatcher');
 
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const inFlightOps = new Set();
+
+function acquireUserOpLock(op, tidStr) {
+  const key = `${op}:${tidStr}`;
+  if (inFlightOps.has(key)) return false;
+  inFlightOps.add(key);
+  return true;
+}
+
+function releaseUserOpLock(op, tidStr) {
+  inFlightOps.delete(`${op}:${tidStr}`);
+}
+
+function extractCleanTxHash(rawInput) {
+  if (!rawInput || typeof rawInput !== 'string') return null;
+  let val = rawInput.trim().replace(/^['"]+|['"]+$/g, '');
+  if (!val) return null;
+  // Support pasting Tonviewer / Tonscan transaction URLs
+  const urlMatch = val.match(/(?:transaction|tx)\/([A-Za-z0-9+/_=-]+)/i);
+  if (urlMatch && urlMatch[1]) {
+    val = urlMatch[1];
+  }
+  val = val.split('?')[0].split('#')[0].trim();
+  return val || null;
+}
+
+function getActionHashes(ev, action) {
+  const hashes = [];
+  if (ev?.event_id) hashes.push(String(ev.event_id).trim().toLowerCase());
+  if (Array.isArray(action?.base_transactions)) {
+    for (const h of action.base_transactions) {
+      if (h) hashes.push(String(h).trim().toLowerCase());
+    }
+  }
+  return hashes;
+}
 
 const DOGS_PLANS_CATALOG = {
   free_500: {
@@ -210,7 +246,7 @@ async function countNewValidReferralsSince(db, tidStr, refSince) {
      WHERE COALESCE(r.referrer_telegram_id::text, u.referred_by::text) = $1
        AND u.telegram_id::text <> $1
        AND COALESCE(u.is_banned, FALSE) = FALSE
-       AND LEAST(COALESCE(r.created_at, u.created_at), COALESCE(u.created_at, r.created_at)) >= $2::timestamptz
+       AND LEAST(COALESCE(r.created_at::timestamptz, u.created_at::timestamptz), COALESCE(u.created_at::timestamptz, r.created_at::timestamptz)) >= $2::timestamptz
        AND (
          EXISTS (
            SELECT 1 FROM dogs_referral_rewards dr
@@ -274,6 +310,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
 
     res.json({
       success: true,
+      server_now: new Date(nowMs).toISOString(),
       catalog: [DOGS_PLANS_CATALOG.free_500, DOGS_PLANS_CATALOG.pro_1500],
       active_valid_referrals: activeValidReferrals,
       free_plan_ref_since: refSince,
@@ -297,6 +334,10 @@ router.post('/activate-free', async (req, res) => {
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
   const tidStr = String(telegram_id);
+  if (!acquireUserOpLock('activate_free', tidStr)) {
+    return res.status(429).json({ error: 'Activation already in progress. Please wait.' });
+  }
+
   const spec = DOGS_PLANS_CATALOG.free_500;
   const client = await pool.connect();
 
@@ -342,7 +383,7 @@ router.post('/activate-free', async (req, res) => {
       `INSERT INTO user_dogs_plans
          (telegram_id, plan_key, plan_name, daily_dogs, validity_days, max_claims, claims_made, total_claimed_dogs, payment_method, paid_gram, activated_at, expires_at, status)
        VALUES
-         ($1, $2, $3, $4, $5, $6, 0, 0, 'free_referrals', 0, NOW(), NOW() + ($5 || ' days')::interval, 'active')
+         ($1, $2, $3, $4, $5, $6, 0, 0, 'free_referrals', 0, NOW(), NOW() + make_interval(days => $5::int), 'active')
        RETURNING *`,
       [tidStr, spec.plan_key, spec.name, spec.daily_dogs, spec.validity_days, spec.max_claims]
     );
@@ -354,11 +395,15 @@ router.post('/activate-free', async (req, res) => {
       plan: enrichPlanRow(ins.rows[0]),
     });
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      return res.status(400).json({ error: 'Free Starter 500 Plan has already been activated on your account.' });
+    }
     console.error('[DOGS Plans] /activate-free error:', err);
     res.status(500).json({ error: 'Internal server error' });
   } finally {
     client.release();
+    releaseUserOpLock('activate_free', tidStr);
   }
 });
 
@@ -414,15 +459,192 @@ router.post('/create-invoice', async (req, res) => {
   }
 });
 
+// Helper: atomically mark invoice paid + activate Pro 1500 Plan + notify user & admin
+async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
+  const spec = DOGS_PLANS_CATALOG.pro_1500;
+  const tidStr = String(invoice.telegram_id);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const lockedInv = await client.query(
+      'SELECT * FROM dogs_plan_invoices WHERE id = $1 FOR UPDATE',
+      [invoice.id]
+    );
+    if (!lockedInv.rows[0] || lockedInv.rows[0].status === 'paid') {
+      await client.query('ROLLBACK');
+      const existingPlan = await pool.query(
+        'SELECT * FROM user_dogs_plans WHERE telegram_id::text = $1 AND tx_hash = $2 LIMIT 1',
+        [tidStr, lockedInv.rows[0]?.tx_hash || matchedTx.eventId]
+      );
+      return { alreadyPaid: true, plan: existingPlan.rows[0] || null };
+    }
+
+    const activePaid = await client.query(
+      `SELECT id FROM user_dogs_plans
+       WHERE telegram_id::text = $1 AND plan_key = 'pro_1500' AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims FOR UPDATE`,
+      [tidStr]
+    );
+    if (activePaid.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return { alreadyActive: true };
+    }
+
+    const hashDup = await client.query(
+      `SELECT 1 FROM user_dogs_plans WHERE LOWER(tx_hash) = LOWER($1)
+       UNION ALL
+       SELECT 1 FROM gram_deposits WHERE LOWER(tx_hash) = LOWER($1)
+       LIMIT 1`,
+      [matchedTx.eventId]
+    );
+    if (hashDup.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return { duplicateTx: true };
+    }
+
+    await client.query(
+      `UPDATE dogs_plan_invoices SET status = 'paid', tx_hash = $1, paid_at = NOW() WHERE id = $2`,
+      [matchedTx.eventId, invoice.id]
+    );
+
+    const planRes = await client.query(
+      `INSERT INTO user_dogs_plans
+         (telegram_id, plan_key, plan_name, daily_dogs, validity_days, max_claims, claims_made, total_claimed_dogs, payment_method, paid_gram, tx_hash, activated_at, expires_at, status)
+       VALUES
+         ($1, $2, $3, $4, $5, $6, 0, 0, 'wallet_gram', $7, $8, NOW(), NOW() + make_interval(days => $5::int), 'active')
+       RETURNING *`,
+      [
+        tidStr,
+        spec.plan_key,
+        spec.name,
+        spec.daily_dogs,
+        spec.validity_days,
+        spec.max_claims,
+        spec.price_gram,
+        matchedTx.eventId,
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    const displayName = user?.username ? `@${user.username}` : user?.first_name || tidStr;
+    sendAdminNotice(
+      `🦴 <b>PRO 1500 DOGS PLAN ACTIVATED (ON-CHAIN)!</b>\n\n` +
+        `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
+        `💎 <b>Paid:</b> ${matchedTx.amount.toFixed(3)} ${matchedTx.token} (External Wallet)\n` +
+        `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days\n` +
+        `🔗 <b>TX:</b> <code>${matchedTx.eventId}</code>`
+    );
+
+    if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+      bot
+        .sendMessage(
+          tidStr,
+          `👑 <b>Pro 1500 DOGS Plan Activated!</b>\n\n` +
+            `Your external wallet payment of <b>${matchedTx.amount.toFixed(3)} ${matchedTx.token}</b> has been verified on-chain.\n` +
+            `🎁 Open <b>DOGS Plans</b> in Tasky to claim <b>+${spec.daily_dogs} DOGS/day</b> for <b>${spec.validity_days} days</b>!`,
+          { parse_mode: 'HTML' }
+        )
+        .catch(() => {});
+    }
+
+    return { alreadyPaid: false, plan: planRes.rows[0] };
+  } catch (dbErr) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw dbErr;
+  } finally {
+    client.release();
+  }
+}
+
+// Background auto-activator called by depositWatcher for confirmed DPLAN_ payments even if user closed Mini App
+async function processPendingPlanPayments(events = []) {
+  if (!Array.isArray(events) || events.length === 0) return 0;
+
+  try {
+    const [pendingRes, usedDepRes, usedPlanInvRes, usedPlansRes] = await Promise.all([
+      pool.query(
+        `SELECT i.*, u.username, u.first_name
+         FROM dogs_plan_invoices i
+         LEFT JOIN users u ON u.telegram_id::text = i.telegram_id::text
+         WHERE i.status = 'pending_payment'`
+      ),
+      pool.query('SELECT tx_hash FROM gram_deposits WHERE tx_hash IS NOT NULL'),
+      pool.query('SELECT tx_hash FROM dogs_plan_invoices WHERE tx_hash IS NOT NULL'),
+      pool.query('SELECT tx_hash FROM user_dogs_plans WHERE tx_hash IS NOT NULL'),
+    ]);
+
+    if (pendingRes.rows.length === 0) return 0;
+
+    const usedHashes = new Set([
+      ...usedDepRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
+      ...usedPlanInvRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
+      ...usedPlansRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
+    ]);
+
+    let activated = 0;
+    for (const invoice of pendingRes.rows) {
+      const targetMemo = String(invoice.memo || '').trim().toUpperCase();
+      if (!targetMemo) continue;
+      const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
+
+      let matchedTx = null;
+      for (const ev of events) {
+        if (ev.in_progress || ev.is_scam) continue;
+        const eventId = String(ev.event_id || '').trim();
+        if (!eventId || usedHashes.has(eventId.toLowerCase())) continue;
+
+        for (const action of ev.actions || []) {
+          const hashes = getActionHashes(ev, action);
+          if (hashes.some((h) => usedHashes.has(h))) continue;
+
+          const parsed = parseIncomingWalletPlanPayment(action, minAccepted);
+          if (!parsed) continue;
+          if (parsed.comment.toUpperCase().includes(targetMemo)) {
+            matchedTx = { eventId, amount: parsed.amount, token: parsed.token };
+            break;
+          }
+        }
+        if (matchedTx) break;
+      }
+
+      if (matchedTx) {
+        try {
+          const res = await activatePaidPlanFromTx({
+            invoice,
+            user: { username: invoice.username, first_name: invoice.first_name },
+            matchedTx,
+          });
+          if (res?.plan && !res.alreadyPaid) {
+            usedHashes.add(matchedTx.eventId.toLowerCase());
+            activated++;
+          }
+        } catch (err) {
+          console.warn('[DOGS Plans] Auto-activate error:', err.message);
+        }
+      }
+    }
+    return activated;
+  } catch (err) {
+    console.warn('[DOGS Plans] processPendingPlanPayments error:', err.message);
+    return 0;
+  }
+}
+
 // POST /api/dogs/plans/verify-payment
 // Verifies external TON Wallet 0.2 GRAM transfer via TonAPI and activates Pro 1500 Plan
 router.post('/verify-payment', async (req, res) => {
-  const { telegram_id, invoice_id, tx_hash } = req.body || {};
+  const { telegram_id, invoice_id, tx_hash, connected_wallet } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
   const tidStr = String(telegram_id);
+  if (!acquireUserOpLock('verify_payment', tidStr)) {
+    return res.status(429).json({ error: 'Payment check already running. Please wait a second.' });
+  }
+
   const spec = DOGS_PLANS_CATALOG.pro_1500;
-  const cleanTxHash = tx_hash ? String(tx_hash).trim().replace(/^['"]+|['"]+$/g, '') : null;
+  const cleanTxHash = extractCleanTxHash(tx_hash);
 
   try {
     await expireStalePlans(pool, tidStr);
@@ -435,13 +657,15 @@ router.post('/verify-payment', async (req, res) => {
         );
     const [invRes, userRes, usedDepRes, usedPlanInvRes, usedPlansRes] = await Promise.all([
       invQuery,
-      pool.query('SELECT telegram_id, username, first_name, wallet_address, gram_wallet_address FROM users WHERE telegram_id::text = $1', [tidStr]),
+      pool.query('SELECT telegram_id, username, first_name, wallet_address, gram_wallet_address, is_banned FROM users WHERE telegram_id::text = $1', [tidStr]),
       pool.query('SELECT tx_hash FROM gram_deposits WHERE tx_hash IS NOT NULL'),
       pool.query('SELECT tx_hash FROM dogs_plan_invoices WHERE tx_hash IS NOT NULL'),
       pool.query('SELECT tx_hash FROM user_dogs_plans WHERE tx_hash IS NOT NULL'),
     ]);
 
     if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    const user = userRes.rows[0];
+    if (user.is_banned) return res.status(403).json({ error: 'Account suspended' });
     if (invRes.rows.length === 0) return res.status(404).json({ error: 'Payment invoice not found' });
 
     const invoice = invRes.rows[0];
@@ -477,34 +701,67 @@ router.post('/verify-payment', async (req, res) => {
       return res.status(400).json({ error: 'This transaction hash has already been used.' });
     }
 
-    const user = userRes.rows[0];
-    const userWalletRaws = [user.wallet_address, user.gram_wallet_address]
+    const connRaw = normalizeTonAddress(connected_wallet);
+    const userWalletRaws = [user.wallet_address, user.gram_wallet_address, connRaw]
       .map(normalizeTonAddress)
-      .filter((a) => a && a !== ADMIN_WALLET_RAW);
+      .filter((a, i, arr) => a && a !== ADMIN_WALLET_RAW && arr.indexOf(a) === i);
 
     const targetMemo = String(invoice.memo || '').trim().toUpperCase();
     const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
+    const invoiceCreatedMs = invoice.created_at ? new Date(invoice.created_at).getTime() : 0;
 
     const events = await fetchTonEvents(50);
     let matchedTx = null;
 
     for (const ev of events) {
-      if (ev.in_progress) continue;
+      if (ev.in_progress || ev.is_scam) continue;
       const eventId = String(ev.event_id || '').trim();
       if (!eventId || usedHashes.has(eventId.toLowerCase())) continue;
 
+      const evTimeMs = ev.timestamp ? Number(ev.timestamp) * 1000 : Date.now();
+
       for (const action of ev.actions || []) {
+        const actionHashes = getActionHashes(ev, action);
+        if (actionHashes.some((h) => usedHashes.has(h))) continue;
+
         const parsed = parseIncomingWalletPlanPayment(action, minAccepted);
         if (!parsed) continue;
 
         const commentUpper = parsed.comment.toUpperCase();
-        const isMemoMatch = targetMemo && commentUpper.includes(targetMemo);
-        const belongsToOtherPlan = commentUpper.includes('DPLAN_') && !isMemoMatch;
-        const isHashMatch = !belongsToOtherPlan && Boolean(cleanTxHash) && eventId.toLowerCase() === cleanTxHash.toLowerCase();
+        const isMemoMatch = Boolean(targetMemo) && commentUpper.includes(targetMemo);
+        const belongsToOtherPurpose =
+          !isMemoMatch &&
+          Boolean(commentUpper) &&
+          /^(DPLAN_|PROMO_|TASKY_|VERIFY_|\d{6,15}$)/.test(commentUpper);
+
+        if (belongsToOtherPurpose) continue;
+
+        const isAfterInvoice = !invoiceCreatedMs || evTimeMs >= invoiceCreatedMs - 120000;
+        const isHashMatch =
+          !parsed.comment &&
+          isAfterInvoice &&
+          Boolean(cleanTxHash) &&
+          actionHashes.includes(cleanTxHash.toLowerCase());
         const isWalletFallback =
-          !parsed.comment && parsed.senderRaw && userWalletRaws.includes(parsed.senderRaw);
+          !parsed.comment &&
+          isAfterInvoice &&
+          Boolean(parsed.senderRaw) &&
+          userWalletRaws.includes(parsed.senderRaw);
 
         if (isMemoMatch || isHashMatch || isWalletFallback) {
+          // Extra anti-steal guard for no-memo transfers: ensure sender isn't another user's registered wallet
+          if (!isMemoMatch && parsed.senderRaw) {
+            const ownerCheck = await pool.query(
+              `SELECT telegram_id FROM users
+               WHERE telegram_id::text <> $1
+                 AND (LOWER(COALESCE(wallet_address, '')) = $2 OR LOWER(COALESCE(gram_wallet_address, '')) = $2)
+               LIMIT 1`,
+              [tidStr, parsed.senderRaw]
+            );
+            if (ownerCheck.rows.length > 0) {
+              continue;
+            }
+          }
           matchedTx = { eventId, amount: parsed.amount, token: parsed.token };
           break;
         }
@@ -520,68 +777,30 @@ router.post('/verify-payment', async (req, res) => {
       });
     }
 
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      const lockedInv = await client.query(
-        'SELECT * FROM dogs_plan_invoices WHERE id = $1 FOR UPDATE',
-        [invoice.id]
-      );
-      if (lockedInv.rows[0]?.status === 'paid') {
-        await client.query('ROLLBACK');
-        return res.json({ success: true, status: 'active', message: 'Pro 1500 Plan already activated!' });
-      }
-
-      await client.query(
-        `UPDATE dogs_plan_invoices SET status = 'paid', tx_hash = $1, paid_at = NOW() WHERE id = $2`,
-        [matchedTx.eventId, invoice.id]
-      );
-
-      const planRes = await client.query(
-        `INSERT INTO user_dogs_plans
-           (telegram_id, plan_key, plan_name, daily_dogs, validity_days, max_claims, claims_made, total_claimed_dogs, payment_method, paid_gram, tx_hash, activated_at, expires_at, status)
-         VALUES
-           ($1, $2, $3, $4, $5, $6, 0, 0, 'wallet_gram', $7, $8, NOW(), NOW() + ($5 || ' days')::interval, 'active')
-         RETURNING *`,
-        [
-          tidStr,
-          spec.plan_key,
-          spec.name,
-          spec.daily_dogs,
-          spec.validity_days,
-          spec.max_claims,
-          spec.price_gram,
-          matchedTx.eventId,
-        ]
-      );
-
-      await client.query('COMMIT');
-
-      const displayName = user.username ? `@${user.username}` : user.first_name || tidStr;
-      sendAdminNotice(
-        `🦴 <b>PRO 1500 DOGS PLAN ACTIVATED (ON-CHAIN)!</b>\n\n` +
-          `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
-          `💎 <b>Paid:</b> ${matchedTx.amount.toFixed(3)} ${matchedTx.token} (External Wallet)\n` +
-          `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days\n` +
-          `🔗 <b>TX:</b> <code>${matchedTx.eventId}</code>`
-      );
-
-      res.json({
-        success: true,
-        status: 'active',
-        message: `${spec.name} activated! Claim +${spec.daily_dogs} DOGS daily for ${spec.validity_days} days.`,
-        plan: enrichPlanRow(planRes.rows[0]),
-      });
-    } catch (dbErr) {
-      await client.query('ROLLBACK');
-      throw dbErr;
-    } finally {
-      client.release();
+    const result = await activatePaidPlanFromTx({ invoice, user, matchedTx });
+    if (result.duplicateTx) {
+      return res.status(400).json({ error: 'This transaction hash has already been used.' });
     }
+    if (result.alreadyActive) {
+      return res.status(400).json({ error: 'You already have an active Pro 1500 Plan.' });
+    }
+
+    res.json({
+      success: true,
+      status: 'active',
+      message: result.alreadyPaid
+        ? 'Pro 1500 Plan is already activated!'
+        : `${spec.name} activated! Claim +${spec.daily_dogs} DOGS daily for ${spec.validity_days} days.`,
+      plan: result.plan ? enrichPlanRow(result.plan) : null,
+    });
   } catch (err) {
+    if (err?.code === '23505') {
+      return res.status(400).json({ error: 'Plan or transaction already processed.' });
+    }
     console.error('[DOGS Plans] /verify-payment error:', err);
     res.status(500).json({ error: 'Failed to verify on-chain payment' });
+  } finally {
+    releaseUserOpLock('verify_payment', tidStr);
   }
 });
 
@@ -595,10 +814,27 @@ router.post('/:plan_id(\\d+)/claim', async (req, res) => {
   }
 
   const tidStr = String(telegram_id);
+  if (!acquireUserOpLock(`claim_${planId}`, tidStr)) {
+    return res.status(429).json({ error: 'Claim already in progress. Please wait.' });
+  }
+
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+
+    const userLock = await client.query(
+      'SELECT telegram_id, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      [tidStr]
+    );
+    if (userLock.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (userLock.rows[0].is_banned) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Account suspended' });
+    }
 
     const planRes = await client.query(
       `SELECT * FROM user_dogs_plans WHERE id = $1 AND telegram_id::text = $2 FOR UPDATE`,
@@ -635,6 +871,7 @@ router.post('/:plan_id(\\d+)/claim', async (req, res) => {
         return res.status(400).json({
           error: 'Daily DOGS reward already claimed today. Wait for the 24h countdown.',
           next_claim_at: new Date(nextMs).toISOString(),
+          server_now: new Date(nowMs).toISOString(),
         });
       }
     }
@@ -667,17 +904,19 @@ router.post('/:plan_id(\\d+)/claim', async (req, res) => {
 
     res.json({
       success: true,
+      server_now: new Date().toISOString(),
       claimed_dogs: dailyDogs,
       new_dogs_balance: parseFloat(userUpd.rows[0].dogs_balance || 0),
       message: `+${dailyDogs} DOGS added to your DOGS balance! (${newClaimsMade}/${maxClaims})`,
       plan: enrichPlanRow(planUpd.rows[0]),
     });
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     console.error('[DOGS Plans] /claim error:', err);
     res.status(500).json({ error: 'Internal server error' });
   } finally {
     client.release();
+    releaseUserOpLock(`claim_${planId}`, tidStr);
   }
 });
 
@@ -685,3 +924,4 @@ module.exports = router;
 module.exports.DOGS_PLANS_CATALOG = DOGS_PLANS_CATALOG;
 module.exports.parseIncomingWalletPlanPayment = parseIncomingWalletPlanPayment;
 module.exports.enrichPlanRow = enrichPlanRow;
+module.exports.processPendingPlanPayments = processPendingPlanPayments;

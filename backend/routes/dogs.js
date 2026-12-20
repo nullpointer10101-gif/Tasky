@@ -12,7 +12,7 @@ const DEFAULT_DOGS_SETTINGS = {
   reward_per_referral: 100,
   tasks_required: 3,
   min_withdrawal: 300,
-  wallet_min_withdrawal: 50,
+  wallet_min_withdrawal: 100,
   daily_withdrawal_limit: 2,
   jetton_master: DOGS_JETTON_MASTER
 };
@@ -38,26 +38,40 @@ async function getDogsCampaignSettings(db = pool) {
 async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
   const limit = Math.max(1, Number(dailyLimit || 2));
   const { rows } = await db.query(
-    `SELECT requested_at
+    `SELECT requested_at, NOW() AS db_now
      FROM dogs_withdrawals
      WHERE telegram_id::text = $1
        AND status NOT IN ('rejected', 'failed')
      ORDER BY requested_at DESC
-     LIMIT 20`,
+     LIMIT 30`,
     [tidStr]
   );
 
   if (!rows || rows.length === 0) {
-    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+    return {
+      dailyUsed: 0,
+      hasReachedDailyLimit: false,
+      nextWithdrawalAt: null,
+      secondsUntilNextWithdrawal: 0,
+      serverNowIso: new Date().toISOString(),
+    };
   }
 
-  const nowMs = Date.now();
+  const parsedDbNow = rows[0].db_now ? new Date(rows[0].db_now).getTime() : NaN;
+  const nowMs = Number.isFinite(parsedDbNow) ? parsedDbNow : Date.now();
+  const serverNowIso = new Date(nowMs).toISOString();
   const DAY_MS = 24 * 60 * 60 * 1000;
   const newestMs = new Date(rows[0].requested_at).getTime();
 
   // If newest withdrawal is already >= 24h old, full quota is available immediately
   if (nowMs - newestMs >= DAY_MS) {
-    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+    return {
+      dailyUsed: 0,
+      hasReachedDailyLimit: false,
+      nextWithdrawalAt: null,
+      secondsUntilNextWithdrawal: 0,
+      serverNowIso,
+    };
   }
 
   const asc = rows
@@ -93,17 +107,27 @@ async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
       dailyUsed: limit,
       hasReachedDailyLimit: true,
       nextWithdrawalAt: new Date(lockUntil).toISOString(),
+      secondsUntilNextWithdrawal: Math.max(0, Math.ceil((lockUntil - nowMs) / 1000)),
+      serverNowIso,
     };
   }
 
   if (windowStart !== null && nowMs - windowStart >= DAY_MS) {
-    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+    return {
+      dailyUsed: 0,
+      hasReachedDailyLimit: false,
+      nextWithdrawalAt: null,
+      secondsUntilNextWithdrawal: 0,
+      serverNowIso,
+    };
   }
 
   return {
     dailyUsed: windowCount,
     hasReachedDailyLimit: false,
     nextWithdrawalAt: null,
+    secondsUntilNextWithdrawal: 0,
+    serverNowIso,
   };
 }
 
@@ -156,7 +180,13 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
-    const { dailyUsed, hasReachedDailyLimit, nextWithdrawalAt } = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
+    const {
+      dailyUsed,
+      hasReachedDailyLimit,
+      nextWithdrawalAt,
+      secondsUntilNextWithdrawal,
+      serverNowIso,
+    } = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
 
     res.json({
       active: settings.active !== false,
@@ -164,12 +194,14 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       reward_per_referral: Number(settings.reward_per_referral ?? 100),
       tasks_required: Math.max(1, Number(settings.tasks_required ?? 3)),
       min_withdrawal: Number(settings.min_withdrawal ?? 300),
-      wallet_min_withdrawal: Number(settings.wallet_min_withdrawal ?? 50),
+      wallet_min_withdrawal: Number(settings.wallet_min_withdrawal ?? 100),
       daily_withdrawal_limit: dailyLimit,
       daily_withdrawals_used: dailyUsed,
       daily_withdrawals_remaining: Math.max(0, dailyLimit - dailyUsed),
       has_reached_daily_limit: hasReachedDailyLimit,
       next_withdrawal_at: nextWithdrawalAt,
+      seconds_until_next_withdrawal: secondsUntilNextWithdrawal,
+      server_now: serverNowIso,
       jetton_master: settings.jetton_master || DOGS_JETTON_MASTER,
       dogs_balance: dogsBalance,
       dogs_earned_total: totalEarnedDogs,
@@ -209,7 +241,7 @@ publicRouter.post('/withdraw', async (req, res) => {
     }
 
     const minWithdraw = claim_source === 'wallet'
-      ? Number(settings.wallet_min_withdrawal ?? 50)
+      ? Number(settings.wallet_min_withdrawal ?? 100)
       : Number(settings.min_withdrawal ?? 300);
     const userRes = await client.query(
       'SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
@@ -252,7 +284,9 @@ publicRouter.post('/withdraw', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({
         error: `Daily limit reached (${quota.dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times every 24 hours.`,
-        next_withdrawal_at: quota.nextWithdrawalAt
+        next_withdrawal_at: quota.nextWithdrawalAt,
+        seconds_until_next_withdrawal: quota.secondsUntilNextWithdrawal,
+        server_now: quota.serverNowIso,
       });
     }
 
@@ -525,4 +559,4 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
   }
 });
 
-module.exports = { publicRouter, adminRouter };
+module.exports = { publicRouter, adminRouter, computeDailyDogsQuota };

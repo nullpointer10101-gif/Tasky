@@ -423,12 +423,14 @@ export const getDogsStatus = withMock(
     reward_per_referral: 100,
     tasks_required: 3,
     min_withdrawal: 300,
-    wallet_min_withdrawal: 50,
+    wallet_min_withdrawal: 100,
     daily_withdrawal_limit: 2,
     daily_withdrawals_used: 0,
     daily_withdrawals_remaining: 2,
     has_reached_daily_limit: false,
     next_withdrawal_at: null,
+    seconds_until_next_withdrawal: 0,
+    server_now: null,
     dogs_balance: 0,
     dogs_earned_total: 0,
     dogs_referrals_count: 0,
@@ -501,7 +503,8 @@ export const createDogsPlanInvoice = withMock(
 
 export const verifyDogsPlanPayment = withMock(
   { success: true, status: 'active', message: 'Pro 1500 Plan activated!' },
-  (telegram_id, invoice_id, tx_hash = '') => () => api.post('/api/dogs/plans/verify-payment', { telegram_id, invoice_id, tx_hash })
+  (telegram_id, invoice_id, tx_hash = '', connected_wallet = '') => () =>
+    api.post('/api/dogs/plans/verify-payment', { telegram_id, invoice_id, tx_hash, connected_wallet })
 )
 
 export const claimDogsPlanReward = withMock(
