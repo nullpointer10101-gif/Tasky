@@ -416,6 +416,10 @@ router.post('/activate-free', async (req, res) => {
   const { telegram_id } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
+
   const tidStr = String(telegram_id);
   if (!acquireUserOpLock('activate_free', tidStr)) {
     return res.status(429).json({ error: 'Activation already in progress. Please wait.' });
@@ -897,6 +901,10 @@ router.post('/:plan_id(\\d+)/claim', async (req, res) => {
   if (!telegram_id || !planId) {
     return res.status(400).json({ error: 'telegram_id and plan_id are required' });
   }
+
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
 
   const tidStr = String(telegram_id);
   if (!acquireUserOpLock(`claim_${planId}`, tidStr)) {

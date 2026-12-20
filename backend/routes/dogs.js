@@ -248,7 +248,9 @@ publicRouter.post('/withdraw', async (req, res) => {
       ? Number(settings.wallet_min_withdrawal ?? 100)
       : Number(settings.min_withdrawal ?? 300);
     const userRes = await client.query(
-      'SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      `SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address,
+              is_banned, total_ads_watched, created_at, channels_v3_verified, referred_by
+       FROM users WHERE telegram_id::text = $1 FOR UPDATE`,
       [tidStr]
     );
     if (userRes.rows.length === 0) {
@@ -259,6 +261,43 @@ publicRouter.post('/withdraw', async (req, res) => {
     if (user.is_banned) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'Account suspended' });
+    }
+
+    // Filter 1: Auto-ban & block if referrer master was banned for farm abuse
+    if (user.referred_by) {
+      const refBanRes = await client.query(
+        'SELECT is_banned FROM users WHERE telegram_id::text = $1',
+        [String(user.referred_by)]
+      );
+      if (refBanRes.rows[0]?.is_banned) {
+        await client.query(
+          'UPDATE users SET is_banned = TRUE, referrals_paused = TRUE, dogs_balance = 0 WHERE telegram_id::text = $1',
+          [tidStr]
+        );
+        await client.query('COMMIT');
+        return res.status(403).json({ error: 'Account suspended due to linked farm activity.' });
+      }
+    }
+
+    // Filter 2: Channel verification required before DOGS withdrawal
+    if (!user.channels_v3_verified) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Please verify joining all required official channels before withdrawing DOGS.' });
+    }
+
+    // Check if user holds a paid DOGS Plan (bypass ad/age holds for genuine paying customers)
+    const paidPlanRes = await client.query(
+      `SELECT 1 FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = 'pro_1500' LIMIT 1`,
+      [tidStr]
+    );
+    const hasPaidPlan = paidPlanRes.rows.length > 0;
+    const adsWatched = parseInt(user.total_ads_watched || 0, 10);
+    const accountAgeHours = (Date.now() - new Date(user.created_at).getTime()) / (1000 * 60 * 60);
+
+    // Filter 3: Hard block brand-new (< 24h) non-paying accounts with < 3 ads watched
+    if (!hasPaidPlan && Number.isFinite(accountAgeHours) && accountAgeHours < 24 && adsWatched < 3) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'New accounts must watch at least 3 ads before withdrawing DOGS (anti-bot protection).' });
     }
 
     const currentBalance = parseFloat(user.dogs_balance || 0);
@@ -340,17 +379,25 @@ publicRouter.post('/withdraw', async (req, res) => {
       console.warn('[DOGS] Burst check error:', burstErr.message);
     }
 
-    const autoEligible = Boolean(!fraud.flagged && !burstPaused && settings.auto_payout !== false && process.env.TREASURY_MNEMONIC);
+    const meetsAutoHumanGate = hasPaidPlan || (adsWatched >= 5 && Number.isFinite(accountAgeHours) && accountAgeHours >= 24);
+    const autoEligible = Boolean(
+      !fraud.flagged &&
+      !burstPaused &&
+      meetsAutoHumanGate &&
+      settings.auto_payout !== false &&
+      process.env.TREASURY_MNEMONIC
+    );
 
     if (!autoEligible) {
       const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
       const flagText = fraud.flagged ? `\n🚩 <b>Flagged:</b> <code>${fraud.reason}</code>` : '';
       const burstText = burstPaused ? `\n🛑 <b>Burst Guard:</b> <code>${recentBurstCount} payouts in 10m — auto-payout paused for review</code>` : '';
+      const gateText = !meetsAutoHumanGate ? `\n🛡️ <b>Manual Gate:</b> <code>ads=${adsWatched}, age=${accountAgeHours.toFixed(1)}h</code>` : '';
       sendAdminTelegram(
         `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
         `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
         `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
-        `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}${burstText}\n` +
+        `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}${burstText}${gateText}\n` +
         `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
         `📋 Review in Admin Panel → 🦴 DOGS Campaign`
       );

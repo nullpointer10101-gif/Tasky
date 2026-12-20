@@ -126,12 +126,9 @@ router.post('/start-view', async (req, res) => {
   const { telegram_id } = req.body;
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
-  const initData = req.headers['x-telegram-init-data'] || req.body.telegram_init_data;
-  if (initData) {
-    if (!verifyTelegramInitData(initData)) {
-      return res.status(403).json({ error: 'Security verification failed. Please launch the app inside Telegram.' });
-    }
-  }
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
 
   const tidStr = String(telegram_id);
   const now = Date.now();
@@ -169,12 +166,9 @@ router.post('/record-view', async (req, res) => {
   const { telegram_id, session_token, provider = 'usl' } = req.body;
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
-  const initData = req.headers['x-telegram-init-data'] || req.body.telegram_init_data;
-  if (initData) {
-    if (!verifyTelegramInitData(initData)) {
-      return res.status(403).json({ error: 'Security verification failed. Please launch the app inside Telegram.' });
-    }
-  }
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
 
   const tidStr = String(telegram_id);
   const now = Date.now();

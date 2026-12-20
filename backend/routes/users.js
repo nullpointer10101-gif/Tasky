@@ -327,6 +327,10 @@ router.post('/checkin', async (req, res) => {
     const { telegram_id } = req.body;
     if (!telegram_id) return res.status(400).json({ error: 'telegram_id required' });
 
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
+
     const tidStr = String(telegram_id);
     const client = await pool.connect();
     try {
@@ -338,6 +342,10 @@ router.post('/checkin', async (req, res) => {
         }
         
         const user = userRes.rows[0];
+        if (user.is_banned) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ error: 'Account suspended' });
+        }
         
         const now = new Date();
         let lastCheckin = user.last_checkin ? new Date(user.last_checkin) : null;

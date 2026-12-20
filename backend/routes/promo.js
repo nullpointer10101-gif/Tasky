@@ -9,15 +9,23 @@ router.post('/redeem', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Telegram ID and Code are required' });
   }
 
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     // 1. Fetch user
-    const userRes = await client.query('SELECT id, balance FROM users WHERE telegram_id = $1', [telegram_id]);
+    const userRes = await client.query('SELECT id, balance, is_banned FROM users WHERE telegram_id = $1', [telegram_id]);
     if (userRes.rows.length === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, error: 'User not found' });
+    }
+    if (userRes.rows[0].is_banned) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ success: false, error: 'Account suspended' });
     }
 
     // 2. Fetch promo code with FOR UPDATE to prevent race conditions

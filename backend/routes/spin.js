@@ -9,6 +9,10 @@ router.post('/play', async (req, res) => {
     const { telegram_id } = req.body;
     if (!telegram_id) return res.status(400).json({ error: 'telegram_id required' });
 
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
+
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -19,6 +23,10 @@ router.post('/play', async (req, res) => {
         }
         
         const user = userRes.rows[0];
+        if (user.is_banned) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ error: 'Account suspended' });
+        }
         
         const todayStr = new Date().toDateString();
         const lastSpinStr = user.last_spin_date ? new Date(user.last_spin_date).toDateString() : null;

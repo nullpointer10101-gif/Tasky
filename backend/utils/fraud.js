@@ -105,8 +105,22 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
 
     const ageMs = Date.now() - new Date(selfUser.created_at).getTime();
     const adsWatched = parseInt(selfUser.total_ads_watched || 0, 10);
-    if (Number.isFinite(ageMs) && ageMs < 24 * 60 * 60 * 1000 && adsWatched === 0) {
-      flags.push('fresh_account_zero_ads');
+    if (Number.isFinite(ageMs) && ageMs < 48 * 60 * 60 * 1000 && adsWatched < 5) {
+      flags.push('new_account_low_ads');
+    }
+
+    // 6. Fast scripted auto-task burst (>= 5 auto tasks completed within <= 45 seconds total)
+    const fastTaskRes = await client.query(
+      `SELECT COUNT(*) AS cnt,
+              EXTRACT(EPOCH FROM (MAX(submitted_at) - MIN(submitted_at))) AS span_s
+       FROM user_tasks
+       WHERE telegram_id::text = $1 AND proof_screenshot_url = 'auto_verified_by_bot'`,
+      [String(telegram_id)]
+    );
+    const taskCnt = parseInt(fastTaskRes.rows[0]?.cnt || 0, 10);
+    const spanS = parseFloat(fastTaskRes.rows[0]?.span_s || 9999);
+    if (taskCnt >= 5 && Number.isFinite(spanS) && spanS <= 45) {
+      flags.push('fast_script_tasks');
     }
   }
 
