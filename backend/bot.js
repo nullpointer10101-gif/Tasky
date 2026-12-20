@@ -175,7 +175,7 @@ const handleStartCommand = async (msg, rawParam) => {
 
         const textMessage = isRedeemStart
             ? `🎁 <b>Hey ${firstNameEscaped}! Ready to Redeem Your Code?</b>\n\nTap below to open the Tasky Mini App, then go to <b>Tasks → Redeem Code</b> and paste your daily bounty code! 🚀`
-            : `🚀 <b>Welcome to TASKY, ${firstNameEscaped}!</b>\n\nEarn DOGS via 7-Day Check-In & 1-task referrals, plus complete 50 daily ads for GRAM.\n\n👇 Tap below to launch TASKY:`;
+            : `🚀 <b>Welcome to TASKY, ${firstNameEscaped}!</b>\n\nEarn DOGS via 7-Day Check-In & 3-task referrals, plus complete 50 daily ads for GRAM.\n\n👇 Tap below to launch TASKY:`;
 
         const replyMarkup = {
             inline_keyboard: [

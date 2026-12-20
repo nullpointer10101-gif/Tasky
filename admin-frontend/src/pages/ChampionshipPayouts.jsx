@@ -227,7 +227,7 @@ export default function ChampionshipPayouts() {
   };
 
   const handleStartReferralChampionship = async () => {
-    if (!window.confirm("🚀 Start a NEW 20-Day Referral Championship (Top 20 Winners)?\n• Referrals start counting from NOW onwards only\n• Referral counts only when friend completes at least 1 task in mini app\n• Top 20 prize structure (1.50 GRAM 1st place)")) return;
+    if (!window.confirm("🚀 Start a NEW 20-Day Referral Championship (Top 20 Winners)?\n• Referrals start counting from NOW onwards only\n• Referral counts only when friend completes at least 3 tasks in mini app\n• Top 20 prize structure (1.50 GRAM 1st place)")) return;
     setCreating(true);
     try {
       const { data } = await api.post("/campaign/create-tournament", {
@@ -358,7 +358,7 @@ export default function ChampionshipPayouts() {
             </span>
             <span className="text-slate-500">•</span>
             <span className="text-cyan-400 font-black flex items-center gap-1 bg-cyan-950/60 px-2.5 py-0.5 rounded-full border border-cyan-500/30 text-xs uppercase">
-              {isReferral ? "👥 1-Task Verified Referrals" : "📺 Sponsored Ads"}
+              {isReferral ? "👥 3-Task Verified Referrals" : "📺 Sponsored Ads"}
             </span>
             <span className="text-emerald-400 font-black flex items-center gap-1 bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-500/30 text-xs uppercase">
               👑 Top {maxWinners} Finalists
@@ -447,7 +447,7 @@ export default function ChampionshipPayouts() {
             <div className="text-center py-16 text-slate-400 text-xs space-y-2">
               <Users size={32} className="mx-auto text-slate-600 mb-1" />
               <p className="font-bold text-slate-300">New 20-Day Referral Season Active!</p>
-              <p>Referrals are now tracking in real-time. Invitees must complete 1 task to appear on the leaderboard.</p>
+              <p>Referrals are now tracking in real-time. Invitees must complete 3 tasks to appear on the leaderboard.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -456,7 +456,7 @@ export default function ChampionshipPayouts() {
                   <tr className="text-[11px] text-slate-500 uppercase border-b border-slate-800">
                     <th className="py-3 px-3 text-left">Rank</th>
                     <th className="py-3 px-3 text-left">User</th>
-                    <th className="py-3 px-3 text-center">{isReferral ? "Valid Refs (1+ Task)" : "Ads"}</th>
+                    <th className="py-3 px-3 text-center">{isReferral ? "Valid Refs (3+ Tasks)" : "Ads"}</th>
                     <th className="py-3 px-3 text-right">Prize</th>
                     <th className="py-3 px-3 text-left">Destination Wallet</th>
                     <th className="py-3 px-3 text-center">⚡ 1-Click Pay &amp; Proof</th>

@@ -561,13 +561,14 @@ const initDB = async () => {
       INSERT INTO system_settings (key, value)
       VALUES (
         'dogs_campaign',
-        '{"active": true, "auto_payout": true, "reward_per_referral": 100, "min_withdrawal": 300, "wallet_min_withdrawal": 50, "daily_withdrawal_limit": 2, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
+        '{"active": true, "auto_payout": true, "reward_per_referral": 100, "tasks_required": 3, "min_withdrawal": 300, "wallet_min_withdrawal": 50, "daily_withdrawal_limit": 2, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
       )
       ON CONFLICT (key) DO UPDATE
-      SET value = jsonb_build_object('auto_payout', true, 'wallet_min_withdrawal', 50, 'daily_withdrawal_limit', 2) || COALESCE(system_settings.value, '{}'::jsonb)
+      SET value = jsonb_build_object('auto_payout', true, 'wallet_min_withdrawal', 50, 'daily_withdrawal_limit', 2, 'tasks_required', 3) || COALESCE(system_settings.value, '{}'::jsonb)
       WHERE system_settings.value->'auto_payout' IS NULL
          OR system_settings.value->'wallet_min_withdrawal' IS NULL
-         OR system_settings.value->'daily_withdrawal_limit' IS NULL;
+         OR system_settings.value->'daily_withdrawal_limit' IS NULL
+         OR system_settings.value->'tasks_required' IS NULL;
 
       INSERT INTO system_settings (key, value)
       VALUES ('task_auto_approve', '{"enabled": true, "delayMinutes": 60, "excludeYoutube": true}'::jsonb)

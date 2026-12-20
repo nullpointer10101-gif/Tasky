@@ -393,7 +393,7 @@ function Profile({ user }) {
                 {[
                   {
                     q: 'How do DOGS task & referral rewards work?',
-                    a: 'Each completed mission pays +10 DOGS. Inviting a friend who completes 1 task unlocks +100 DOGS in the DOGS Campaign Vault. Wallet withdrawals start at 50 DOGS.',
+                    a: 'Each completed mission pays +10 DOGS. Inviting a friend who completes 3 tasks unlocks +100 DOGS in the DOGS Campaign Vault. Wallet withdrawals start at 50 DOGS.',
                   },
                   {
                     q: 'How do I earn daily 50 DOGS codes?',

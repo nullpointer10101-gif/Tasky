@@ -245,7 +245,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
           <div>
             <h3 className="font-display text-sm font-bold text-ink">DOGS Referral Vault</h3>
             <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              1 task per friend unlocks auto-payout on TON at 300 DOGS.
+              3 tasks per friend unlocks auto-payout on TON at 300 DOGS.
             </p>
           </div>
           <div className="space-y-1.5">

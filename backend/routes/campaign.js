@@ -193,19 +193,24 @@ router.get('/tournament', async (req, res) => {
 
     if (isReferral) {
       // 🚀 REFERRAL CHAMPIONSHIP:
-      // Count ONLY referrals registered during tournament window who completed at least 1 task
+      // Count ONLY referrals registered during tournament window who completed at least 3 tasks
       const leaderboardRes = await pool.query(`
         SELECT 
           referrer.telegram_id,
           referrer.username,
           referrer.first_name,
-          COUNT(DISTINCT referred.telegram_id) as score
+          COUNT(DISTINCT qualified.referred_id) as score
         FROM users referrer
-        JOIN users referred ON referred.referred_by::text = referrer.telegram_id::text
-        JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
-        WHERE referred.created_at >= $1 AND referred.created_at <= $2
-          AND referrer.is_banned = FALSE
-          AND referred.is_banned = FALSE
+        JOIN (
+          SELECT referred.telegram_id AS referred_id, referred.referred_by
+          FROM users referred
+          JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+          WHERE referred.created_at >= $1 AND referred.created_at <= $2
+            AND referred.is_banned = FALSE
+          GROUP BY referred.telegram_id, referred.referred_by
+          HAVING COUNT(ut.id) >= 3
+        ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
+        WHERE referrer.is_banned = FALSE
           AND NOT (referrer.telegram_id::text = ANY($3))
         GROUP BY referrer.telegram_id, referrer.username, referrer.first_name
         ORDER BY score DESC, referrer.telegram_id ASC
@@ -271,12 +276,17 @@ router.get('/tournament', async (req, res) => {
     if (telegram_id) {
       if (isReferral) {
         const userScoreRes = await pool.query(`
-          SELECT COUNT(DISTINCT referred.telegram_id) as count
-          FROM users referred
-          JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
-          WHERE referred.referred_by::text = $1
-            AND referred.created_at >= $2 AND referred.created_at <= $3
-            AND referred.is_banned = FALSE
+          SELECT COUNT(DISTINCT qualified.referred_id) as count
+          FROM (
+            SELECT referred.telegram_id AS referred_id
+            FROM users referred
+            JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+            WHERE referred.referred_by::text = $1
+              AND referred.created_at >= $2 AND referred.created_at <= $3
+              AND referred.is_banned = FALSE
+            GROUP BY referred.telegram_id
+            HAVING COUNT(ut.id) >= 3
+          ) qualified
         `, [telegram_id, tournament.start_at, tournament.end_at]);
 
         const userScore = parseInt(userScoreRes.rows[0]?.count || 0, 10);
@@ -287,14 +297,20 @@ router.get('/tournament', async (req, res) => {
           const rankRes = await pool.query(`
             SELECT COUNT(*) as higher_count
             FROM (
-              SELECT referrer.telegram_id, COUNT(DISTINCT referred.telegram_id) as cnt
+              SELECT referrer.telegram_id, COUNT(DISTINCT qualified.referred_id) as cnt
               FROM users referrer
-              JOIN users referred ON referred.referred_by::text = referrer.telegram_id::text
-              JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
-              WHERE referred.created_at >= $1 AND referred.created_at <= $2
-                AND referrer.is_banned = FALSE AND referred.is_banned = FALSE
+              JOIN (
+                SELECT referred.telegram_id AS referred_id, referred.referred_by
+                FROM users referred
+                JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+                WHERE referred.created_at >= $1 AND referred.created_at <= $2
+                  AND referred.is_banned = FALSE
+                GROUP BY referred.telegram_id, referred.referred_by
+                HAVING COUNT(ut.id) >= 3
+              ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
+              WHERE referrer.is_banned = FALSE
               GROUP BY referrer.telegram_id
-              HAVING COUNT(DISTINCT referred.telegram_id) > $3
+              HAVING COUNT(DISTINCT qualified.referred_id) > $3
             ) sub
           `, [tournament.start_at, tournament.end_at, userScore]);
 
@@ -388,14 +404,20 @@ router.get('/payout-preview', async (req, res) => {
         winnersRes = await pool.query(`
           SELECT 
             referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address,
-            COUNT(DISTINCT referred.telegram_id) as ads_watched,
+            COUNT(DISTINCT qualified.referred_id) as ads_watched,
             cp.tx_hash, cp.status as payout_status, cp.paid_at
           FROM users referrer
-          JOIN users referred ON referred.referred_by::text = referrer.telegram_id::text
-          JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+          JOIN (
+            SELECT referred.telegram_id AS referred_id, referred.referred_by
+            FROM users referred
+            JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+            WHERE referred.created_at >= $1 AND referred.created_at <= $2
+              AND referred.is_banned = FALSE
+            GROUP BY referred.telegram_id, referred.referred_by
+            HAVING COUNT(ut.id) >= 3
+          ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
           LEFT JOIN campaign_payouts cp ON cp.tournament_id = $4 AND cp.telegram_id::text = referrer.telegram_id::text
-          WHERE referred.created_at >= $1 AND referred.created_at <= $2
-            AND referrer.is_banned = FALSE AND referred.is_banned = FALSE
+          WHERE referrer.is_banned = FALSE
             AND NOT (referrer.telegram_id::text = ANY($3))
           GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address, cp.tx_hash, cp.status, cp.paid_at
           ORDER BY ads_watched DESC, referrer.telegram_id ASC
@@ -405,13 +427,19 @@ router.get('/payout-preview', async (req, res) => {
         winnersRes = await pool.query(`
           SELECT 
             referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address,
-            COUNT(DISTINCT referred.telegram_id) as ads_watched,
+            COUNT(DISTINCT qualified.referred_id) as ads_watched,
             NULL as tx_hash, NULL as payout_status, NULL as paid_at
           FROM users referrer
-          JOIN users referred ON referred.referred_by::text = referrer.telegram_id::text
-          JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
-          WHERE referred.created_at >= $1 AND referred.created_at <= $2
-            AND referrer.is_banned = FALSE AND referred.is_banned = FALSE
+          JOIN (
+            SELECT referred.telegram_id AS referred_id, referred.referred_by
+            FROM users referred
+            JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+            WHERE referred.created_at >= $1 AND referred.created_at <= $2
+              AND referred.is_banned = FALSE
+            GROUP BY referred.telegram_id, referred.referred_by
+            HAVING COUNT(ut.id) >= 3
+          ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
+          WHERE referrer.is_banned = FALSE
             AND NOT (referrer.telegram_id::text = ANY($3))
           GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address
           ORDER BY ads_watched DESC, referrer.telegram_id ASC
@@ -512,13 +540,18 @@ router.post('/distribute-prizes', async (req, res) => {
       winnersRes = await client.query(`
         SELECT 
           referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address,
-          COUNT(DISTINCT referred.telegram_id) as score
+          COUNT(DISTINCT qualified.referred_id) as score
         FROM users referrer
-        JOIN users referred ON referred.referred_by::text = referrer.telegram_id::text
-        JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
-        WHERE referred.created_at >= $1 AND referred.created_at <= $2
-          AND referrer.is_banned = FALSE AND referred.is_banned = FALSE
-          AND NOT (referrer.telegram_id::text = ANY($3))
+        JOIN (
+          SELECT referred.telegram_id AS referred_id, referred.referred_by
+          FROM users referred
+          JOIN user_tasks ut ON ut.telegram_id::text = referred.telegram_id::text AND ut.status IN ('approved', 'done', 'completed')
+          WHERE referred.created_at >= $1 AND referred.created_at <= $2
+            AND referred.is_banned = FALSE
+          GROUP BY referred.telegram_id, referred.referred_by
+          HAVING COUNT(ut.id) >= 3
+        ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
+        WHERE referrer.is_banned = FALSE AND NOT (referrer.telegram_id::text = ANY($3))
         GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address
         ORDER BY score DESC, referrer.telegram_id ASC
         LIMIT $4

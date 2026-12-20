@@ -74,6 +74,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [withdrawDogsAmount, setWithdrawDogsAmount] = useState('');
   const [withdrawDogsWallet, setWithdrawDogsWallet] = useState('');
   const [isWithdrawingDogs, setIsWithdrawingDogs] = useState(false);
+  const [dogsCooldownStr, setDogsCooldownStr] = useState('');
   const dogsInfoRef = React.useRef(null);
 
   const { showToast } = useToast();
@@ -118,6 +119,35 @@ export default function Wallet({ user, refreshUser, navigate }) {
     }, 4000);
     return () => clearInterval(iv);
   }, [activeTab, dogsInfo?.has_pending_withdrawal]);
+
+  useEffect(() => {
+    if (!dogsInfo?.has_reached_daily_limit || !dogsInfo?.next_withdrawal_at) {
+      setDogsCooldownStr('');
+      return;
+    }
+    const targetMs = new Date(dogsInfo.next_withdrawal_at).getTime();
+    if (Number.isNaN(targetMs)) {
+      setDogsCooldownStr('');
+      return;
+    }
+    const tick = () => {
+      const diff = Math.max(0, targetMs - Date.now());
+      if (diff <= 0) {
+        setDogsCooldownStr('00:00:00');
+        fetchDogsData();
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setDogsCooldownStr(
+        `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      );
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [dogsInfo?.has_reached_daily_limit, dogsInfo?.next_withdrawal_at]);
 
   const handleWithdrawDogs = async () => {
     const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
@@ -716,9 +746,12 @@ export default function Wallet({ user, refreshUser, navigate }) {
                         <Clock size={15} /> DOGS Payout In Progress
                       </>
                     ) : dogsInfo?.has_reached_daily_limit ? (
-                      <>
-                        <Clock size={15} /> Daily Limit Reached ({Number(dogsInfo?.daily_withdrawals_used ?? 2)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 2)} Today)
-                      </>
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                        <Clock size={14} />
+                        {dogsCooldownStr
+                          ? `Next Withdraw in ${dogsCooldownStr} (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)})`
+                          : `Daily Limit Reached (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)} Today)`}
+                      </span>
                     ) : (
                       <>
                         <ArrowUpRight size={15} /> Withdraw DOGS to TON

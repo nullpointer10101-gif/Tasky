@@ -1,8 +1,8 @@
 const bot = require('../bot');
 
 /**
- * Credits +100 DOGS (per dogs_campaign settings) to the referrer as soon as
- * the referred user completes at least 1 approved task — no ad-watch verification needed.
+ * Credits +100 DOGS (per dogs_campaign settings) to the referrer once
+ * the referred user completes at least 3 approved tasks — no ad-watch verification needed.
  */
 async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
     if (!referredTelegramId) return 0;
@@ -23,14 +23,16 @@ async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
         );
         if (checkReferrer.rows[0]?.referrals_paused) return 0;
 
+        const dogsSettingsRes = await dbClient.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
+        const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100, tasks_required: 3 };
+        const requiredTasks = Math.max(1, Number(dogsCfg.tasks_required ?? 3));
+
         const approvedTasksRes = await dbClient.query(
             `SELECT COUNT(*) FROM user_tasks WHERE telegram_id::text = $1 AND status = 'approved'`,
             [tidStr]
         );
-        if (parseInt(approvedTasksRes.rows[0]?.count || '0', 10) < 1) return 0;
+        if (parseInt(approvedTasksRes.rows[0]?.count || '0', 10) < requiredTasks) return 0;
 
-        const dogsSettingsRes = await dbClient.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
-        const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100 };
         const dogsReward = Number(dogsCfg.reward_per_referral ?? 100);
         if (dogsCfg.active === false || dogsReward <= 0) return 0;
 
@@ -53,7 +55,7 @@ async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
                 bot.sendMessage(
                     String(referred_by),
                     `🦴 <b>+${dogsReward} DOGS Unlocked!</b>\n\n` +
-                    `👤 <b>${name}</b> completed their first task!\n` +
+                    `👤 <b>${name}</b> completed ${requiredTasks} tasks!\n` +
                     `💰 <b>+${dogsReward} DOGS</b> has been added to your floating DOGS Campaign vault.\n\n` +
                     `Open the 🦴 <b>DOGS</b> campaign bubble in Tasky to track & claim automatically!`,
                     { parse_mode: 'HTML' }
@@ -97,7 +99,7 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
         const totalValidActions = claimsCount + withdrawalsCount;
 
         const rulesRes = await client.query('SELECT * FROM referral_rules LIMIT 1');
-        const rules = rulesRes.rows[0] || { reward_per_referral: 300, tasks_required_for_valid: 1, spin_reward_per_referral: 1 };
+        const rules = rulesRes.rows[0] || { reward_per_referral: 300, tasks_required_for_valid: 3, spin_reward_per_referral: 1 };
 
         // Referral is valid if they completed at least 1 withdrawal (either Gram claim or Gram withdrawal)
         if (totalValidActions >= 1) {

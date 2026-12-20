@@ -57,6 +57,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const [withdrawing, setWithdrawing] = useState(false);
   const [activeTab, setActiveTab] = useState('claims'); // 'claims' | 'friends'
   const [copied, setCopied] = useState(false);
+  const [cooldownStr, setCooldownStr] = useState('');
 
   const loadCampaign = useCallback(async (silent = false) => {
     if (!telegramId) return;
@@ -98,13 +99,44 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const dogsBalance = Number(status?.dogs_balance ?? user?.dogs_balance ?? 0);
   const minWithdrawal = Number(status?.min_withdrawal ?? 300);
   const rewardPerReferral = Number(status?.reward_per_referral ?? 100);
+  const tasksRequired = Number(status?.tasks_required ?? 3);
   const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
   const totalReferrals = Number(status?.total_referrals ?? 0);
   const dailyLimit = Number(status?.daily_withdrawal_limit ?? 2);
   const dailyUsed = Number(status?.daily_withdrawals_used ?? 0);
   const hasReachedDailyLimit = Boolean(status?.has_reached_daily_limit || dailyUsed >= dailyLimit);
+  const nextWithdrawalAt = status?.next_withdrawal_at || null;
   const recentRewards = status?.recent_rewards || [];
   const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight && !hasReachedDailyLimit;
+
+  useEffect(() => {
+    if (!isOpen || !hasReachedDailyLimit || !nextWithdrawalAt) {
+      setCooldownStr('');
+      return;
+    }
+    const targetMs = new Date(nextWithdrawalAt).getTime();
+    if (Number.isNaN(targetMs)) {
+      setCooldownStr('');
+      return;
+    }
+    const tick = () => {
+      const diff = Math.max(0, targetMs - Date.now());
+      if (diff <= 0) {
+        setCooldownStr('00:00:00');
+        loadCampaign(true);
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setCooldownStr(
+        `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      );
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen, hasReachedDailyLimit, nextWithdrawalAt, loadCampaign]);
 
   const referralLink = `https://t.me/TaskyAppbot?start=${user?.referral_code || telegramId || ''}`;
 
@@ -202,7 +234,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                     </span>
                   </div>
                   <p className="text-xs text-ink-faint">
-                    +{rewardPerReferral} DOGS per friend (1 task completed)
+                    +{rewardPerReferral} DOGS per friend ({tasksRequired} tasks completed)
                   </p>
                 </div>
               </div>
@@ -255,7 +287,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                         </span>
                       </div>
                       <span className="text-[10px] font-mono text-success mt-1 block">
-                        1 task = +{rewardPerReferral} DOGS
+                        {tasksRequired} tasks = +{rewardPerReferral} DOGS
                       </span>
                     </div>
                   </div>
@@ -358,10 +390,12 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                           Payout In Progress...
                         </>
                       ) : hasReachedDailyLimit ? (
-                        <>
+                        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                           <Clock size={14} />
-                          Daily Limit Reached ({dailyUsed}/{dailyLimit} Today)
-                        </>
+                          {cooldownStr
+                            ? `Next Withdraw in ${cooldownStr} (${dailyUsed}/${dailyLimit})`
+                            : `Daily Limit Reached (${dailyUsed}/${dailyLimit} Today)`}
+                        </span>
                       ) : dogsBalance < minWithdrawal ? (
                         <>Need {minWithdrawal - dogsBalance} more DOGS to withdraw</>
                       ) : (
@@ -445,7 +479,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                       )
                     ) : recentRewards.length === 0 ? (
                       <p className="text-center text-xs text-ink-faint py-4">
-                        Invite friends to earn +{rewardPerReferral} DOGS when they complete 1 task.
+                        Invite friends to earn +{rewardPerReferral} DOGS when they complete {tasksRequired} tasks.
                       </p>
                     ) : (
                       <div className="space-y-2">

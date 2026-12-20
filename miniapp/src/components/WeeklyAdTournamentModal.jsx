@@ -348,7 +348,7 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
           }}>
             <Sparkles size={16} color="#38bdf8" style={{ flexShrink:0 }} />
             <div style={{ fontSize:10, color:'rgba(255,255,255,0.9)', lineHeight:1.35 }}>
-              <strong>Referral Rule:</strong> Newly invited friends must complete at least <strong>1 task</strong> in the mini app to count!
+              <strong>Referral Rule:</strong> Newly invited friends must complete at least <strong>3 tasks</strong> in the mini app to count!
             </div>
           </div>
         )}
@@ -568,7 +568,7 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
             </div>
             {isReferral && (
               <div style={{ color:'rgba(255,255,255,0.25)', fontSize:11, marginTop:4 }}>
-                Invited friends must complete 1 task to appear on the leaderboard.
+                Invited friends must complete 3 tasks to appear on the leaderboard.
               </div>
             )}
           </div>

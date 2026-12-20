@@ -124,7 +124,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
             Referrals &amp; Commissions
           </h1>
           <p className="text-xs text-ink-soft mt-0.5">
-            Invite friends to unlock +100 DOGS per 1-task referral and 3-tier NFT commissions.
+            Invite friends to unlock +100 DOGS per 3-task referral and 3-tier NFT commissions.
           </p>
         </div>
 
@@ -200,7 +200,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
                   </span>
                 </div>
                 <p className="text-xs text-ink-soft mt-0.5">
-                  +{perRef} DOGS per friend (1 task) · Min {minW} DOGS
+                  +{perRef} DOGS per friend ({Number(dogsData?.tasks_required ?? 3)} tasks) · Min {minW} DOGS
                 </p>
               </div>
             </div>
@@ -350,7 +350,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
             <h3 className="text-sm font-bold text-ink">Program Guidelines</h3>
             <ul className="space-y-2 text-xs text-ink-soft leading-relaxed">
               <li>• Share your unique invite link above with friends.</li>
-              <li>• Completing just 1 task qualifies a friend for the +100 DOGS referral bonus.</li>
+              <li>• Completing {Number(dogsData?.tasks_required ?? 3)} tasks qualifies a friend for the +{perRef} DOGS referral bonus.</li>
               <li>
                 • Completing a Gram claim/withdrawal unlocks +{refData?.reward_per_referral || 300} TASKY +{' '}
                 {refData?.spin_reward_per_referral || 1} Spin.

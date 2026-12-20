@@ -128,7 +128,7 @@ export default function Broadcast() {
   const defaultGramTemplates = [
     {
       label: '1. 🦴 +10 DOGS / Task + +100 / Ref',
-      text: `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n• Invite 1 friend (1 task) ➔ <b>+100 DOGS</b> ⚡\n• Wallet withdraw from just <b>50 DOGS</b>!\n\n👇 Start stacking DOGS inside @TaskyAppbot:`
+      text: `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n• Complete any task ➔ <b>+10 DOGS</b> instant 🦴\n• Invite 1 friend (3 tasks) ➔ <b>+100 DOGS</b> ⚡\n• Wallet withdraw from just <b>50 DOGS</b>!\n\n👇 Start stacking DOGS inside @TaskyAppbot:`
     },
     {
       label: '2. 🗓️ 7-Day DOGS Check-In Streak',
@@ -148,7 +148,7 @@ export default function Broadcast() {
     },
     {
       label: '6. 🔥 3 Friends = 300 DOGS On-Chain',
-      text: `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\nNo ad-watch needed — friend completes just <b>1 task</b> ➔ You get <b>+100 DOGS</b> 🦴\nPlus <b>+10 DOGS</b> for every task you do!\n\n👇 Tap the floating 🦴 Campaign button:`
+      text: `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\nNo ad-watch needed — friend completes <b>3 tasks</b> ➔ You get <b>+100 DOGS</b> 🦴\nPlus <b>+10 DOGS</b> for every task you do!\n\n👇 Tap the floating 🦴 Campaign button:`
     },
     {
       label: '7. 💎 NFT Miners + DOGS Stacking',

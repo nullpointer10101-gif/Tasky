@@ -10,6 +10,7 @@ const DEFAULT_DOGS_SETTINGS = {
   active: true,
   auto_payout: true,
   reward_per_referral: 100,
+  tasks_required: 3,
   min_withdrawal: 300,
   wallet_min_withdrawal: 50,
   daily_withdrawal_limit: 2,
@@ -66,11 +67,12 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
         [tidStr]
       ),
       pool.query(
-        `SELECT COUNT(*)::int AS cnt
+        `SELECT requested_at
          FROM dogs_withdrawals
          WHERE telegram_id::text = $1
            AND status NOT IN ('rejected', 'failed')
-           AND requested_at >= NOW() - INTERVAL '24 hours'`,
+           AND requested_at >= NOW() - INTERVAL '24 hours'
+         ORDER BY requested_at DESC`,
         [tidStr]
       )
     ]);
@@ -85,18 +87,28 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
-    const dailyUsed = parseInt(dailyCountRes.rows[0]?.cnt || 0, 10);
+    const recentActiveRows = dailyCountRes.rows || [];
+    const dailyUsed = recentActiveRows.length;
+    const hasReachedDailyLimit = dailyUsed >= dailyLimit;
+    let nextWithdrawalAt = null;
+    if (hasReachedDailyLimit && recentActiveRows[dailyLimit - 1]?.requested_at) {
+      nextWithdrawalAt = new Date(
+        new Date(recentActiveRows[dailyLimit - 1].requested_at).getTime() + 24 * 60 * 60 * 1000
+      ).toISOString();
+    }
 
     res.json({
       active: settings.active !== false,
       auto_payout: settings.auto_payout !== false,
       reward_per_referral: Number(settings.reward_per_referral ?? 100),
+      tasks_required: Math.max(1, Number(settings.tasks_required ?? 3)),
       min_withdrawal: Number(settings.min_withdrawal ?? 300),
       wallet_min_withdrawal: Number(settings.wallet_min_withdrawal ?? 50),
       daily_withdrawal_limit: dailyLimit,
       daily_withdrawals_used: dailyUsed,
       daily_withdrawals_remaining: Math.max(0, dailyLimit - dailyUsed),
-      has_reached_daily_limit: dailyUsed >= dailyLimit,
+      has_reached_daily_limit: hasReachedDailyLimit,
+      next_withdrawal_at: nextWithdrawalAt,
       jetton_master: settings.jetton_master || DOGS_JETTON_MASTER,
       dogs_balance: dogsBalance,
       dogs_earned_total: totalEarnedDogs,
@@ -175,18 +187,25 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
     const dailyCountRes = await client.query(
-      `SELECT COUNT(*)::int AS cnt
+      `SELECT requested_at
        FROM dogs_withdrawals
        WHERE telegram_id::text = $1
          AND status NOT IN ('rejected', 'failed')
-         AND requested_at >= NOW() - INTERVAL '24 hours'`,
+         AND requested_at >= NOW() - INTERVAL '24 hours'
+       ORDER BY requested_at DESC`,
       [tidStr]
     );
-    const dailyUsed = parseInt(dailyCountRes.rows[0]?.cnt || 0, 10);
+    const recentActiveRows = dailyCountRes.rows || [];
+    const dailyUsed = recentActiveRows.length;
     if (dailyUsed >= dailyLimit) {
+      const oldestSlot = recentActiveRows[dailyLimit - 1]?.requested_at;
+      const nextWithdrawalAt = oldestSlot
+        ? new Date(new Date(oldestSlot).getTime() + 24 * 60 * 60 * 1000).toISOString()
+        : null;
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Daily limit reached (${dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times every 24 hours.`
+        error: `Daily limit reached (${dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times every 24 hours.`,
+        next_withdrawal_at: nextWithdrawalAt
       });
     }
 
