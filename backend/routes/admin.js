@@ -1394,10 +1394,12 @@ router.post('/users/:id/ton-wallet', async (req, res) => {
 
 router.post('/users/:id/broadcast', async (req, res) => {
   const telegramId = req.params.id;
-  const { message } = req.body;
+  const { message, reply_markup } = req.body;
   try {
     if (bot && bot.sendMessage) {
-      await bot.sendMessage(telegramId, message, { parse_mode: 'HTML', disable_web_page_preview: true });
+      const opts = { parse_mode: 'HTML', disable_web_page_preview: true };
+      if (reply_markup) opts.reply_markup = reply_markup;
+      await bot.sendMessage(telegramId, message, opts);
       res.json({ success: true, message: 'Message sent successfully' });
     } else {
       res.status(500).json({ error: 'Bot is not configured' });
@@ -2879,6 +2881,81 @@ router.post('/broadcast/warn-gram-history', async (req, res) => {
     });
   } catch (error) {
     console.error('[WARN GRAM HISTORY] Error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/admin/broadcast/warn-dogs-history
+router.post('/broadcast/warn-dogs-history', async (req, res) => {
+  try {
+    const communityLink = 'https://t.me/TaskyOfficialCommunity';
+    const text =
+      `⚠️ <b>ACTION REQUIRED: Share Your DOGS Payout Proof!</b>\n\n` +
+      `We noticed you received a <b>DOGS withdrawal</b> from <b>Tasky</b>, but have <b>not shared your payout proof</b> in our official community yet.\n\n` +
+      `📌 <b>Strict Requirement:</b> Sharing payout proof keeps rewards transparent and is <b>required to unlock &amp; approve your next DOGS withdrawal</b>.\n\n` +
+      `👇 <b>How to complete this in 10 seconds:</b>\n` +
+      `1️⃣ Take a screenshot of your received <b>DOGS</b> in your TON wallet\n` +
+      `2️⃣ Post it in 👉 <a href="${communityLink}">@TaskyOfficialCommunity</a>\n` +
+      `3️⃣ Add hashtags: <b>#DogsProof</b> <b>#TaskyProof</b>\n\n` +
+      `⛔ <i>Accounts that do not post payout proof risk having future DOGS claims paused or rejected.</i>\n\n` +
+      `— <i>Tasky Admin Team</i>`;
+
+    const replyMarkup = {
+      inline_keyboard: [
+        [{ text: '💬 Share Proof in Community', url: communityLink }]
+      ]
+    };
+
+    const usersRes = await pool.query(`
+      SELECT DISTINCT dw.telegram_id
+      FROM dogs_withdrawals dw
+      JOIN users u ON u.telegram_id::text = dw.telegram_id::text
+      WHERE dw.status = 'approved'
+        AND COALESCE(u.is_banned, FALSE) = FALSE
+        AND dw.telegram_id IS NOT NULL
+    `);
+    const targets = usersRes.rows.map(r => r.telegram_id);
+
+    if (targets.length === 0) {
+      return res.status(400).json({ error: 'No paid non-banned DOGS claimants found.' });
+    }
+
+    const activeBot = getActiveTelegramBot();
+    if (!activeBot) {
+      return res.status(500).json({ error: 'Telegram bot is not initialized' });
+    }
+
+    setImmediate(async () => {
+      const BATCH_SIZE = 25;
+      let success = 0;
+      let failed = 0;
+
+      for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+        const batch = targets.slice(i, i + BATCH_SIZE);
+        await Promise.all(batch.map(async (tid) => {
+          try {
+            await sendWithRetry(() => activeBot.sendMessage(tid, text, {
+              parse_mode: 'HTML',
+              disable_web_page_preview: true,
+              reply_markup: replyMarkup
+            }));
+            success++;
+          } catch (err) {
+            failed++;
+          }
+        }));
+        await new Promise(r => setTimeout(r, 350));
+      }
+      console.log(`[WARN DOGS HISTORY] Finished! Total: ${targets.length}, Success: ${success}, Failed: ${failed}`);
+    });
+
+    res.json({
+      success: true,
+      total_targets: targets.length,
+      message: `Broadcasting DOGS proof warning to ${targets.length} paid user(s)!`
+    });
+  } catch (error) {
+    console.error('[WARN DOGS HISTORY] Error:', error);
     res.status(500).json({ error: error.message });
   }
 });

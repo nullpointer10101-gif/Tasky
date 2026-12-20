@@ -340,6 +340,22 @@ export default function App() {
   }
 
   if (user.is_banned) {
+    const openBanSupport = () => {
+      const url = 'https://t.me/Bonkcs99';
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
+        if (window.Telegram?.WebApp?.openTelegramLink) {
+          window.Telegram.WebApp.openTelegramLink(url);
+          return;
+        }
+        if (window.Telegram?.WebApp?.openLink) {
+          window.Telegram.WebApp.openLink(url);
+          return;
+        }
+      } catch (_) {}
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
     return (
       <ThemeProvider>
         <div className="h-screen w-full flex flex-col items-center justify-center bg-bg px-6 text-center architectural-grid">
@@ -349,8 +365,35 @@ export default function App() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
               </svg>
             </div>
-            <h1 className="font-display text-xl font-bold text-ink mb-2">Access Restricted</h1>
-            <p className="text-xs text-ink-soft leading-relaxed">Your account has been suspended by an administrator and can no longer access this workspace.</p>
+            <h1 className="font-display text-xl font-bold text-ink mb-2">Banned by Administrator</h1>
+            <p className="text-xs text-ink-soft leading-relaxed mb-4">
+              Your account has been suspended by an administrator and can no longer access this workspace.
+            </p>
+            {user?.telegram_id && (
+              <div className="mb-4 px-3 py-1.5 rounded-xl bg-surface-soft border border-border inline-block font-mono text-[11px] text-ink-soft">
+                User ID: <span className="text-ink font-semibold">{user.telegram_id}</span>
+              </div>
+            )}
+            <div className="pt-2 border-t border-border/70">
+              <p className="text-[11px] text-ink-soft mb-3">
+                Think this was a mistake? Contact official support to appeal:
+              </p>
+              <button
+                type="button"
+                onClick={openBanSupport}
+                className="w-full py-2.5 px-4 rounded-xl bg-brand text-white text-xs font-bold hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+              >
+                <span>💬 Contact Support (@Bonkcs99)</span>
+              </button>
+              <a
+                href="https://t.me/Bonkcs99"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block mt-2.5 text-[11px] font-mono text-brand-ink hover:underline"
+              >
+                https://t.me/Bonkcs99
+              </a>
+            </div>
           </div>
         </div>
       </ThemeProvider>

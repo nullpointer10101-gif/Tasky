@@ -25,6 +25,8 @@ export default function DogsCampaign() {
   const [activeInput, setActiveInput] = useState(true);
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
   const [copiedWallet, setCopiedWallet] = useState(false);
+  const [warningAllDogs, setWarningAllDogs] = useState(false);
+  const [warningId, setWarningId] = useState(null);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -131,6 +133,53 @@ export default function DogsCampaign() {
     }
   };
 
+  const handleWarnDogsUser = async (item) => {
+    const communityLink = 'https://t.me/TaskyOfficialCommunity';
+    const name = item.username ? `@${item.username}` : (item.first_name || 'there');
+    const amountStr = parseFloat(item.dogs_amount || 0).toFixed(0);
+    const message =
+      `⚠️ <b>ACTION REQUIRED: Share Your DOGS Payout Proof!</b>\n\n` +
+      `Hi ${name},\n\n` +
+      `We noticed you received <b>${amountStr} DOGS</b> from <b>Tasky</b>, but have <b>not shared your payout proof</b> in our official community yet.\n\n` +
+      `📌 <b>Strict Requirement:</b> Sharing payout proof keeps rewards transparent and is <b>required to unlock &amp; approve your next DOGS withdrawal</b>.\n\n` +
+      `👇 <b>How to complete this in 10 seconds:</b>\n` +
+      `1️⃣ Take a screenshot of your received <b>DOGS</b> in your TON wallet\n` +
+      `2️⃣ Post it in 👉 <a href="${communityLink}">@TaskyOfficialCommunity</a>\n` +
+      `3️⃣ Add hashtags: <b>#DogsProof</b> <b>#TaskyProof</b>\n\n` +
+      `⛔ <i>Accounts that do not post payout proof risk having future DOGS claims paused or rejected.</i>\n\n` +
+      `— <i>Tasky Admin Team</i>`;
+
+    setWarningId(item.id);
+    try {
+      await api.post(`/users/${item.telegram_id}/broadcast`, {
+        message,
+        reply_markup: {
+          inline_keyboard: [[{ text: '💬 Share Proof in Community', url: communityLink }]],
+        },
+      });
+      toast.success(`⚠️ DOGS Proof Warning sent to ${name}`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send warning');
+    } finally {
+      setWarningId(null);
+    }
+  };
+
+  const handleWarnAllDogs = async () => {
+    if (!window.confirm('Send the DOGS Payout Proof Warning to ALL non-banned users who have an approved DOGS withdrawal?')) {
+      return;
+    }
+    setWarningAllDogs(true);
+    try {
+      const res = await api.post('/broadcast/warn-dogs-history');
+      toast.success(res.data?.message || 'DOGS proof warning broadcast started!');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to start DOGS proof warning broadcast');
+    } finally {
+      setWarningAllDogs(false);
+    }
+  };
+
   const withdrawals = data?.withdrawals || [];
   const filtered = withdrawals.filter(w => filter === 'all' ? true : w.status === filter);
   const treasuryBal = Number(data?.treasuryDogs?.balance || 0);
@@ -156,13 +205,24 @@ export default function DogsCampaign() {
             +100 DOGS per referral (1 approved task) • Min Withdrawal: 300 DOGS • Jetton: EQCvxJ...DOGS
           </p>
         </div>
-        <button
-          onClick={fetchOverview}
-          className="px-3.5 py-2 rounded-xl bg-surface-soft border border-border text-ink-soft hover:text-ink flex items-center gap-2 text-xs font-bold"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={handleWarnAllDogs}
+            disabled={warningAllDogs}
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-amber-500/20 disabled:opacity-50"
+            title="Broadcast payout proof warning to all paid non-banned DOGS users"
+          >
+            <AlertTriangle size={14} />
+            {warningAllDogs ? 'Sending...' : 'Warn All DOGS Proof'}
+          </button>
+          <button
+            onClick={fetchOverview}
+            className="px-3.5 py-2 rounded-xl bg-surface-soft border border-border text-ink-soft hover:text-ink flex items-center gap-2 text-xs font-bold"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Treasury Deposit Address Card (exact TREASURY_MNEMONIC payout wallet) */}
@@ -348,6 +408,16 @@ export default function DogsCampaign() {
                   >
                     <Eye size={13} /> Inspect Refs
                   </button>
+                  {item.status === 'approved' && (
+                    <button
+                      onClick={() => handleWarnDogsUser(item)}
+                      disabled={warningId === item.id}
+                      className="px-3 py-2 rounded-xl border border-amber-500/30 text-amber-400 hover:bg-amber-500/15 font-black text-xs uppercase flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                      title="Send DOGS payout proof warning in Telegram"
+                    >
+                      <AlertTriangle size={13} /> {warningId === item.id ? 'Sending...' : 'Warn'}
+                    </button>
+                  )}
                   {item.status === 'pending' && (
                     <>
                       {data?.hasTreasuryMnemonic && (
