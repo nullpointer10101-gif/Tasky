@@ -249,9 +249,13 @@ bot.on('callback_query', async (query) => {
         }
         const taskId = data.split('_')[1];
         try {
+            const { INTERNAL_BOT_SECRET } = require('./utils/telegramAuth');
             const res = await fetch(`${API_BASE}/tasks/complete`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-internal-bot-secret': INTERNAL_BOT_SECRET
+                },
                 body: JSON.stringify({ telegram_id: query.from.id, task_id: taskId })
             });
             const result = await res.json();

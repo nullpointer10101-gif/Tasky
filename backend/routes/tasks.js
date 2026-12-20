@@ -163,6 +163,10 @@ router.post('/complete', async (req, res) => {
     const { telegram_id, task_id, proof_screenshot_url } = req.body;
     if (!telegram_id || !task_id) return res.status(400).json({ error: 'Missing params' });
 
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
+
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -246,6 +250,29 @@ router.post('/complete', async (req, res) => {
             return res.status(404).json({ error: 'User not found' });
         }
         const user = userRes.rows[0];
+        if (user.is_banned) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ error: 'Account suspended' });
+        }
+
+        // Global anti-bot cooldown across non-ad tasks: minimum 8s between task completions
+        if (task.verification_type !== 'auto_ad') {
+            const globalSubRes = await client.query(
+                `SELECT MAX(submitted_at) AS last_sub
+                 FROM user_tasks
+                 WHERE telegram_id = $1 AND status IN ('approved', 'pending')`,
+                [telegram_id]
+            );
+            const lastSub = globalSubRes.rows[0]?.last_sub;
+            if (lastSub) {
+                const secsSinceLast = (Date.now() - new Date(lastSub).getTime()) / 1000;
+                if (secsSinceLast < 8) {
+                    const waitLeft = Math.ceil(8 - secsSinceLast);
+                    await client.query('ROLLBACK');
+                    return res.status(429).json({ error: `Please wait ${waitLeft} second(s) before completing another task.` });
+                }
+            }
+        }
 
         if (task.verification_type === 'auto_telegram' || task.verification_type === 'none' || task.verification_type === 'auto_referral' || task.verification_type === 'auto_ad' || task.verification_type === 'timer_10s' || task.verification_type === 'telegram_suffix') {
             if (task.verification_type === 'auto_referral') {

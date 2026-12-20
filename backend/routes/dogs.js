@@ -229,6 +229,10 @@ publicRouter.post('/withdraw', async (req, res) => {
     return res.status(403).json({ error: 'Invalid DOGS withdrawal source.' });
   }
 
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
+
   const tidStr = String(telegram_id);
   const client = await pool.connect();
 
@@ -318,16 +322,35 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     await client.query('COMMIT');
 
-    const autoEligible = Boolean(!fraud.flagged && settings.auto_payout !== false && process.env.TREASURY_MNEMONIC);
+    // Global Auto-Payout Burst Circuit Breaker (>= 6 auto/approved payouts in 10 minutes pauses auto-payout)
+    let burstPaused = false;
+    let recentBurstCount = 0;
+    try {
+      const burstRes = await pool.query(
+        `SELECT COUNT(*) AS recent_auto
+         FROM dogs_withdrawals
+         WHERE status IN ('approved', 'processing')
+           AND processed_at >= NOW() - INTERVAL '10 minutes'`
+      );
+      recentBurstCount = parseInt(burstRes.rows[0]?.recent_auto || 0, 10);
+      if (recentBurstCount >= 6) {
+        burstPaused = true;
+      }
+    } catch (burstErr) {
+      console.warn('[DOGS] Burst check error:', burstErr.message);
+    }
+
+    const autoEligible = Boolean(!fraud.flagged && !burstPaused && settings.auto_payout !== false && process.env.TREASURY_MNEMONIC);
 
     if (!autoEligible) {
       const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
       const flagText = fraud.flagged ? `\n🚩 <b>Flagged:</b> <code>${fraud.reason}</code>` : '';
+      const burstText = burstPaused ? `\n🛑 <b>Burst Guard:</b> <code>${recentBurstCount} payouts in 10m — auto-payout paused for review</code>` : '';
       sendAdminTelegram(
         `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
         `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
         `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
-        `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}\n` +
+        `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}${burstText}\n` +
         `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
         `📋 Review in Admin Panel → 🦴 DOGS Campaign`
       );

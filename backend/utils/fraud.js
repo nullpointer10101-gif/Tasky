@@ -59,13 +59,55 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
   const refFarmRes = await client.query(
     `SELECT COUNT(*) as total,
             SUM(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' THEN 1 ELSE 0 END) as recent
-     FROM users WHERE referred_by = $1`,
-    [telegram_id]
+     FROM users WHERE referred_by::text = $1`,
+    [String(telegram_id)]
   );
   const totalRefs = parseInt(refFarmRes.rows[0]?.total || 0);
   const recentRefs = parseInt(refFarmRes.rows[0]?.recent || 0);
   if (totalRefs > 0 && totalRefs === recentRefs && totalRefs >= 5) {
     flags.push('referral_farm');
+  }
+
+  // 4. Child bot-farm cluster check & fresh 0-ad bot check
+  const selfRes = await client.query(
+    `SELECT referred_by, created_at, COALESCE(total_ads_watched, 0) AS total_ads_watched
+     FROM users WHERE telegram_id::text = $1`,
+    [String(telegram_id)]
+  );
+  const selfUser = selfRes.rows[0];
+  if (selfUser) {
+    const adminIds = new Set(['6446145632', '8823265955', String(process.env.ADMIN_TELEGRAM_ID || '')]);
+    if (selfUser.referred_by && !adminIds.has(String(selfUser.referred_by))) {
+      const refIdStr = String(selfUser.referred_by);
+      const clusterRes = await client.query(
+        `SELECT COUNT(*) AS sib_24h,
+                SUM(CASE WHEN COALESCE(total_ads_watched, 0) = 0 THEN 1 ELSE 0 END) AS sib_zero_ad_24h
+         FROM users
+         WHERE referred_by::text = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
+        [refIdStr]
+      );
+      const sib24h = parseInt(clusterRes.rows[0]?.sib_24h || 0, 10);
+      const sibZeroAd24h = parseInt(clusterRes.rows[0]?.sib_zero_ad_24h || 0, 10);
+
+      const sibWithdrawRes = await client.query(
+        `SELECT COUNT(DISTINCT w.telegram_id) AS sib_withdraws
+         FROM dogs_withdrawals w
+         JOIN users u ON u.telegram_id::text = w.telegram_id::text
+         WHERE u.referred_by::text = $1 AND w.requested_at >= NOW() - INTERVAL '24 hours'`,
+        [refIdStr]
+      );
+      const sibWithdraws = parseInt(sibWithdrawRes.rows[0]?.sib_withdraws || 0, 10);
+
+      if ((sib24h >= 5 && sibZeroAd24h / sib24h >= 0.7) || sibWithdraws >= 4) {
+        flags.push('referral_cluster_farm');
+      }
+    }
+
+    const ageMs = Date.now() - new Date(selfUser.created_at).getTime();
+    const adsWatched = parseInt(selfUser.total_ads_watched || 0, 10);
+    if (Number.isFinite(ageMs) && ageMs < 24 * 60 * 60 * 1000 && adsWatched === 0) {
+      flags.push('fresh_account_zero_ads');
+    }
   }
 
   // Note: Cyber Reactor USL ads (reactor_usl / reactor_ad) have ZERO daily limits.

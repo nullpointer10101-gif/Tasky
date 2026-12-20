@@ -144,6 +144,10 @@ router.post('/register', async (req, res) => {
     const { telegram_id, username, first_name, ref } = req.body;
     if (!telegram_id) return res.status(400).json({ error: 'telegram_id required' });
 
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
+
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
