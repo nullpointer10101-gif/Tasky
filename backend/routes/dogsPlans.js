@@ -4,6 +4,7 @@ const https = require('https');
 const { beginCell } = require('@ton/core');
 const { pool } = require('../db');
 const bot = require('../bot');
+const { notifyAdmins } = require('../utils/adminNotify');
 const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -163,13 +164,8 @@ async function fetchToncenterEvents(limit = 30) {
   return events;
 }
 
-function sendAdminNotice(msg) {
-  try {
-    const adminId = process.env.ADMIN_TELEGRAM_ID || '8823265955';
-    if (bot && !bot.isDummy && typeof bot.sendMessage === 'function' && adminId) {
-      bot.sendMessage(adminId, msg, { parse_mode: 'HTML' }).catch(() => {});
-    }
-  } catch {}
+function sendAdminNotice(msg, extraOpts = {}) {
+  notifyAdmins(msg, extraOpts).catch(() => {});
 }
 
 /**
@@ -432,7 +428,7 @@ router.post('/activate-free', async (req, res) => {
     await client.query('BEGIN');
 
     const userRes = await client.query(
-      'SELECT telegram_id, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      'SELECT telegram_id, username, first_name, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
       [tidStr]
     );
     if (userRes.rows.length === 0) {
@@ -476,6 +472,15 @@ router.post('/activate-free', async (req, res) => {
     );
 
     await client.query('COMMIT');
+
+    const freeUserLabel = user.username ? `@${user.username}` : (user.first_name || tidStr);
+    sendAdminNotice(
+      `🆓 <b>FREE STARTER 500 DOGS PLAN ACTIVATED!</b>\n\n` +
+        `👤 <b>User:</b> ${freeUserLabel} (<code>${tidStr}</code>)\n` +
+        `👥 <b>Active Valid Refs:</b> ${activeValidReferrals}/${spec.required_valid_referrals}\n` +
+        `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days (${spec.total_dogs} DOGS total)`
+    );
+
     res.json({
       success: true,
       message: `${spec.name} activated! Claim +${spec.daily_dogs} DOGS daily for ${spec.validity_days} days.`,
@@ -626,12 +631,18 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
     await client.query('COMMIT');
 
     const displayName = user?.username ? `@${user.username}` : user?.first_name || tidStr;
+    const txUrl = `https://tonviewer.com/transaction/${matchedTx.eventId}`;
     sendAdminNotice(
-      `🦴 <b>PRO 1500 DOGS PLAN ACTIVATED (ON-CHAIN)!</b>\n\n` +
+      `👑 <b>PRO 1500 DOGS PLAN PURCHASED (ON-CHAIN)!</b>\n\n` +
         `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
         `💎 <b>Paid:</b> ${matchedTx.amount.toFixed(3)} ${matchedTx.token} (External Wallet)\n` +
-        `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days\n` +
-        `🔗 <b>TX:</b> <code>${matchedTx.eventId}</code>`
+        `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days (${spec.total_dogs} DOGS total)\n` +
+        `🔗 <b>TX:</b> <code>${matchedTx.eventId}</code>`,
+      {
+        reply_markup: {
+          inline_keyboard: [[{ text: '🔍 View TX on Tonviewer', url: txUrl }]],
+        },
+      }
     );
 
     if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {

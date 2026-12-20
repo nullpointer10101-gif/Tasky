@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const https = require('https');
 const { pool } = require('../db');
+const { notifyAdmins } = require('../utils/adminNotify');
 const {
   ADMIN_WALLET,
   expandHashVariants,
@@ -150,7 +151,7 @@ router.post('/pay-internal', async (req, res) => {
 
     // Fetch user gram balance
     const userRes = await client.query(
-      `SELECT gram_balance FROM users WHERE telegram_id = $1 FOR UPDATE`,
+      `SELECT gram_balance, username, first_name FROM users WHERE telegram_id = $1 FOR UPDATE`,
       [telegram_id]
     );
 
@@ -178,6 +179,16 @@ router.post('/pay-internal', async (req, res) => {
     const taskId = await activateCampaign(campaign, client);
 
     await client.query('COMMIT');
+
+    const buyer = userRes.rows[0] || {};
+    const buyerLabel = buyer.username ? `@${buyer.username}` : (buyer.first_name || telegram_id);
+    notifyAdmins(
+      `📢 <b>NEW PARTNER CAMPAIGN PURCHASED (INTERNAL GRAM)!</b>\n\n` +
+        `👤 <b>User:</b> ${buyerLabel} (<code>${telegram_id}</code>)\n` +
+        `💎 <b>Paid:</b> ${priceGram.toFixed(3)} GRAM\n` +
+        `📌 <b>Title:</b> ${campaign.title}\n` +
+        `🎯 <b>Target Users:</b> ${campaign.target_users} · Task #${taskId}`
+    ).catch(() => {});
 
     return res.json({
       success: true,
@@ -255,6 +266,21 @@ router.post('/verify-onchain', async (req, res) => {
       }
       const taskId = await activateCampaign(campaign, client, matchedEventId);
       await client.query('COMMIT');
+
+      const txUrl = `https://tonviewer.com/transaction/${matchedEventId}`;
+      notifyAdmins(
+        `📢 <b>NEW PARTNER CAMPAIGN PURCHASED (ON-CHAIN)!</b>\n\n` +
+          `👤 <b>User ID:</b> <code>${campaign.telegram_id}</code>\n` +
+          `💎 <b>Paid:</b> ${parseFloat(campaign.price_gram || 0).toFixed(3)} GRAM\n` +
+          `📌 <b>Title:</b> ${campaign.title}\n` +
+          `🎯 <b>Target Users:</b> ${campaign.target_users} · Task #${taskId}\n` +
+          `🔗 <b>TX:</b> <code>${matchedEventId}</code>`,
+        {
+          reply_markup: {
+            inline_keyboard: [[{ text: '🔍 View TX on Tonviewer', url: txUrl }]],
+          },
+        }
+      ).catch(() => {});
 
       return res.json({
         success: true,

@@ -6,6 +6,7 @@
 const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
+const { notifyAdmins } = require('../utils/adminNotify');
 const { processPendingPlanPayments } = require('../routes/dogsPlans');
 const {
   ADMIN_WALLET,
@@ -20,22 +21,7 @@ const {
 } = require('../utils/tonDepositMatcher');
 
 function sendAdminBroadcast(message, extraOpts = {}) {
-  try {
-    const adminIds = ['8823265955'];
-    if (process.env.ADMIN_TELEGRAM_ID && !adminIds.includes(process.env.ADMIN_TELEGRAM_ID)) {
-      adminIds.push(process.env.ADMIN_TELEGRAM_ID);
-    }
-    const targetBot = (bot && !bot.isDummy && typeof bot.sendMessage === 'function') ? bot : null;
-    if (targetBot) {
-      adminIds.forEach(adminId => {
-        targetBot.sendMessage(adminId, message, { parse_mode: 'HTML', ...extraOpts }).catch(err => {
-          console.warn(`[ADMIN NOTIFY] Failed to notify ${adminId}:`, err.message);
-        });
-      });
-    }
-  } catch (err) {
-    console.error('[ADMIN NOTIFY ERROR]:', err.message);
-  }
+  notifyAdmins(message, extraOpts).catch(() => {});
 }
 
 function fetchTonApiEvents(limit = 10) {
@@ -149,7 +135,12 @@ async function processIncomingDeposits() {
                 `💎 <b>Amount Credited:</b> +${depositedGram.toFixed(3)} GRAM\n` +
                 `🔗 <b>Tx Hash:</b> <code>${txHashDisplay}</code>\n` +
                 `⚡ <b>Verification:</b> TON Blockchain Auto-Watcher\n` +
-                `💳 <b>New User Balance:</b> ${parseFloat(updateRes.rows[0]?.gram_balance || 0).toFixed(3)} GRAM`
+                `💳 <b>New User Balance:</b> ${parseFloat(updateRes.rows[0]?.gram_balance || 0).toFixed(3)} GRAM`,
+                {
+                  reply_markup: {
+                    inline_keyboard: [[{ text: '🔍 View TX on Tonviewer', url: `https://tonviewer.com/transaction/${eventId}` }]],
+                  },
+                }
               );
 
               if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {

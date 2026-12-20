@@ -3,6 +3,7 @@ const router = express.Router();
 const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
+const { notifyAdmins } = require('../utils/adminNotify');
 const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -17,22 +18,7 @@ const {
 } = require('../utils/tonDepositMatcher');
 
 function sendAdminBroadcast(message, extraOpts = {}) {
-  try {
-    const adminIds = ['8823265955'];
-    if (process.env.ADMIN_TELEGRAM_ID && !adminIds.includes(process.env.ADMIN_TELEGRAM_ID)) {
-      adminIds.push(process.env.ADMIN_TELEGRAM_ID);
-    }
-    const targetBot = (bot && !bot.isDummy && typeof bot.sendMessage === 'function') ? bot : null;
-    if (targetBot) {
-      adminIds.forEach(adminId => {
-        targetBot.sendMessage(adminId, message, { parse_mode: 'HTML', ...extraOpts }).catch(err => {
-          console.warn(`[ADMIN NOTIFY] Failed to notify ${adminId}:`, err.message);
-        });
-      });
-    }
-  } catch (err) {
-    console.error('[ADMIN NOTIFY ERROR]:', err.message);
-  }
+  notifyAdmins(message, extraOpts).catch(() => {});
 }
 
 // Ensure user_nft_cards has total_days column and seed NFT Cards (including 5 GRAM Mega Miner #03)
