@@ -393,7 +393,7 @@ function Profile({ user }) {
                 {[
                   {
                     q: 'How do DOGS task & referral rewards work?',
-                    a: 'Each completed mission pays +10 DOGS. Inviting a friend who completes 3 tasks unlocks +100 DOGS in the DOGS Campaign Vault. Wallet withdrawals start at 50 DOGS.',
+                    a: 'Each completed mission pays +10 DOGS. Inviting a friend who completes 3 tasks unlocks +100 DOGS in the DOGS Campaign Vault. Wallet withdrawals start at 100 DOGS.',
                   },
                   {
                     q: 'How do I earn daily 50 DOGS codes?',
@@ -502,13 +502,13 @@ function Profile({ user }) {
                     Abstract
                   </p>
                   <p className="text-xs text-ink-soft leading-relaxed">
-                    Tasky bridges everyday Telegram users to TON micro-earnings through verified missions (+10 DOGS), daily check-ins, 50-ad GRAM quests, NFT compute miners, and automated Jetton payouts.
+                    Tasky bridges everyday Telegram users to TON micro-earnings through verified missions (+10 DOGS), daily check-ins, 50-ad GRAM quests, DOGS Yield Plans, and automated Jetton payouts.
                   </p>
                 </div>
                 {[
                   {
                     title: 'Multi-Asset Utility',
-                    body: '• DOGS: Earned from missions (+10 DOGS), 7-day check-ins, daily bounty codes (+50 DOGS), and referrals (+100 DOGS).\n• GRAM: Earned via 50-Ad daily quests and NFT Digital Miners.\n• TASKY: Platform loyalty credits redeemable in the Treasury.',
+                    body: '• DOGS: Earned from missions (+10 DOGS), 7-day check-ins, daily bounty codes (+50 DOGS), DOGS Yield Plans, and referrals (+100 DOGS).\n• GRAM: Earned via 50-Ad daily quests.\n• TASKY: Platform loyalty credits redeemable in the Treasury.',
                   },
                   {
                     title: 'Anti-Fraud & Automated Settlement',

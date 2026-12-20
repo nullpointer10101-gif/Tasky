@@ -231,12 +231,13 @@ Plus <b>+10 DOGS</b> for every task you do!
 • 🎁 <b>Free Plan (10 New Refs):</b> <b>500 DOGS/day</b> × 3 Days
 • 💎 <b>Pro Plan (0.2 GRAM Wallet):</b> <b>1,500 DOGS/day</b> × 5 Days
 
-Claims add directly to your DOGS balance! 👇`},{label:`8. 💎 NFT Miners + DOGS Stacking`,text:`💎 <b>PASSIVE GRAM + INSTANT DOGS</b>
+Claims add directly to your DOGS balance! 👇`},{label:`8. 🔥 Tasks + Check-In + 50-Ad GRAM`,text:`💎 <b>STACK DOGS + GRAM EVERY DAY</b>
 
-• Deploy NFT Miners for daily GRAM yields ⛏️
-• Earn <b>+10 DOGS</b> per task & <b>+100 DOGS</b> per ref 🦴
+• Complete <b>50 ads</b> daily for <b>0.02 GRAM</b> 💎
+• Earn <b>+10 DOGS</b>/task & <b>+100 DOGS</b>/ref 🦴
+• Claim daily DOGS Plans up to <b>1,500 DOGS/day</b> 👑
 
-👇 Open @TaskyAppbot & grow all 3 balances:`},{label:`9. ⚡ Live Auto-Payouts on @TaskyPayouts`,text:`👑 <b>AUTO-PAYOUTS LIVE ON TON</b>
+👇 Open @TaskyAppbot & grow both balances:`},{label:`9. ⚡ Live Auto-Payouts on @TaskyPayouts`,text:`👑 <b>AUTO-PAYOUTS LIVE ON TON</b>
 
 🦴 <b>100 / 300 DOGS</b> • 💎 <b>0.02 GRAM</b>
 Real on-chain TX proofs posted on @TaskyPayouts ⚡

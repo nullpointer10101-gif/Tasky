@@ -4,7 +4,6 @@ import {
   CheckSquare,
   Crown,
   Sparkles,
-  Gem,
   Users,
   Wallet,
   UserCircle2,
@@ -31,7 +30,6 @@ const SIDEBAR_GROUPS = [
     items: [
       { id: 'plans', label: 'DOGS Plans', icon: Crown, badge: 'NEW' },
       { id: 'gram', label: '50-Ad Quest', icon: Sparkles },
-      { id: 'nft', label: 'NFT Miners', icon: Gem },
     ],
   },
   {

@@ -26,7 +26,6 @@ const PAGE_LABELS = {
   plans: 'DOGS Plans',
   rig: 'DOGS Plans',
   gram: '50-Ad Quest',
-  nft: 'NFT Miners',
   referral: 'Partner Squad',
   wallet: 'Treasury',
   profile: 'Account',

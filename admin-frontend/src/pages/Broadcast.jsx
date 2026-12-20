@@ -155,8 +155,8 @@ export default function Broadcast() {
       text: `👑 <b>NEW: DOGS DAILY PLANS ARE LIVE!</b>\n\n• 🎁 <b>Free Plan (10 New Refs):</b> <b>500 DOGS/day</b> × 3 Days\n• 💎 <b>Pro Plan (0.2 GRAM Wallet):</b> <b>1,500 DOGS/day</b> × 5 Days\n\nClaims add directly to your DOGS balance! 👇`
     },
     {
-      label: '8. 💎 NFT Miners + DOGS Stacking',
-      text: `💎 <b>PASSIVE GRAM + INSTANT DOGS</b>\n\n• Deploy NFT Miners for daily GRAM yields ⛏️\n• Earn <b>+10 DOGS</b> per task & <b>+100 DOGS</b> per ref 🦴\n\n👇 Open @TaskyAppbot & grow all 3 balances:`
+      label: '8. 🔥 Tasks + Check-In + 50-Ad GRAM',
+      text: `💎 <b>STACK DOGS + GRAM EVERY DAY</b>\n\n• Complete <b>50 ads</b> daily for <b>0.02 GRAM</b> 💎\n• Earn <b>+10 DOGS</b>/task & <b>+100 DOGS</b>/ref 🦴\n• Claim daily DOGS Plans up to <b>1,500 DOGS/day</b> 👑\n\n👇 Open @TaskyAppbot & grow both balances:`
     },
     {
       label: '9. ⚡ Live Auto-Payouts on @TaskyPayouts',

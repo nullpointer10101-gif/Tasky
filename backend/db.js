@@ -662,6 +662,16 @@ const initDB = async () => {
       INSERT INTO system_settings (key, value)
       VALUES ('tasks_dogs_migration_v1', '{"done": true}'::jsonb)
       ON CONFLICT (key) DO NOTHING;
+
+      -- One-time migration: cap any user with > 1 GRAM balance down to 1 GRAM
+      UPDATE users
+      SET gram_balance = 1
+      WHERE COALESCE(gram_balance, 0) > 1
+        AND NOT EXISTS (SELECT 1 FROM system_settings WHERE key = 'gram_cap_1_migration_v1');
+
+      INSERT INTO system_settings (key, value)
+      VALUES ('gram_cap_1_migration_v1', jsonb_build_object('done', true, 'applied_at', NOW()))
+      ON CONFLICT (key) DO NOTHING;
     `;
 
     await client.query(initScript);

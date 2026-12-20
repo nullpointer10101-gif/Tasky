@@ -8,7 +8,7 @@ import {
   Zap,
   ChevronRight,
   Rocket,
-  Sparkles,
+  Crown,
   Gift,
   ArrowRightLeft,
   ListChecks,
@@ -287,7 +287,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
           </div>
         </button>
 
-        {/* 3. NFT Digital Miners or Cyber Reactor */}
+        {/* 3. Cyber Reactor or DOGS Plans */}
         {!reactorTimer.isExpired ? (
           <button
             type="button"
@@ -316,25 +316,25 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
         ) : (
           <button
             type="button"
-            onClick={() => navigate && navigate('nft')}
-            className="bg-surface hover:bg-surface-soft/60 border border-success/30 hover:border-success/60 rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 shadow-soft"
+            onClick={() => navigate && navigate('plans')}
+            className="bg-surface hover:bg-surface-soft/60 border border-warning/30 hover:border-warning/60 rounded-3xl p-4 sm:p-5 text-left transition-all flex flex-col justify-between gap-3.5 shadow-soft"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-10 h-10 rounded-2xl bg-success-soft border border-success/25 flex items-center justify-center text-success shrink-0">
-                <Sparkles size={18} />
+              <div className="w-10 h-10 rounded-2xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
+                <Crown size={18} />
               </div>
-              <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-success-soft text-success">
-                10-Day Yield
+              <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning-soft text-warning">
+                Up to 1,500/day
               </span>
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-ink">NFT Digital Miners</h3>
+              <h3 className="font-display text-sm font-bold text-ink">DOGS Yield Plans</h3>
               <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-                Automated daily GRAM distributions straight to your treasury.
+                Free 10-ref or 0.2 GRAM wallet plans adding daily DOGS straight to balance.
               </p>
             </div>
-            <div className="flex items-center justify-between text-[11px] font-semibold text-success pt-1">
-              <span>Explore miners</span>
+            <div className="flex items-center justify-between text-[11px] font-semibold text-warning pt-1">
+              <span>Open DOGS Plans</span>
               <ChevronRight size={15} />
             </div>
           </button>
