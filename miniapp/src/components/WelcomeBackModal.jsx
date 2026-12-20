@@ -113,7 +113,7 @@ export default function WelcomeBackModal({ user, speedPerHour = 10, onClaim }) {
             <button
               type="button"
               onClick={handleClaim}
-              className="w-full py-3 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+              className="w-full py-3 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
             >
               <Sparkles size={15} />
               Collect Offline Yield

@@ -109,7 +109,7 @@ export default function TokenListingModal({ isOpen, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="w-full mt-4 py-3 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.99]"
+              className="w-full mt-4 py-3 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.99]"
             >
               Back to Workspace
               <ArrowUpRight size={15} />

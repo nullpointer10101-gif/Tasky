@@ -136,6 +136,11 @@ export default function Wallet({ user, refreshUser, navigate }) {
     if (dogsInfo?.has_pending_withdrawal) {
       return showToast('You already have a DOGS withdrawal in progress.', 'info');
     }
+    const dogsDailyLimit = Number(dogsInfo?.daily_withdrawal_limit ?? 2);
+    const dogsDailyUsed = Number(dogsInfo?.daily_withdrawals_used ?? 0);
+    if (dogsInfo?.has_reached_daily_limit || dogsDailyUsed >= dogsDailyLimit) {
+      return showToast(`Daily limit reached (${dogsDailyUsed}/${dogsDailyLimit}). You can withdraw DOGS up to ${dogsDailyLimit} times every 24 hours.`, 'error');
+    }
 
     const targetWallet = (
       withdrawDogsWallet ||
@@ -681,7 +686,12 @@ export default function Wallet({ user, refreshUser, navigate }) {
                   />
 
                   <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
-                    <span>Minimum: {minDogs} DOGS</span>
+                    <span>
+                      Min: {minDogs} DOGS · Daily Limit:{' '}
+                      <strong className={dogsInfo?.has_reached_daily_limit ? 'text-danger' : 'text-ink'}>
+                        {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 2)}
+                      </strong>
+                    </span>
                     <span className="text-success font-semibold">Auto On-Chain TX</span>
                   </div>
 
@@ -691,6 +701,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     disabled={
                       isWithdrawingDogs ||
                       dogsInfo?.has_pending_withdrawal ||
+                      dogsInfo?.has_reached_daily_limit ||
                       !withdrawDogsAmount ||
                       parseFloat(withdrawDogsAmount) < minDogs
                     }
@@ -703,6 +714,10 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     ) : dogsInfo?.has_pending_withdrawal ? (
                       <>
                         <Clock size={15} /> DOGS Payout In Progress
+                      </>
+                    ) : dogsInfo?.has_reached_daily_limit ? (
+                      <>
+                        <Clock size={15} /> Daily Limit Reached ({Number(dogsInfo?.daily_withdrawals_used ?? 2)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 2)} Today)
                       </>
                     ) : (
                       <>

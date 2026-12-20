@@ -100,8 +100,11 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const rewardPerReferral = Number(status?.reward_per_referral ?? 100);
   const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
   const totalReferrals = Number(status?.total_referrals ?? 0);
+  const dailyLimit = Number(status?.daily_withdrawal_limit ?? 2);
+  const dailyUsed = Number(status?.daily_withdrawals_used ?? 0);
+  const hasReachedDailyLimit = Boolean(status?.has_reached_daily_limit || dailyUsed >= dailyLimit);
   const recentRewards = status?.recent_rewards || [];
-  const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight;
+  const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight && !hasReachedDailyLimit;
 
   const referralLink = `https://t.me/TaskyAppbot?start=${user?.referral_code || telegramId || ''}`;
 
@@ -134,6 +137,10 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
     const cleanWallet = walletAddress.trim();
     if (!cleanWallet || cleanWallet.length < 15) {
       showToast('Enter a valid TON wallet address for DOGS payout.', 'error');
+      return;
+    }
+    if (hasReachedDailyLimit) {
+      showToast(`Daily limit reached (${dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times per 24h.`, 'error');
       return;
     }
     if (dogsBalance < minWithdrawal) {
@@ -297,7 +304,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                       <button
                         type="button"
                         onClick={handleShare}
-                        className="px-3.5 py-2.5 rounded-xl bg-brand text-brand-ink text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:opacity-95"
+                        className="px-3.5 py-2.5 rounded-xl bg-brand text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 hover:opacity-95"
                       >
                         <Share2 size={14} />
                         Invite
@@ -307,15 +314,19 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
 
                   {/* Campaign Withdrawal Form */}
                   <div className="p-4 rounded-2xl bg-surface-soft border border-border space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
                         <Wallet size={14} className="text-warning" />
                         TON Wallet for DOGS
                       </label>
-                      {hasInFlight && (
-                        <span className="text-[10px] font-mono text-brand inline-flex items-center gap-1">
+                      {hasInFlight ? (
+                        <span className="text-[10px] font-mono text-brand-ink inline-flex items-center gap-1">
                           <RefreshCw size={10} className="animate-spin" />
                           Syncing payout...
+                        </span>
+                      ) : (
+                        <span className={`text-[10px] font-mono font-semibold tabular-nums ${hasReachedDailyLimit ? 'text-danger' : 'text-ink-faint'}`}>
+                          Daily Limit: {dailyUsed}/{dailyLimit}
                         </span>
                       )}
                     </div>
@@ -332,7 +343,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                       disabled={!canWithdraw || withdrawing}
                       className={`w-full py-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
                         canWithdraw && !withdrawing
-                          ? 'bg-brand text-brand-ink hover:opacity-95 active:scale-[0.99]'
+                          ? 'bg-brand text-white hover:opacity-95 active:scale-[0.99]'
                           : 'bg-surface border border-border text-ink-faint cursor-not-allowed'
                       }`}
                     >
@@ -345,6 +356,11 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                         <>
                           <Clock size={14} />
                           Payout In Progress...
+                        </>
+                      ) : hasReachedDailyLimit ? (
+                        <>
+                          <Clock size={14} />
+                          Daily Limit Reached ({dailyUsed}/{dailyLimit} Today)
                         </>
                       ) : dogsBalance < minWithdrawal ? (
                         <>Need {minWithdrawal - dogsBalance} more DOGS to withdraw</>

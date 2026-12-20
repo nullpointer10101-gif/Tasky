@@ -67,7 +67,7 @@ export default function App() {
   })
   const [dismissedVerification, setDismissedVerification] = useState(() => {
     try {
-      return localStorage.getItem('tasky_verification_v2_dismissed') === 'true';
+      return localStorage.getItem('tasky_verification_v3_dismissed') === 'true';
     } catch {
       return false;
     }
@@ -334,7 +334,7 @@ export default function App() {
     );
   }
 
-  if (!user.has_verified_channels || !dismissedVerification) {
+  if (!user.channels_v3_verified) {
     return (
       <ThemeProvider>
         <ToastContext.Provider value={{ showToast }}>
@@ -349,7 +349,7 @@ export default function App() {
               tgUser={tgUser}
               onDismiss={() => {
                 try {
-                  localStorage.setItem('tasky_verification_v2_dismissed', 'true');
+                  localStorage.setItem('tasky_verification_v3_dismissed', 'true');
                 } catch (_) {}
                 setDismissedVerification(true);
               }}

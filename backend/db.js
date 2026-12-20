@@ -530,6 +530,7 @@ const initDB = async () => {
 
       -- DOGS REFERRAL CAMPAIGN
       ALTER TABLE users ADD COLUMN IF NOT EXISTS dogs_balance NUMERIC(18, 4) DEFAULT 0.0000;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS channels_v3_verified BOOLEAN DEFAULT FALSE;
 
       CREATE TABLE IF NOT EXISTS dogs_referral_rewards (
         id SERIAL PRIMARY KEY,
@@ -559,12 +560,13 @@ const initDB = async () => {
       INSERT INTO system_settings (key, value)
       VALUES (
         'dogs_campaign',
-        '{"active": true, "auto_payout": true, "reward_per_referral": 100, "min_withdrawal": 300, "wallet_min_withdrawal": 50, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
+        '{"active": true, "auto_payout": true, "reward_per_referral": 100, "min_withdrawal": 300, "wallet_min_withdrawal": 50, "daily_withdrawal_limit": 2, "jetton_master": "EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS"}'::jsonb
       )
       ON CONFLICT (key) DO UPDATE
-      SET value = jsonb_build_object('auto_payout', true, 'wallet_min_withdrawal', 50) || COALESCE(system_settings.value, '{}'::jsonb)
+      SET value = jsonb_build_object('auto_payout', true, 'wallet_min_withdrawal', 50, 'daily_withdrawal_limit', 2) || COALESCE(system_settings.value, '{}'::jsonb)
       WHERE system_settings.value->'auto_payout' IS NULL
-         OR system_settings.value->'wallet_min_withdrawal' IS NULL;
+         OR system_settings.value->'wallet_min_withdrawal' IS NULL
+         OR system_settings.value->'daily_withdrawal_limit' IS NULL;
 
       INSERT INTO system_settings (key, value)
       VALUES ('task_auto_approve', '{"enabled": true, "delayMinutes": 60, "excludeYoutube": true}'::jsonb)

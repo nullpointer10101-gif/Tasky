@@ -63,7 +63,7 @@ export default function WithdrawalPopup({ user, refreshUser }) {
             <button
               type="button"
               onClick={handleShare}
-              className="w-full flex items-center justify-center gap-2 bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm py-3 px-4 rounded-2xl transition-all active:scale-[0.99]"
+              className="w-full flex items-center justify-center gap-2 bg-brand hover:opacity-95 text-white font-semibold text-sm py-3 px-4 rounded-2xl transition-all active:scale-[0.99]"
             >
               <Share2 className="w-4 h-4" />
               Share Proof in Community

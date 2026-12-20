@@ -72,7 +72,7 @@ const isMock = typeof window !== 'undefined' && window.location.search.includes(
 const delay = (ms) => new Promise(r => setTimeout(r, ms));
 
 const mockData = {
-  getUser: { telegram_id: '123456', first_name: 'Aleem', username: 'aleem_crypto', balance: '28460', total_earned: '35000', task_earnings: '20000', referral_earnings: '15000', streak_days: 13, created_at: new Date('2025-01-10').toISOString(), tasks_done: 4, genesis_member: true, spins_available: 10, spins_used_today: 0, last_checkin: null },
+  getUser: { telegram_id: '123456', first_name: 'Aleem', username: 'aleem_crypto', balance: '28460', total_earned: '35000', task_earnings: '20000', referral_earnings: '15000', streak_days: 13, created_at: new Date('2025-01-10').toISOString(), tasks_done: 4, genesis_member: true, has_verified_channels: true, channels_v3_verified: true, spins_available: 10, spins_used_today: 0, last_checkin: null },
   getTasks: [
     { id: 1, title: 'Join Tasky Official Channel', subtitle: 'Get official updates, announcements, and news first', reward_tasky: 300, type: 'telegram', verification_type: 'auto_telegram', action_url: 'https://t.me/Tasky_Official', telegram_chat_id: 'Tasky_Official', is_featured: true, icon: 'Telegram' },
     { id: 2, title: 'Join Tasky Community', subtitle: 'Connect with other members, ask questions, share your progress', reward_tasky: 300, type: 'telegram', verification_type: 'auto_telegram', action_url: 'https://t.me/TaskyOfficialCommunity', telegram_chat_id: 'TaskyOfficialCommunity', is_featured: true, icon: 'Telegram' },
@@ -423,6 +423,10 @@ export const getDogsStatus = withMock(
     reward_per_referral: 100,
     min_withdrawal: 300,
     wallet_min_withdrawal: 50,
+    daily_withdrawal_limit: 2,
+    daily_withdrawals_used: 0,
+    daily_withdrawals_remaining: 2,
+    has_reached_daily_limit: false,
     dogs_balance: 0,
     dogs_earned_total: 0,
     dogs_referrals_count: 0,

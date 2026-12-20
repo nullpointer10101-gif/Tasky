@@ -216,7 +216,7 @@ export default function GramClaimModal({ isOpen, onClose, user, onClaimSuccess }
                       type="button"
                       onClick={handleClaim}
                       disabled={status?.claimed_in_last_24h || isSubmitting}
-                      className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50"
+                      className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50"
                     >
                       {isSubmitting ? (
                         <>

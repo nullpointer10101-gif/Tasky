@@ -446,7 +446,7 @@ export default function PromoteProjectModal({
                     type="button"
                     onClick={handleAutoOpenWallet}
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+                    className="w-full py-3 rounded-xl bg-brand hover:opacity-95 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all"
                   >
                     <Wallet size={15} />
                     <span>Pay {campaign?.price_gram} TON via Wallet</span>
@@ -521,7 +521,7 @@ export default function PromoteProjectModal({
                 type="button"
                 onClick={handleCreateInvoice}
                 disabled={loading}
-                className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm transition-all flex items-center justify-center gap-2"
+                className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm transition-all flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <RefreshCw size={16} className="animate-spin" />

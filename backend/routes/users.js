@@ -525,10 +525,10 @@ router.get('/channel-status', async (req, res) => {
     const telegram_id = String(rawId);
 
     try {
-        const userRes = await pool.query('SELECT has_verified_channels FROM users WHERE telegram_id::text = $1', [telegram_id]);
-        const alreadyVerified = userRes.rows[0]?.has_verified_channels === true;
+        const userRes = await pool.query('SELECT has_verified_channels, channels_v3_verified FROM users WHERE telegram_id::text = $1', [telegram_id]);
+        const alreadyVerified = userRes.rows[0]?.channels_v3_verified === true;
 
-        // If already verified, skip Telegram API calls entirely (saves quota + avoids false negatives)
+        // If already verified on v3 gate, skip Telegram API calls entirely (saves quota + avoids false negatives)
         if (alreadyVerified) {
             return res.json({
                 tasky_official: true,
@@ -574,8 +574,8 @@ router.post('/verify-channels', async (req, res) => {
 
         const existingUser = userRes.rows[0];
 
-        // Already verified — skip re-checking Telegram, confirm immediately
-        if (existingUser.has_verified_channels) {
+        // Already verified on v3 gate — skip re-checking Telegram, confirm immediately
+        if (existingUser.channels_v3_verified) {
             return res.json({ 
                 success: true, 
                 user: existingUser,
@@ -584,18 +584,42 @@ router.post('/verify-channels', async (req, res) => {
             });
         }
 
-        // Allow verification:
-        // We no longer strictly block users because Telegram getChatMember frequently fails/rate-limits.
-        // As long as the user triggers verification (after clicking all channels on the frontend), grant entry & reward.
+        // Check membership across all 4 official channels; only block if Telegram definitively reports NOT a member
+        // (apiError=true falls back gracefully so users are never falsely locked out by Telegram API timeouts or admin perms)
+        if (BOT_TOKEN) {
+            const [rOfficial, rCommunity, rPayouts, rAlpha] = await Promise.all([
+                checkTelegramMembership('tasky_official', telegram_id),
+                checkTelegramMembership('community', telegram_id),
+                checkTelegramMembership('tasky_payouts', telegram_id),
+                checkTelegramMembership('alphadrop', telegram_id)
+            ]);
+
+            const definitiveMissing = [
+                { key: 'tasky_official', handle: '@Tasky_Official', res: rOfficial },
+                { key: 'community', handle: '@TaskyOfficialCommunity', res: rCommunity },
+                { key: 'tasky_payouts', handle: '@TaskyPayouts', res: rPayouts },
+                { key: 'alphadrop', handle: '@AlphaDropDaily', res: rAlpha }
+            ].filter(item => !item.res.apiError && !item.res.joined);
+
+            if (definitiveMissing.length > 0) {
+                return res.status(400).json({
+                    error: `Please join ${definitiveMissing.map(m => m.handle).join(', ')} before verifying.`,
+                    missing: definitiveMissing.map(m => m.key)
+                });
+            }
+        }
+
+        // Credit +200 TASKY only if this user has not previously claimed the channel verification bonus
+        const shouldGrantReward = !existingUser.has_verified_channels;
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
             const updateRes = await client.query(`
                 UPDATE users 
-                SET balance = balance + 200, has_verified_channels = TRUE 
+                SET balance = balance + $2, has_verified_channels = TRUE, channels_v3_verified = TRUE 
                 WHERE telegram_id::text = $1 
                 RETURNING *
-            `, [telegram_id]);
+            `, [telegram_id, shouldGrantReward ? 200 : 0]);
             await client.query('COMMIT');
 
             const updatedUser = updateRes.rows[0];
@@ -603,7 +627,10 @@ router.post('/verify-channels', async (req, res) => {
                 success: true, 
                 user: updatedUser,
                 new_balance: parseFloat(updatedUser.balance),
-                reward_granted: true
+                reward_granted: shouldGrantReward,
+                message: shouldGrantReward
+                    ? 'Verified all 4 channels! +200 TASKY credited.'
+                    : 'All 4 official channels verified! Access unlocked.'
             });
         } catch (err) {
             await client.query('ROLLBACK');

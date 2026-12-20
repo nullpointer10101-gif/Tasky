@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Gift, X, Sparkles, Loader2, ArrowUpRight } from 'lucide-react';
+import { Gift, X, Sparkles, Loader2, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { useToast } from '../App';
 import triggerConfetti from '../confetti';
 import { showRewardedAd } from '../adUtils';
@@ -106,10 +106,34 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
                 <span className="font-mono text-sm font-bold text-warning">+50 DOGS 🦴</span>
               </div>
 
-              <p className="text-xs text-ink-soft mb-4 leading-relaxed">
+              <p className="text-xs text-ink-soft mb-3.5 leading-relaxed">
                 Enter today&apos;s daily code from the official channel to claim instant{' '}
                 <strong className="text-ink">+50 DOGS 🦴</strong> rewards.
               </p>
+
+              {/* Get Today's Code Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const url = 'https://t.me/Tasky_Official';
+                  try {
+                    if (window.Telegram?.WebApp?.openTelegramLink) {
+                      window.Telegram.WebApp.openTelegramLink(url);
+                      return;
+                    }
+                  } catch {}
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }}
+                className="w-full mb-3.5 py-2.5 px-3.5 rounded-2xl bg-brand-soft hover:bg-brand/20 border border-brand/30 text-brand-ink font-semibold text-xs flex items-center justify-between gap-2 transition-colors active:scale-[0.99]"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles size={14} />
+                  Get Today&apos;s Promo Code
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono text-[10.5px] opacity-90">
+                  @Tasky_Official <ExternalLink size={12} />
+                </span>
+              </button>
 
               <div className="mb-4">
                 <input
@@ -127,7 +151,7 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
                 type="button"
                 onClick={handleRedeem}
                 disabled={!code.trim() || isRedeeming}
-                className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50"
+                className="w-full py-3.5 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all disabled:opacity-50"
               >
                 {isRedeeming ? (
                   <>

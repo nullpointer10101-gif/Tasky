@@ -17,17 +17,24 @@ import triggerConfetti from '../confetti';
 const CHANNELS = [
   {
     id: 'tasky_official',
-    name: 'Tasky Announcements',
+    name: 'Tasky Main Channel',
     handle: '@Tasky_Official',
     url: 'https://t.me/Tasky_Official',
-    tag: 'Primary',
+    tag: 'Main',
+  },
+  {
+    id: 'community',
+    name: 'Tasky Community Group',
+    handle: '@TaskyOfficialCommunity',
+    url: 'https://t.me/TaskyOfficialCommunity',
+    tag: 'Community',
   },
   {
     id: 'tasky_payouts',
-    name: 'Tasky Payouts Feed',
+    name: 'Tasky Payouts Channel',
     handle: '@TaskyPayouts',
     url: 'https://t.me/TaskyPayouts',
-    tag: 'Ledger',
+    tag: 'Payouts',
   },
   {
     id: 'alphadrop',
@@ -36,19 +43,13 @@ const CHANNELS = [
     url: 'https://t.me/AlphaDropDaily',
     tag: 'Partner',
   },
-  {
-    id: 'community',
-    name: 'Tasky Community Chat',
-    handle: '@TaskyOfficialCommunity',
-    url: 'https://t.me/TaskyOfficialCommunity',
-    tag: 'Community',
-  },
 ];
 
 export default function ChannelVerification({ user, setUser, refreshUser, tgUser, onDismiss }) {
   const { showToast } = useToast();
   const telegramId = user?.telegram_id || tgUser?.id;
-  const storageKey = `tasky_channels_clicked_v2_${telegramId || 'guest'}`;
+  const storageKey = `tasky_channels_clicked_v3_${telegramId || 'guest'}`;
+  const isReturningUser = Boolean(user?.has_verified_channels);
 
   const [clickedChannels, setClickedChannels] = useState(() => {
     try {
@@ -121,15 +122,22 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
         window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');
       } catch {}
       triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-      showToast(data.message || 'Verified! +200 TASKY credited to your workspace.', 'success');
+      showToast(
+        data.message ||
+          (data.reward_granted
+            ? 'Verified! +200 TASKY credited to your workspace.'
+            : 'All 4 official channels verified!'),
+        'success'
+      );
 
-      if (setUser && data.new_balance !== undefined) {
+      if (setUser) {
         setUser((prev) =>
           prev
             ? {
                 ...prev,
-                balance: data.new_balance,
-                channels_verified: true,
+                balance: data.new_balance !== undefined ? data.new_balance : prev.balance,
+                has_verified_channels: true,
+                channels_v3_verified: true,
               }
             : prev
         );
@@ -145,12 +153,12 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
   };
 
   return (
-    <div className="min-h-screen bg-bg text-ink flex items-center justify-center p-4 md:p-6 architectural-grid">
+    <div className="min-h-screen bg-bg text-ink flex items-center justify-center p-4 md:p-6 architectural-grid overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="w-full max-w-md bg-surface border border-border rounded-3xl shadow-2xl overflow-hidden"
+        className="w-full max-w-md bg-surface border border-border rounded-3xl shadow-2xl overflow-hidden my-auto"
       >
         {/* Top Progress Strip */}
         <div className="h-1 w-full bg-surface-soft">
@@ -164,28 +172,36 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
           {/* Header */}
           <div className="flex items-start justify-between gap-3 mb-5">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
                 <ShieldCheck size={22} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-soft text-brand">
-                    Onboarding Gate
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-soft text-brand-ink">
+                    {isReturningUser ? 'One-Time Check' : 'Onboarding Gate'}
                   </span>
                   <span className="text-[11px] font-mono tabular-nums text-ink-faint">
                     {completedCount}/{CHANNELS.length}
                   </span>
                 </div>
                 <h1 className="font-display text-lg font-bold tracking-tight text-ink mt-1">
-                  Verify Workspace Access
+                  Join Official Channels
                 </h1>
               </div>
             </div>
           </div>
 
           <p className="text-xs text-ink-soft leading-relaxed mb-5">
-            Join all 4 official Tasky channels below to unlock your workspace, claim{' '}
-            <span className="font-mono font-bold text-ink">+200 TASKY</span> welcome bonus, and enable instant DOGS &amp; GRAM rewards.
+            {isReturningUser ? (
+              <>
+                One-time confirmation: make sure you&apos;ve joined all 4 official Tasky channels (Main, Community, Payouts &amp; AlphaDrop) to keep your account active and receive daily drops.
+              </>
+            ) : (
+              <>
+                Join all 4 official Tasky channels below to unlock your workspace, claim{' '}
+                <span className="font-mono font-bold text-ink">+200 TASKY</span> welcome bonus, and enable instant DOGS &amp; GRAM rewards.
+              </>
+            )}
           </p>
 
           {/* Channels List */}
@@ -199,7 +215,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
                   onClick={() => handleOpenChannel(ch)}
                   className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all active:scale-[0.99] ${
                     isClicked
-                      ? 'bg-success/5 border-success/30 hover:bg-success/10'
+                      ? 'bg-success-soft/60 border-success/35 hover:bg-success-soft'
                       : 'bg-surface-soft border-border hover:border-border-strong hover:bg-surface-hover'
                   }`}
                 >
@@ -227,11 +243,11 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 ${
                       isClicked
-                        ? 'bg-success/15 text-success'
-                        : 'bg-brand text-brand-ink'
+                        ? 'bg-success-soft text-success border border-success/25'
+                        : 'bg-brand text-white'
                     }`}
                   >
-                    {isClicked ? 'Opened' : 'Join'}
+                    {isClicked ? 'Joined' : 'Join'}
                     <ExternalLink size={12} />
                   </span>
                 </button>
@@ -245,7 +261,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="mb-4 p-3 rounded-xl bg-danger/10 border border-danger/25 text-xs text-danger leading-relaxed"
+                className="mb-4 p-3 rounded-xl bg-danger-soft border border-danger/25 text-xs text-danger leading-relaxed"
               >
                 {errorMsg}
               </motion.div>
@@ -259,7 +275,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
             disabled={!allClicked || verifying}
             className={`w-full py-3.5 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
               allClicked && !verifying
-                ? 'bg-brand hover:opacity-95 text-brand-ink shadow-sm active:scale-[0.99]'
+                ? 'bg-brand hover:opacity-95 text-white shadow-sm active:scale-[0.99]'
                 : 'bg-surface-soft border border-border text-ink-faint cursor-not-allowed'
             }`}
           >
@@ -271,7 +287,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
             ) : allClicked ? (
               <>
                 <Sparkles size={16} />
-                Verify &amp; Claim +200 TASKY
+                {isReturningUser ? 'Verify All 4 Channels & Continue' : 'Verify & Claim +200 TASKY'}
                 <ArrowRight size={15} />
               </>
             ) : (
@@ -289,7 +305,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
               href="https://t.me/Bonkcs99"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-brand-ink hover:underline"
             >
               <MessageCircle size={12} />
               @Bonkcs99

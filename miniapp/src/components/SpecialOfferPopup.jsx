@@ -273,7 +273,7 @@ export default function SpecialOfferPopup({ user }) {
                         setModalOpen(false);
                         setShowBubble(false);
                       }}
-                      className="w-full py-3 rounded-2xl text-sm font-semibold bg-brand text-brand-ink"
+                      className="w-full py-3 rounded-2xl text-sm font-semibold bg-brand text-white"
                     >
                       Done
                     </button>
@@ -347,7 +347,7 @@ export default function SpecialOfferPopup({ user }) {
                         <button
                           type="button"
                           onClick={handleInvite}
-                          className="w-full py-3.5 rounded-2xl font-semibold text-sm bg-brand text-brand-ink flex items-center justify-center gap-2"
+                          className="w-full py-3.5 rounded-2xl font-semibold text-sm bg-brand text-white flex items-center justify-center gap-2"
                         >
                           <Users size={16} />
                           Invite Friends Now

@@ -190,7 +190,7 @@ export default function CyberMiningCore({
         <button
           type="button"
           onClick={onConnect}
-          className="w-full py-3.5 px-4 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+          className="w-full py-3.5 px-4 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
         >
           <Link2 size={16} />
           Connect TON Wallet to Activate Rig
@@ -225,7 +225,7 @@ export default function CyberMiningCore({
           type="button"
           onClick={onStart}
           disabled={starting}
-          className="w-full py-3.5 px-4 rounded-2xl bg-brand hover:opacity-95 text-brand-ink font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60"
+          className="w-full py-3.5 px-4 rounded-2xl bg-brand hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60"
         >
           {starting ? (
             <>
