@@ -7,6 +7,7 @@ const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
 const { notifyAdmins } = require('../utils/adminNotify');
+const { broadcastDepositToChannel } = require('../utils/payoutChannel');
 const { processPendingPlanPayments } = require('../routes/dogsPlans');
 const {
   ADMIN_WALLET,
@@ -142,6 +143,14 @@ async function processIncomingDeposits() {
                   },
                 }
               );
+
+              broadcastDepositToChannel(bot, {
+                amount_gram: depositedGram,
+                tx_hash: eventId,
+                username: userRow.username,
+                first_name: userRow.first_name,
+                telegram_id: targetTelegramId,
+              }).catch(() => {});
 
               if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
                 bot.sendMessage(

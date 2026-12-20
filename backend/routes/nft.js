@@ -4,6 +4,7 @@ const https = require('https');
 const { pool } = require('../db');
 const bot = require('../bot');
 const { notifyAdmins } = require('../utils/adminNotify');
+const { broadcastDepositToChannel } = require('../utils/payoutChannel');
 const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -532,6 +533,14 @@ router.post('/deposit/auto-verify', async (req, res) => {
               `⚡ <b>Verification:</b> TON Blockchain Auto-Verified\n` +
               `💳 <b>New User Balance:</b> ${parseFloat(user.gram_balance || 0).toFixed(3)} GRAM`
             );
+
+            broadcastDepositToChannel(bot, {
+              amount_gram: totalDepositedGram,
+              tx_hash: firstHash,
+              username: user.username,
+              first_name: user.first_name,
+              telegram_id,
+            }).catch(() => {});
 
             if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
               bot.sendMessage(

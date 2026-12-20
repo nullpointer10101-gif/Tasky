@@ -5,6 +5,7 @@ const { beginCell } = require('@ton/core');
 const { pool } = require('../db');
 const bot = require('../bot');
 const { notifyAdmins } = require('../utils/adminNotify');
+const { broadcastPlanPurchaseProof } = require('../utils/payoutChannel');
 const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -481,6 +482,20 @@ router.post('/activate-free', async (req, res) => {
         `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days (${spec.total_dogs} DOGS total)`
     );
 
+    broadcastPlanPurchaseProof(bot, {
+      plan_key: spec.plan_key,
+      plan_name: spec.name,
+      daily_dogs: spec.daily_dogs,
+      validity_days: spec.validity_days,
+      total_dogs: spec.total_dogs,
+      paid_gram: 0,
+      payment_method: 'free_referrals',
+      tx_hash: null,
+      username: user.username,
+      first_name: user.first_name,
+      telegram_id: tidStr,
+    }).catch(() => {});
+
     res.json({
       success: true,
       message: `${spec.name} activated! Claim +${spec.daily_dogs} DOGS daily for ${spec.validity_days} days.`,
@@ -644,6 +659,20 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
         },
       }
     );
+
+    broadcastPlanPurchaseProof(bot, {
+      plan_key: spec.plan_key,
+      plan_name: spec.name,
+      daily_dogs: spec.daily_dogs,
+      validity_days: spec.validity_days,
+      total_dogs: spec.total_dogs,
+      paid_gram: matchedTx.amount || spec.price_gram,
+      payment_method: 'wallet_gram',
+      tx_hash: matchedTx.eventId,
+      username: user?.username,
+      first_name: user?.first_name,
+      telegram_id: tidStr,
+    }).catch(() => {});
 
     if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
       bot
