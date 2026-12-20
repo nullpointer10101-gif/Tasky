@@ -305,9 +305,10 @@ async function getFreePlanRefSince(db) {
 }
 
 /**
- * Counts ONLY new active valid referrals who joined on or after the Free Plan launch cutoff
- * and completed >= 3 approved tasks (or earned DOGS referral credit / reward_paid).
- * Historical referrals before plan deployment are strictly excluded.
+ * Counts referrals who became newly valid/activated on or after the Free Plan launch cutoff:
+ * - Either earned a DOGS referral activation (dogs_referral_rewards.credited_at >= refSince), OR
+ * - Joined on/after refSince and completed >= 3 approved tasks / reward_paid.
+ * Any referral already valid/rewarded before launch is strictly excluded.
  */
 async function countNewValidReferralsSince(db, tidStr, refSince) {
   const res = await db.query(
@@ -317,18 +318,22 @@ async function countNewValidReferralsSince(db, tidStr, refSince) {
      WHERE COALESCE(r.referrer_telegram_id::text, u.referred_by::text) = $1
        AND u.telegram_id::text <> $1
        AND COALESCE(u.is_banned, FALSE) = FALSE
-       AND LEAST(COALESCE(r.created_at::timestamptz, u.created_at::timestamptz), COALESCE(u.created_at::timestamptz, r.created_at::timestamptz)) >= $2::timestamptz
        AND (
          EXISTS (
            SELECT 1 FROM dogs_referral_rewards dr
            WHERE dr.referred_telegram_id = u.telegram_id
              AND dr.credited_at >= $2::timestamptz
          )
-         OR COALESCE(r.reward_paid, FALSE) = TRUE
          OR (
-           SELECT COUNT(*) FROM user_tasks ut
-           WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved'
-         ) >= 3
+           LEAST(COALESCE(r.created_at::timestamptz, u.created_at::timestamptz), COALESCE(u.created_at::timestamptz, r.created_at::timestamptz)) >= $2::timestamptz
+           AND (
+             COALESCE(r.reward_paid, FALSE) = TRUE
+             OR (
+               SELECT COUNT(*) FROM user_tasks ut
+               WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved'
+             ) >= 3
+           )
+         )
        )`,
     [tidStr, refSince]
   );

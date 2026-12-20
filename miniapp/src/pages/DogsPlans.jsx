@@ -612,7 +612,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     />
                   </div>
                   <p className="text-[10.5px] text-ink-faint leading-snug">
-                    Counts only new friends invited after DOGS Plans launch who complete 3 tasks (old referrals excluded).
+                    Counts referrals who activate (complete 3 tasks / +100 DOGS) after DOGS Plans launch.
                   </p>
                 </div>
               </div>
