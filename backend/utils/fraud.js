@@ -88,7 +88,8 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
     flags.push('referral_farm');
   }
 
-  // 4. Child bot-farm cluster check & fresh 0-ad bot check
+  // 4. Child bot-farm cluster check (only applies if this child has < 5 ads watched & no paid plan,
+  // so genuine ad-watching users referred by large public promoters are NOT false-flagged)
   const selfRes = await client.query(
     `SELECT referred_by, created_at, COALESCE(total_ads_watched, 0) AS total_ads_watched
      FROM users WHERE telegram_id::text = $1`,
@@ -96,8 +97,9 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
   );
   const selfUser = selfRes.rows[0];
   if (selfUser) {
+    const selfAdsWatched = parseInt(selfUser.total_ads_watched || 0, 10);
     const adminIds = new Set(['6446145632', '8823265955', String(process.env.ADMIN_TELEGRAM_ID || '')]);
-    if (selfUser.referred_by && !adminIds.has(String(selfUser.referred_by))) {
+    if (selfUser.referred_by && !adminIds.has(String(selfUser.referred_by)) && selfAdsWatched < 5) {
       const refIdStr = String(selfUser.referred_by);
       const clusterRes = await client.query(
         `SELECT COUNT(*) AS sib_24h,
