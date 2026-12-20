@@ -396,69 +396,97 @@ async function resolvePayoutChannelConfig() {
 }
 
 /**
- * Generates an inspiring custom PNG card for DOGS Plans & GRAM Deposits.
+ * Generates an inspiring, clean dark-fintech PNG banner (zero emojis in SVG to prevent tofu boxes).
  */
-function generatePromoCardPngBuffer({ badgeText, headline, subheadline, detailTitle, detailValue, recipient, footerTag }) {
-  const cleanRecipient = (recipient || 'Tasky Member').replace(/[<>&]/g, '').slice(0, 32);
+function generatePromoCardPngBuffer({ mode = 'plan', badgeText, headline, subheadline, detailTitle, detailValue, recipient }) {
+  const cleanRecipient = (recipient || 'Tasky Member').replace(/[<>&]/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim().slice(0, 28) || 'Tasky Member';
   const cleanHeadline = String(headline || '').replace(/[<>&]/g, '');
   const cleanSub = String(subheadline || '').replace(/[<>&]/g, '');
   const cleanDetailTitle = String(detailTitle || '').replace(/[<>&]/g, '');
   const cleanDetailValue = String(detailValue || '').replace(/[<>&]/g, '');
+  const cleanBadge = String(badgeText || '').replace(/[<>&]/g, '');
+
+  const isPlan = mode === 'plan';
+  const accentA = isPlan ? '#F59E0B' : '#38BDF8';
+  const accentB = isPlan ? '#FDE68A' : '#34D399';
+  const badgeBg = isPlan ? '#291D09' : '#0B2239';
+
+  // Crisp inline vector emblem (Gold Crown/Coin for Plans, TON Diamond for Deposits)
+  const vectorEmblem = isPlan
+    ? `<g transform="translate(56, 134)">
+         <circle cx="44" cy="44" r="42" fill="#1F1606" stroke="#F59E0B" stroke-width="2.5"/>
+         <circle cx="44" cy="44" r="34" fill="none" stroke="#F59E0B" stroke-opacity="0.3" stroke-width="1"/>
+         <path d="M24 54 L28 32 L38 42 L44 28 L50 42 L60 32 L64 54 Z" fill="#FBBF24"/>
+         <rect x="24" y="57" width="40" height="5" rx="2.5" fill="#F59E0B"/>
+       </g>`
+    : `<g transform="translate(56, 134)">
+         <circle cx="44" cy="44" r="42" fill="#071B2E" stroke="#38BDF8" stroke-width="2.5"/>
+         <circle cx="44" cy="44" r="34" fill="none" stroke="#38BDF8" stroke-opacity="0.3" stroke-width="1"/>
+         <polygon points="44,20 65,36 44,68 23,36" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linejoin="round"/>
+         <line x1="23" y1="36" x2="65" y2="36" stroke="#38BDF8" stroke-width="2"/>
+         <line x1="44" y1="20" x2="44" y2="68" stroke="#38BDF8" stroke-opacity="0.6" stroke-width="1.5"/>
+       </g>`;
 
   const svg = `
   <svg width="800" height="420" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#110b22"/>
-        <stop offset="50%" stop-color="#17122b"/>
-        <stop offset="100%" stop-color="#090714"/>
+        <stop offset="0%" stop-color="#070B14"/>
+        <stop offset="55%" stop-color="#0D1322"/>
+        <stop offset="100%" stop-color="#05080F"/>
       </linearGradient>
-      <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#fbbf24"/>
-        <stop offset="50%" stop-color="#f59e0b"/>
-        <stop offset="100%" stop-color="#34d399"/>
+      <linearGradient id="heroGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="${accentA}"/>
+        <stop offset="100%" stop-color="${accentB}"/>
       </linearGradient>
-      <linearGradient id="borderGold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.7"/>
-        <stop offset="100%" stop-color="#34d399" stop-opacity="0.5"/>
+      <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${accentA}" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#1E293B" stop-opacity="0.4"/>
       </linearGradient>
     </defs>
-    <rect width="800" height="420" rx="22" fill="url(#bgGrad)"/>
-    <rect x="2" y="2" width="796" height="416" rx="20" fill="none" stroke="url(#borderGold)" stroke-width="2"/>
 
-    <g transform="translate(32, 36)">
-      <rect width="260" height="36" rx="18" fill="#1f1738" stroke="#fbbf24" stroke-opacity="0.5"/>
-      <text x="18" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#fbbf24">${badgeText}</text>
-      <g transform="translate(506, 0)">
-        <rect width="230" height="36" rx="18" fill="#065f46" fill-opacity="0.45" stroke="#10b981" stroke-width="1.5"/>
-        <circle cx="20" cy="18" r="5" fill="#10b981"/>
-        <text x="34" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#34d399">LIVE ON @TaskyAppbot</text>
+    <rect width="800" height="420" rx="24" fill="url(#bgGrad)"/>
+    <rect x="2" y="2" width="796" height="416" rx="22" fill="none" stroke="url(#frameGrad)" stroke-width="2"/>
+
+    <!-- Subtle decorative grid lines -->
+    <line x1="0" y1="92" x2="800" y2="92" stroke="#1E293B" stroke-opacity="0.55" stroke-width="1"/>
+    <line x1="0" y1="274" x2="800" y2="274" stroke="#1E293B" stroke-opacity="0.55" stroke-width="1"/>
+
+    <!-- Top Header -->
+    <g transform="translate(36, 28)">
+      <rect width="230" height="36" rx="18" fill="${badgeBg}" stroke="${accentA}" stroke-opacity="0.55" stroke-width="1.2"/>
+      <text x="115" y="23" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="${accentB}" letter-spacing="1" text-anchor="middle">${cleanBadge}</text>
+
+      <g transform="translate(518, 0)">
+        <rect width="210" height="36" rx="18" fill="#064E3B" fill-opacity="0.45" stroke="#10B981" stroke-width="1.2"/>
+        <circle cx="22" cy="18" r="4.5" fill="#10B981"/>
+        <text x="36" y="23" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6EE7B7" letter-spacing="0.5">VERIFIED ON TON</text>
       </g>
     </g>
 
-    <g transform="translate(32, 94)">
-      <rect width="736" height="155" rx="18" fill="#181230" stroke="#fbbf24" stroke-opacity="0.25" stroke-width="1.5"/>
-      <text x="368" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700" fill="#94a3b8" letter-spacing="1.5" text-anchor="middle">${footerTag}</text>
-      <text x="368" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="44" font-weight="900" fill="url(#goldGrad)" text-anchor="middle">${cleanHeadline}</text>
-      <text x="368" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="600" fill="#e2e8f0" text-anchor="middle">${cleanSub}</text>
+    <!-- Main Hero Section -->
+    ${vectorEmblem}
+    <g transform="translate(172, 134)">
+      <text x="0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="900" fill="url(#heroGrad)">${cleanHeadline}</text>
+      <text x="0" y="72" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#CBD5E1">${cleanSub}</text>
     </g>
 
-    <g transform="translate(32, 268)">
-      <rect width="356" height="96" rx="14" fill="#120d26" stroke="#2e2652"/>
-      <text x="20" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#64748b">MEMBER</text>
-      <text x="20" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="800" fill="#f8fafc">${cleanRecipient}</text>
+    <!-- Bottom Info Cards -->
+    <g transform="translate(36, 294)">
+      <rect width="352" height="82" rx="14" fill="#0B111E" stroke="#1E293B" stroke-width="1.2"/>
+      <text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" letter-spacing="1">MEMBER</text>
+      <text x="20" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">${cleanRecipient}</text>
 
-      <g transform="translate(380, 0)">
-        <rect width="356" height="96" rx="14" fill="#120d26" stroke="#2e2652"/>
-        <text x="20" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#64748b">${cleanDetailTitle}</text>
-        <text x="20" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="800" fill="#34d399">${cleanDetailValue}</text>
+      <g transform="translate(376, 0)">
+        <rect width="352" height="82" rx="14" fill="#0B111E" stroke="#1E293B" stroke-width="1.2"/>
+        <text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" letter-spacing="1">${cleanDetailTitle}</text>
+        <text x="20" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#34D399">${cleanDetailValue}</text>
       </g>
     </g>
 
-    <g transform="translate(32, 390)">
-      <text x="0" y="12" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#64748b">Instant TON Auto-Payouts • Earn Daily DOGS &amp; GRAM</text>
-      <text x="736" y="12" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#fbbf24" text-anchor="end">@TaskyAppbot</text>
-    </g>
+    <!-- Footer -->
+    <text x="36" y="402" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#475569">Tasky Automated TON Payouts</text>
+    <text x="764" y="402" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="${accentA}" text-anchor="end">@TaskyAppbot</text>
   </svg>`;
 
   const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
@@ -466,7 +494,7 @@ function generatePromoCardPngBuffer({ badgeText, headline, subheadline, detailTi
 }
 
 /**
- * Broadcasts an inspiring DOGS Plan purchase / activation announcement to @TaskyPayouts.
+ * Broadcasts a clean, concise DOGS Plan purchase / activation post to @TaskyPayouts.
  */
 async function broadcastPlanPurchaseProof(bot, {
   plan_key = 'pro_1500',
@@ -504,35 +532,30 @@ async function broadcastPlanPurchaseProof(bot, {
     const isPaid = payment_method === 'wallet_gram' || parseFloat(paid_gram || 0) > 0;
 
     const caption = isPaid
-      ? `👑 <b>PRO ${Number(daily_dogs).toLocaleString()} DOGS PLAN UNLOCKED!</b> 🔥\n` +
-        `━━━━━━━━━━━━━━━━━━━━\n\n` +
+      ? `👑 <b>PRO 1500 PLAN UNLOCKED</b>\n\n` +
         `👤 <b>Member:</b> ${userHandle}\n` +
-        `📦 <b>Plan:</b> <b>${plan_name}</b>\n` +
-        `🦴 <b>Daily Yield:</b> <b>+${Number(daily_dogs).toLocaleString()} DOGS / day</b> × ${validity_days} days (<b>${Number(total_dogs).toLocaleString()} DOGS Total</b>)\n` +
-        `💎 <b>Entry Price:</b> Only <b>${parseFloat(paid_gram || 0.2)} GRAM</b> (On-Chain Verified ✅)\n\n` +
-        `⚡ <i>Auto-payouts hit your TON wallet straight from Tasky! Unlock your Pro 1500 Plan now inside the app.</i>` +
-        (explorerLink ? `\n\n🔗 <a href="${explorerLink}"><b>View TX on Tonviewer</b></a>` : '')
-      : `🆓 <b>FREE STARTER 500 DOGS PLAN UNLOCKED!</b> 🦴\n` +
-        `━━━━━━━━━━━━━━━━━━━━\n\n` +
+        `🦴 <b>Yield:</b> ${Number(daily_dogs).toLocaleString()} DOGS/day × ${validity_days}d (<b>${Number(total_dogs).toLocaleString()} DOGS</b>)\n` +
+        `💎 <b>Paid:</b> ${parseFloat(paid_gram || 0.2)} GRAM · Verified ✅` +
+        (explorerLink ? `\n\n🔗 <a href="${explorerLink}">View TX on Tonviewer</a>` : '')
+      : `🦴 <b>STARTER 500 PLAN UNLOCKED</b>\n\n` +
         `👤 <b>Member:</b> ${userHandle}\n` +
-        `📦 <b>Plan:</b> <b>${plan_name}</b> (10 Valid Refs)\n` +
-        `🦴 <b>Daily Yield:</b> <b>+${Number(daily_dogs).toLocaleString()} DOGS / day</b> × ${validity_days} days (<b>${Number(total_dogs).toLocaleString()} DOGS Total</b>)\n\n` +
-        `🔥 <i>Invite 10 active friends or unlock the Pro 1500 Plan for just 0.2 GRAM!</i>`;
+        `🎁 <b>Yield:</b> ${Number(daily_dogs).toLocaleString()} DOGS/day × ${validity_days}d (<b>${Number(total_dogs).toLocaleString()} DOGS</b>)\n` +
+        `✅ <b>Unlocked:</b> 10 Valid Refs (Free)`;
 
     const inline_keyboard = [[
-      { text: isPaid ? '👑 Unlock Pro 1500 Plan' : '🦴 Get Your DOGS Plan', url: 'https://t.me/TaskyAppbot/app' }
+      { text: isPaid ? '👑 Get Pro 1500 Plan' : '🦴 Unlock DOGS Plan', url: 'https://t.me/TaskyAppbot?start=open' }
     ]];
     if (explorerLink) {
-      inline_keyboard[0].push({ text: '🌐 View on Tonviewer', url: explorerLink });
+      inline_keyboard[0].push({ text: '🌐 View TX', url: explorerLink });
     }
 
     const pngBuffer = generatePromoCardPngBuffer({
-      badgeText: isPaid ? '👑 DOGS PRO PLAN' : '🦴 STARTER 500 PLAN',
-      footerTag: isPaid ? 'ON-CHAIN PLAN ACTIVATED' : 'FREE REFERRAL PLAN UNLOCKED',
+      mode: 'plan',
+      badgeText: isPaid ? 'PRO 1500 PLAN' : 'STARTER 500 PLAN',
       headline: `${Number(total_dogs).toLocaleString()} DOGS`,
-      subheadline: `+${Number(daily_dogs).toLocaleString()} DOGS Daily × ${validity_days} Days`,
-      detailTitle: isPaid ? 'PAID ON-CHAIN' : 'UNLOCK METHOD',
-      detailValue: isPaid ? `${parseFloat(paid_gram || 0.2)} GRAM ✅` : '10 Valid Refs 🎁',
+      subheadline: `+${Number(daily_dogs).toLocaleString()} DOGS/day for ${validity_days} Days`,
+      detailTitle: isPaid ? 'PAID ON-CHAIN' : 'UNLOCKED VIA',
+      detailValue: isPaid ? `${parseFloat(paid_gram || 0.2)} GRAM` : '10 Valid Refs',
       recipient: userHandle,
     });
 
@@ -553,7 +576,7 @@ async function broadcastPlanPurchaseProof(bot, {
 }
 
 /**
- * Broadcasts verified GRAM deposits to @TaskyPayouts to showcase active user trust & plan funding.
+ * Broadcasts verified GRAM deposits to @TaskyPayouts with clean banner & concise text.
  */
 async function broadcastDepositToChannel(bot, {
   amount_gram = 0,
@@ -584,28 +607,25 @@ async function broadcastDepositToChannel(bot, {
     const explorerLink = getExplorerLink(tx_hash);
 
     const caption =
-      `💎 <b>NEW ${amt.toFixed(2)} GRAM DEPOSIT VERIFIED!</b> ⚡\n` +
-      `━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `💎 <b>+${amt.toFixed(2)} GRAM DEPOSIT CONFIRMED</b>\n\n` +
       `👤 <b>Member:</b> ${userHandle}\n` +
-      `💰 <b>Deposited:</b> <b>+${amt.toFixed(3)} GRAM</b>\n` +
-      `✅ <b>Status:</b> Confirmed on TON Blockchain\n\n` +
-      `🚀 <i>Users are funding their Vault &amp; activating <b>DOGS Yield Plans (1,500 DOGS/day)</b>. Join now &amp; start earning!</i>` +
-      (explorerLink ? `\n\n🔗 <a href="${explorerLink}"><b>View TX on Tonviewer</b></a>` : '');
+      `⚡ <b>Status:</b> Credited On-Chain ✅` +
+      (explorerLink ? `\n\n🔗 <a href="${explorerLink}">View TX on Tonviewer</a>` : '');
 
     const inline_keyboard = [[
-      { text: '💎 Open Tasky & Earn', url: 'https://t.me/TaskyAppbot/app' }
+      { text: '🚀 Open Tasky', url: 'https://t.me/TaskyAppbot?start=open' }
     ]];
     if (explorerLink) {
-      inline_keyboard[0].push({ text: '🌐 View on Tonviewer', url: explorerLink });
+      inline_keyboard[0].push({ text: '🌐 View TX', url: explorerLink });
     }
 
     const pngBuffer = generatePromoCardPngBuffer({
-      badgeText: '💎 TON VAULT DEPOSIT',
-      footerTag: 'VERIFIED ON-CHAIN DEPOSIT',
+      mode: 'deposit',
+      badgeText: 'TON VAULT DEPOSIT',
       headline: `+${amt.toFixed(2)} GRAM`,
-      subheadline: 'Credited Instantly via TON Auto-Watcher',
-      detailTitle: 'BLOCKCHAIN STATUS',
-      detailValue: 'Confirmed ✅',
+      subheadline: 'Instant On-Chain Vault Credit',
+      detailTitle: 'STATUS',
+      detailValue: 'Confirmed on TON',
       recipient: userHandle,
     });
 
