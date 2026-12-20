@@ -27,6 +27,8 @@ export default function DogsCampaign() {
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [warningAllDogs, setWarningAllDogs] = useState(false);
+  const [warnScope, setWarnScope] = useState('approved'); // 'approved' | 'all_withdrawers' | 'admin'
+  const [warnStatus, setWarnStatus] = useState(null);
   const [warningId, setWarningId] = useState(null);
   const [wdSearch, setWdSearch] = useState('');
   const [onlyFlagged, setOnlyFlagged] = useState(false);
@@ -178,17 +180,38 @@ export default function DogsCampaign() {
     }
   };
 
-  const handleWarnAllDogs = async () => {
-    if (!window.confirm('Send the DOGS Payout Proof Warning to ALL non-banned users who have an approved DOGS withdrawal?')) {
+  const fetchWarnStatus = useCallback(async () => {
+    try {
+      const res = await api.get('/broadcast/warn-dogs-status');
+      setWarnStatus(res.data);
+      setWarningAllDogs(res.data?.status === 'running');
+    } catch (_) {}
+  }, []);
+
+  useEffect(() => {
+    fetchWarnStatus();
+    if (!warningAllDogs) return;
+    const t = setInterval(fetchWarnStatus, 1500);
+    return () => clearInterval(t);
+  }, [warningAllDogs, fetchWarnStatus]);
+
+  const handleWarnAllDogs = async (scopeOverride) => {
+    const scope = typeof scopeOverride === 'string' ? scopeOverride : warnScope;
+    const label = scope === 'admin'
+      ? 'ADMIN ONLY (preview)'
+      : scope === 'all_withdrawers'
+        ? 'ALL non-banned DOGS withdrawal users (paid + pending)'
+        : 'ALL non-banned PAID DOGS withdrawal users';
+    if (!window.confirm(`Send DOGS Payout Proof Warning in Telegram to ${label}?`)) {
       return;
     }
     setWarningAllDogs(true);
     try {
-      const res = await api.post('/broadcast/warn-dogs-history');
+      const res = await api.post('/broadcast/warn-dogs-history', { scope });
       toast.success(res.data?.message || 'DOGS proof warning broadcast started!');
+      fetchWarnStatus();
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to start DOGS proof warning broadcast');
-    } finally {
       setWarningAllDogs(false);
     }
   };
@@ -610,29 +633,43 @@ export default function DogsCampaign() {
           </div>
         </div>
 
-        {/* Mass Warn History Bar (matching Gram Claims History tab) */}
-        {filter === 'approved' && (
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-surface-soft p-4 px-5 rounded-2xl border border-amber-500/30 shadow-md">
-            <div>
-              <h3 className="font-bold text-ink text-sm flex items-center gap-2">
-                <History size={16} className="text-amber-400" />
-                Paid DOGS History ({approvedCount} Records)
-              </h3>
-              <p className="text-xs text-ink-soft mt-0.5">
-                Send mass proof warning reminder in Telegram to all paid non-banned DOGS claimants who need to post #DogsProof in community.
+        {/* Mass Warn History Bar (always accessible on Pending, Approved, Rejected & All) */}
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-surface-soft p-4 px-5 rounded-2xl border border-amber-500/30 shadow-md">
+          <div className="space-y-1">
+            <h3 className="font-bold text-ink text-sm flex items-center gap-2">
+              <AlertTriangle size={16} className="text-amber-400" />
+              Warn All DOGS Withdrawal Users ({approvedCount} Paid)
+            </h3>
+            <p className="text-xs text-ink-soft">
+              Remind DOGS withdrawers in Telegram to post #DogsProof screenshot in @TaskyOfficialCommunity.
+            </p>
+            {warnStatus && warnStatus.total > 0 && (
+              <p className="text-[11px] font-mono text-amber-300">
+                Status: <b>{warnStatus.status.toUpperCase()}</b> · Target: <b>{warnStatus.total}</b> · Sent: <b className="text-emerald-400">{warnStatus.success}</b> · Failed: <b className="text-rose-400">{warnStatus.failed}</b>
               </p>
-            </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <select
+              value={warnScope}
+              onChange={(e) => setWarnScope(e.target.value)}
+              className="bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-ink"
+            >
+              <option value="approved">Paid DOGS Users Only</option>
+              <option value="all_withdrawers">All DOGS Withdrawers (Paid + Pending)</option>
+              <option value="admin">Test Preview (Admin Only)</option>
+            </select>
             <button
               type="button"
-              onClick={handleWarnAllDogs}
+              onClick={() => handleWarnAllDogs()}
               disabled={warningAllDogs}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-50 transition-all shrink-0 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-50 transition-all cursor-pointer"
             >
               <AlertTriangle size={15} />
-              <span>{warningAllDogs ? 'Sending to All...' : '⚠️ Warn All in History'}</span>
+              <span>{warningAllDogs ? 'Sending...' : '⚠️ Warn All DOGS Users'}</span>
             </button>
           </div>
-        )}
+        </div>
 
         {filtered.length === 0 ? (
           <div className="bg-surface-soft border border-border rounded-2xl p-8 text-center text-sm text-ink-soft">

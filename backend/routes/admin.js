@@ -2473,7 +2473,8 @@ router.post('/broadcast/cancel/:type', (req, res) => {
     nft: 'nftBroadcast',
     promo: 'promoBroadcast',
     gram: 'gramReminderBroadcast',
-    custom: 'customBroadcast'
+    custom: 'customBroadcast',
+    'dogs-warn': 'dogsWarnBroadcast',
   };
   const key = map[type];
   if (key && global[key]) {
@@ -2920,11 +2921,20 @@ router.post('/broadcast/warn-gram-history', async (req, res) => {
   }
 });
 
+// GET /api/admin/broadcast/warn-dogs-status
+router.get('/broadcast/warn-dogs-status', (req, res) => {
+  res.json(global.dogsWarnBroadcast || { status: 'idle', total: 0, success: 0, failed: 0, currentIdx: 0 });
+});
+
 // POST /api/admin/broadcast/warn-dogs-history
 router.post('/broadcast/warn-dogs-history', async (req, res) => {
+  if (global.dogsWarnBroadcast && global.dogsWarnBroadcast.status === 'running') {
+    return res.status(400).json({ error: 'A DOGS warning broadcast is already running.' });
+  }
   try {
+    const scope = req.body?.scope || 'approved'; // 'admin' | 'approved' | 'all_withdrawers'
     const communityLink = 'https://t.me/TaskyOfficialCommunity';
-    const text =
+    const defaultText =
       `⚠️ <b>ACTION REQUIRED: Share Your DOGS Payout Proof!</b>\n\n` +
       `We noticed you received a <b>DOGS withdrawal</b> from <b>Tasky</b>, but have <b>not shared your payout proof</b> in our official community yet.\n\n` +
       `📌 <b>Strict Requirement:</b> Sharing payout proof keeps rewards transparent and is <b>required to unlock &amp; approve your next DOGS withdrawal</b>.\n\n` +
@@ -2935,24 +2945,42 @@ router.post('/broadcast/warn-dogs-history', async (req, res) => {
       `⛔ <i>Accounts that do not post payout proof risk having future DOGS claims paused or rejected.</i>\n\n` +
       `— <i>Tasky Admin Team</i>`;
 
+    const text = (req.body?.message && String(req.body.message).trim()) || defaultText;
+
     const replyMarkup = {
       inline_keyboard: [
         [{ text: '💬 Share Proof in Community', url: communityLink }]
       ]
     };
 
-    const usersRes = await pool.query(`
-      SELECT DISTINCT dw.telegram_id
-      FROM dogs_withdrawals dw
-      JOIN users u ON u.telegram_id::text = dw.telegram_id::text
-      WHERE dw.status = 'approved'
-        AND COALESCE(u.is_banned, FALSE) = FALSE
-        AND dw.telegram_id IS NOT NULL
-    `);
-    const targets = usersRes.rows.map(r => r.telegram_id);
+    let targets = [];
+    if (scope === 'admin') {
+      const adminId = String(process.env.ADMIN_TELEGRAM_ID || '8823265955').trim();
+      targets = [adminId];
+    } else if (scope === 'all_withdrawers') {
+      const usersRes = await pool.query(`
+        SELECT DISTINCT dw.telegram_id
+        FROM dogs_withdrawals dw
+        JOIN users u ON u.telegram_id::text = dw.telegram_id::text
+        WHERE dw.status IN ('approved', 'pending', 'processing')
+          AND COALESCE(u.is_banned, FALSE) = FALSE
+          AND dw.telegram_id IS NOT NULL
+      `);
+      targets = usersRes.rows.map(r => r.telegram_id);
+    } else {
+      const usersRes = await pool.query(`
+        SELECT DISTINCT dw.telegram_id
+        FROM dogs_withdrawals dw
+        JOIN users u ON u.telegram_id::text = dw.telegram_id::text
+        WHERE dw.status = 'approved'
+          AND COALESCE(u.is_banned, FALSE) = FALSE
+          AND dw.telegram_id IS NOT NULL
+      `);
+      targets = usersRes.rows.map(r => r.telegram_id);
+    }
 
     if (targets.length === 0) {
-      return res.status(400).json({ error: 'No paid non-banned DOGS claimants found.' });
+      return res.status(400).json({ error: 'No non-banned DOGS withdrawal users found for this target.' });
     }
 
     const activeBot = getActiveTelegramBot();
@@ -2960,12 +2988,21 @@ router.post('/broadcast/warn-dogs-history', async (req, res) => {
       return res.status(500).json({ error: 'Telegram bot is not initialized' });
     }
 
+    global.dogsWarnBroadcast = {
+      status: 'running',
+      scope,
+      total: targets.length,
+      currentIdx: 0,
+      success: 0,
+      failed: 0,
+      lastError: null,
+      startedAt: new Date().toISOString(),
+    };
+
     setImmediate(async () => {
       const BATCH_SIZE = 25;
-      let success = 0;
-      let failed = 0;
-
       for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+        if (global.dogsWarnBroadcast?.status === 'cancelled') break;
         const batch = targets.slice(i, i + BATCH_SIZE);
         await Promise.all(batch.map(async (tid) => {
           try {
@@ -2974,23 +3011,37 @@ router.post('/broadcast/warn-dogs-history', async (req, res) => {
               disable_web_page_preview: true,
               reply_markup: replyMarkup
             }));
-            success++;
+            if (global.dogsWarnBroadcast) global.dogsWarnBroadcast.success++;
           } catch (err) {
-            failed++;
+            if (global.dogsWarnBroadcast) {
+              global.dogsWarnBroadcast.failed++;
+              global.dogsWarnBroadcast.lastError = err.message;
+            }
           }
         }));
+        if (global.dogsWarnBroadcast) {
+          global.dogsWarnBroadcast.currentIdx = Math.min(i + BATCH_SIZE, targets.length);
+        }
         await new Promise(r => setTimeout(r, 350));
       }
-      console.log(`[WARN DOGS HISTORY] Finished! Total: ${targets.length}, Success: ${success}, Failed: ${failed}`);
+      if (global.dogsWarnBroadcast && global.dogsWarnBroadcast.status === 'running') {
+        global.dogsWarnBroadcast.status = 'completed';
+      }
+      console.log(`[WARN DOGS HISTORY] Finished! Total: ${targets.length}, Success: ${global.dogsWarnBroadcast?.success}, Failed: ${global.dogsWarnBroadcast?.failed}`);
     });
 
     res.json({
       success: true,
       total_targets: targets.length,
-      message: `Broadcasting DOGS proof warning to ${targets.length} paid user(s)!`
+      scope,
+      message: `Broadcasting DOGS proof warning to ${targets.length} user(s)!`
     });
   } catch (error) {
     console.error('[WARN DOGS HISTORY] Error:', error);
+    if (global.dogsWarnBroadcast) {
+      global.dogsWarnBroadcast.status = 'failed';
+      global.dogsWarnBroadcast.lastError = error.message;
+    }
     res.status(500).json({ error: error.message });
   }
 });

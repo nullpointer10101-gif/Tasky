@@ -119,6 +119,22 @@ export default function Broadcast() {
   const [gramTarget, setGramTarget] = useState('admin'); // 'admin' | 'all' | 'non_claimants'
   const [gramStatus, setGramStatus] = useState(null);
   const [isBroadcastingGram, setIsBroadcastingGram] = useState(false);
+
+  // DOGS Proof Warning Broadcast State
+  const [dogsWarnScope, setDogsWarnScope] = useState('approved'); // 'admin' | 'approved' | 'all_withdrawers'
+  const [dogsWarnStatus, setDogsWarnStatus] = useState(null);
+  const [isBroadcastingDogsWarn, setIsBroadcastingDogsWarn] = useState(false);
+  const [dogsWarnMessage, setDogsWarnMessage] = useState(
+    `⚠️ <b>ACTION REQUIRED: Share Your DOGS Payout Proof!</b>\n\n` +
+    `We noticed you received a <b>DOGS withdrawal</b> from <b>Tasky</b>, but have <b>not shared your payout proof</b> in our official community yet.\n\n` +
+    `📌 <b>Strict Requirement:</b> Sharing payout proof keeps rewards transparent and is <b>required to unlock &amp; approve your next DOGS withdrawal</b>.\n\n` +
+    `👇 <b>How to complete this in 10 seconds:</b>\n` +
+    `1️⃣ Take a screenshot of your received <b>DOGS</b> in your TON wallet\n` +
+    `2️⃣ Post it in 👉 <a href="https://t.me/TaskyOfficialCommunity">@TaskyOfficialCommunity</a>\n` +
+    `3️⃣ Add hashtags: <b>#DogsProof</b> <b>#TaskyProof</b>\n\n` +
+    `⛔ <i>Accounts that do not post payout proof risk having future DOGS claims paused or rejected.</i>\n\n` +
+    `— <i>Tasky Admin Team</i>`
+  );
   const [gramTemplateIndex, setGramTemplateIndex] = useState(0);
   const [autoGramSettings, setAutoGramSettings] = useState(null);
   const [autoIntervalHours, setAutoIntervalHours] = useState(2);
@@ -167,11 +183,12 @@ export default function Broadcast() {
 
   const fetchAllStatuses = async () => {
     try {
-      const [promoRes, gramRes, customRes, autoGramRes] = await Promise.allSettled([
+      const [promoRes, gramRes, customRes, autoGramRes, dogsWarnRes] = await Promise.allSettled([
         api.get('/broadcast/promo-status'),
         api.get('/broadcast/gram-reminder-status'),
         api.get('/broadcast/custom-status'),
-        api.get('/broadcast/auto-gram-status')
+        api.get('/broadcast/auto-gram-status'),
+        api.get('/broadcast/warn-dogs-status')
       ]);
 
       if (promoRes.status === 'fulfilled') {
@@ -185,6 +202,10 @@ export default function Broadcast() {
       if (customRes.status === 'fulfilled') {
         setCustomStatus(customRes.value.data);
         setIsBroadcastingCustom(customRes.value.data?.status === 'running');
+      }
+      if (dogsWarnRes.status === 'fulfilled') {
+        setDogsWarnStatus(dogsWarnRes.value.data);
+        setIsBroadcastingDogsWarn(dogsWarnRes.value.data?.status === 'running');
       }
       if (autoGramRes.status === 'fulfilled' && autoGramRes.value.data) {
         const s = autoGramRes.value.data;
@@ -201,10 +222,31 @@ export default function Broadcast() {
   // Heartbeat background sync
   useEffect(() => {
     fetchAllStatuses();
-    const anyRunning = isBroadcastingPromo || isBroadcastingGram || isBroadcastingCustom;
+    const anyRunning = isBroadcastingPromo || isBroadcastingGram || isBroadcastingCustom || isBroadcastingDogsWarn;
     const interval = setInterval(fetchAllStatuses, anyRunning ? 1500 : 30000);
     return () => clearInterval(interval);
-  }, [isBroadcastingPromo, isBroadcastingGram, isBroadcastingCustom]);
+  }, [isBroadcastingPromo, isBroadcastingGram, isBroadcastingCustom, isBroadcastingDogsWarn]);
+
+  const handleSendDogsWarn = async () => {
+    const label = dogsWarnScope === 'admin'
+      ? 'ADMIN ONLY (preview)'
+      : dogsWarnScope === 'all_withdrawers'
+        ? 'ALL non-banned DOGS withdrawal users (paid + pending)'
+        : 'ALL non-banned PAID DOGS withdrawal users';
+    if (!window.confirm(`Send DOGS Payout Proof Warning to ${label}?`)) return;
+    try {
+      setIsBroadcastingDogsWarn(true);
+      const res = await api.post('/broadcast/warn-dogs-history', {
+        scope: dogsWarnScope,
+        message: dogsWarnMessage,
+      });
+      toast.success(res.data?.message || 'DOGS proof warning broadcast started!');
+      fetchAllStatuses();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to start DOGS proof warning broadcast');
+      setIsBroadcastingDogsWarn(false);
+    }
+  };
 
   const handleCancel = async (type) => {
     if (!window.confirm(`Stop and cancel the ${type.toUpperCase()} broadcast?`)) return;
@@ -711,6 +753,69 @@ export default function Broadcast() {
             >
               {isBroadcastingCustom ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
               <span>{customTarget === 'admin' ? 'Test Custom Broadcast (Admin)' : 'Broadcast Custom to ALL'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* CARD 5: WARN ALL DOGS WITHDRAWAL USERS */}
+        <div className="flex flex-col gap-4 lg:col-span-3">
+          <div className="bg-rose-500/10 border border-rose-500/25 rounded-3xl p-4 flex gap-3 items-start shadow-sm">
+            <div className="w-9 h-9 rounded-full bg-rose-500/20 flex items-center justify-center text-rose-400 shrink-0 font-bold">
+              <AlertTriangle size={18} />
+            </div>
+            <div>
+              <h3 className="text-rose-300 font-bold mb-0.5 text-sm leading-tight">🦴 Warn All DOGS Withdrawal Users</h3>
+              <p className="text-rose-200/75 text-[11px]">
+                Mass-warn DOGS withdrawers in Telegram to share payout proof (#DogsProof) in @TaskyOfficialCommunity.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-surface-soft border border-rose-500/30 rounded-3xl p-5 shadow-xl shadow-black/20 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {[
+                { id: 'admin', label: '🧪 Test (Admin Only)' },
+                { id: 'approved', label: '✅ Paid DOGS Users' },
+                { id: 'all_withdrawers', label: '🦴 All DOGS Withdrawers' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDogsWarnScope(opt.id)}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black border transition-all ${
+                    dogsWarnScope === opt.id
+                      ? 'bg-rose-600 text-white border-rose-400 shadow-md'
+                      : 'bg-black/30 text-ink-soft border-white/10 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              value={dogsWarnMessage}
+              onChange={(e) => setDogsWarnMessage(e.target.value)}
+              rows={6}
+              className="w-full bg-[#0a0f1c] border border-border/50 rounded-xl p-3 text-ink text-xs font-mono focus:outline-none focus:border-rose-500 resize-y"
+            />
+
+            <StatusWidget status={dogsWarnStatus} themeColor="amber" onCancel={handleCancel} type="dogs-warn" />
+
+            <button
+              type="button"
+              onClick={handleSendDogsWarn}
+              disabled={isBroadcastingDogsWarn || !dogsWarnMessage.trim()}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:opacity-95 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isBroadcastingDogsWarn ? <RefreshCw size={14} className="animate-spin" /> : <AlertTriangle size={14} />}
+              <span>
+                {dogsWarnScope === 'admin'
+                  ? 'Send DOGS Warning Test to Admin'
+                  : dogsWarnScope === 'all_withdrawers'
+                    ? 'Warn All DOGS Withdrawers (Paid + Pending)'
+                    : 'Warn All Paid DOGS Users'}
+              </span>
             </button>
           </div>
         </div>
