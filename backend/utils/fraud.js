@@ -1,19 +1,39 @@
+const { Address } = require('@ton/core');
+
+function getTonAddressVariants(addr) {
+  const clean = String(addr || '').trim();
+  if (!clean) return [];
+  try {
+    const parsed = Address.parse(clean);
+    return Array.from(new Set([
+      clean,
+      parsed.toString({ bounceable: false, urlSafe: true }),
+      parsed.toString({ bounceable: true, urlSafe: true }),
+      parsed.toRawString(),
+      parsed.toRawString().toLowerCase(),
+    ]));
+  } catch {
+    return [clean];
+  }
+}
+
 async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 0) {
   const flags = [];
 
-  // 1. Same TON or Gram wallet used by 2+ different telegram accounts
-  if (walletAddress) {
+  // 1. Same TON or Gram wallet (including UQ/EQ/raw forms) used by 2+ different telegram accounts
+  const walletVariants = getTonAddressVariants(walletAddress);
+  if (walletVariants.length > 0) {
     const walletDupRes = await client.query(
-      `SELECT COUNT(DISTINCT telegram_id) as cnt FROM users WHERE wallet_address = $1 OR gram_wallet_address = $1`,
-      [walletAddress]
+      `SELECT COUNT(DISTINCT telegram_id) as cnt FROM users WHERE wallet_address = ANY($1) OR gram_wallet_address = ANY($1)`,
+      [walletVariants]
     );
     if (parseInt(walletDupRes.rows[0]?.cnt || 0) > 1) {
       flags.push('wallet_shared_across_users');
     }
 
     const claimDupRes = await client.query(
-      `SELECT COUNT(DISTINCT telegram_id) as cnt FROM gram_claims WHERE gram_wallet_address = $1 AND telegram_id != $2`,
-      [walletAddress, telegram_id]
+      `SELECT COUNT(DISTINCT telegram_id) as cnt FROM gram_claims WHERE gram_wallet_address = ANY($1) AND telegram_id != $2`,
+      [walletVariants, telegram_id]
     );
     if (parseInt(claimDupRes.rows[0]?.cnt || 0) > 0) {
       flags.push('wallet_previously_claimed_by_another_user');

@@ -30,23 +30,40 @@ async function getDogsCampaignSettings(db = pool) {
 }
 
 /**
- * Computes active daily DOGS withdrawal quota:
- * - Up to `dailyLimit` (default 2) non-rejected withdrawals per 24h window.
- * - Once `dailyLimit` withdrawals occur within a 24h window, the cooldown resets
- *   24 hours AFTER the latest (limit-hitting) withdrawal timestamp.
+ * Returns all canonical TON representations ([UQ..., EQ..., 0:...]) for an address,
+ * so changing UQ <-> EQ <-> raw cannot bypass wallet limits or fraud checks.
  */
-async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
-  const limit = Math.max(1, Number(dailyLimit || 2));
-  const { rows } = await db.query(
-    `SELECT requested_at, NOW() AS db_now
-     FROM dogs_withdrawals
-     WHERE telegram_id::text = $1
-       AND status NOT IN ('rejected', 'failed')
-     ORDER BY requested_at DESC
-     LIMIT 30`,
-    [tidStr]
-  );
+function getCanonicalTonVariants(addr) {
+  try {
+    const parsed = Address.parse(String(addr || '').trim());
+    return {
+      nonBounceable: parsed.toString({ bounceable: false, urlSafe: true }),
+      bounceable: parsed.toString({ bounceable: true, urlSafe: true }),
+      raw: parsed.toRawString(),
+      variants: Array.from(new Set([
+        String(addr || '').trim(),
+        parsed.toString({ bounceable: false, urlSafe: true }),
+        parsed.toString({ bounceable: true, urlSafe: true }),
+        parsed.toRawString(),
+        parsed.toRawString().toLowerCase(),
+      ])),
+    };
+  } catch {
+    const clean = String(addr || '').trim();
+    return {
+      nonBounceable: clean,
+      bounceable: clean,
+      raw: clean,
+      variants: clean ? [clean] : [],
+    };
+  }
+}
 
+/**
+ * Evaluates rolling 24h window lock from ascending withdrawal timestamps.
+ */
+function evaluateQuotaTimestamps(rows, dailyLimit = 2) {
+  const limit = Math.max(1, Number(dailyLimit || 2));
   if (!rows || rows.length === 0) {
     return {
       dailyUsed: 0,
@@ -131,6 +148,46 @@ async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
   };
 }
 
+/**
+ * Computes active daily DOGS withdrawal quota for a Telegram user:
+ * - Up to `dailyLimit` (default 2) non-rejected withdrawals per 24h window.
+ * - Once `dailyLimit` withdrawals occur within a 24h window, the cooldown resets
+ *   24 hours AFTER the latest (limit-hitting) withdrawal timestamp.
+ */
+async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
+  const { rows } = await db.query(
+    `SELECT requested_at, NOW() AS db_now
+     FROM dogs_withdrawals
+     WHERE telegram_id::text = $1
+       AND status NOT IN ('rejected', 'failed')
+       AND requested_at >= NOW() - INTERVAL '7 days'
+     ORDER BY requested_at DESC`,
+    [tidStr]
+  );
+  return evaluateQuotaTimestamps(rows, dailyLimit);
+}
+
+/**
+ * Computes active daily DOGS withdrawal quota for a TON wallet (across ALL accounts & UQ/EQ formats),
+ * stopping users from bypassing the 2/24h cap using secondary Telegram accounts to the same wallet.
+ */
+async function computeWalletDailyDogsQuota(db, walletAddress, dailyLimit = 2) {
+  const { variants } = getCanonicalTonVariants(walletAddress);
+  if (variants.length === 0) {
+    return evaluateQuotaTimestamps([], dailyLimit);
+  }
+  const { rows } = await db.query(
+    `SELECT requested_at, NOW() AS db_now
+     FROM dogs_withdrawals
+     WHERE wallet_address = ANY($1)
+       AND status NOT IN ('rejected', 'failed')
+       AND requested_at >= NOW() - INTERVAL '7 days'
+     ORDER BY requested_at DESC`,
+    [variants]
+  );
+  return evaluateQuotaTimestamps(rows, dailyLimit);
+}
+
 function sendAdminTelegram(msg) {
   const adminId = process.env.ADMIN_TELEGRAM_ID || '8823265955';
   if (bot && !bot.isDummy && typeof bot.sendMessage === 'function' && adminId) {
@@ -180,13 +237,21 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
+    const userQuota = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
+    const walletQuota = activeWallet
+      ? await computeWalletDailyDogsQuota(pool, activeWallet, dailyLimit)
+      : { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null, secondsUntilNextWithdrawal: 0, serverNowIso: userQuota.serverNowIso };
+
+    const useWalletLock = walletQuota.hasReachedDailyLimit &&
+      (!userQuota.hasReachedDailyLimit || walletQuota.secondsUntilNextWithdrawal > userQuota.secondsUntilNextWithdrawal);
+    const effectiveQuota = useWalletLock ? walletQuota : userQuota;
+    const dailyUsed = Math.max(userQuota.dailyUsed, walletQuota.dailyUsed);
     const {
-      dailyUsed,
       hasReachedDailyLimit,
       nextWithdrawalAt,
       secondsUntilNextWithdrawal,
       serverNowIso,
-    } = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
+    } = effectiveQuota;
 
     res.json({
       active: settings.active !== false,
@@ -332,16 +397,33 @@ publicRouter.post('/withdraw', async (req, res) => {
       });
     }
 
-    const targetWallet = (wallet_address || user.gram_wallet_address || user.wallet_address || '').trim();
-    if (!targetWallet) {
+    const rawTargetWallet = (wallet_address || user.gram_wallet_address || user.wallet_address || '').trim();
+    if (!rawTargetWallet) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Please connect or enter your TON wallet address first.' });
     }
+    let canonicalInfo;
     try {
-      Address.parse(targetWallet);
+      Address.parse(rawTargetWallet);
+      canonicalInfo = getCanonicalTonVariants(rawTargetWallet);
     } catch {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Invalid TON wallet address format.' });
+    }
+    const targetWallet = canonicalInfo.nonBounceable;
+
+    // Serialize concurrent withdrawals targeting the exact same TON wallet (prevents multi-account race bypasses)
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`dogs_wallet:${canonicalInfo.raw}`]);
+
+    const walletQuota = await computeWalletDailyDogsQuota(client, targetWallet, dailyLimit);
+    if (walletQuota.hasReachedDailyLimit) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Daily limit reached (${walletQuota.dailyUsed}/${dailyLimit}) for this TON wallet. A wallet can receive up to ${dailyLimit} DOGS withdrawals every 24 hours.`,
+        next_withdrawal_at: walletQuota.nextWithdrawalAt,
+        seconds_until_next_withdrawal: walletQuota.secondsUntilNextWithdrawal,
+        server_now: walletQuota.serverNowIso,
+      });
     }
 
     const fraud = await checkFraud(tidStr, targetWallet, client);
@@ -761,4 +843,11 @@ adminRouter.get('/users/:telegram_id(\\d+)/referrals-audit', async (req, res) =>
   }
 });
 
-module.exports = { publicRouter, adminRouter, computeDailyDogsQuota };
+module.exports = {
+  publicRouter,
+  adminRouter,
+  computeDailyDogsQuota,
+  computeWalletDailyDogsQuota,
+  getCanonicalTonVariants,
+  evaluateQuotaTimestamps,
+};
