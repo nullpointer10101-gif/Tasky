@@ -23,7 +23,8 @@ export function openSupportChat() {
 const PAGE_LABELS = {
   home: 'Workspace',
   tasks: 'Missions',
-  rig: 'Compute Rig',
+  plans: 'DOGS Plans',
+  rig: 'DOGS Plans',
   gram: '50-Ad Quest',
   nft: 'NFT Miners',
   referral: 'Partner Squad',

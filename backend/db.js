@@ -558,6 +558,41 @@ const initDB = async () => {
       CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_telegram_id ON dogs_withdrawals(telegram_id);
       CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_status ON dogs_withdrawals(status);
 
+      -- DOGS YIELD PLANS (Starter Free 10-Ref Plan & Paid 0.2 GRAM Wallet-Only Plan)
+      CREATE TABLE IF NOT EXISTS dogs_plan_invoices (
+        id SERIAL PRIMARY KEY,
+        telegram_id BIGINT NOT NULL,
+        plan_key VARCHAR(32) NOT NULL DEFAULT 'pro_1500',
+        price_gram NUMERIC(18, 4) NOT NULL DEFAULT 0.2,
+        memo VARCHAR(64) UNIQUE NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'pending_payment',
+        tx_hash TEXT UNIQUE,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        paid_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS idx_dogs_plan_invoices_tid ON dogs_plan_invoices(telegram_id);
+
+      CREATE TABLE IF NOT EXISTS user_dogs_plans (
+        id SERIAL PRIMARY KEY,
+        telegram_id BIGINT NOT NULL,
+        plan_key VARCHAR(32) NOT NULL,
+        plan_name VARCHAR(80) NOT NULL,
+        daily_dogs NUMERIC(18, 4) NOT NULL,
+        validity_days INT NOT NULL,
+        max_claims INT NOT NULL,
+        claims_made INT NOT NULL DEFAULT 0,
+        total_claimed_dogs NUMERIC(18, 4) NOT NULL DEFAULT 0,
+        payment_method VARCHAR(32) NOT NULL,
+        paid_gram NUMERIC(18, 4) NOT NULL DEFAULT 0,
+        tx_hash TEXT UNIQUE,
+        activated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expires_at TIMESTAMPTZ NOT NULL,
+        last_claimed_at TIMESTAMPTZ,
+        status VARCHAR(24) NOT NULL DEFAULT 'active'
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_dogs_plans_tid ON user_dogs_plans(telegram_id);
+      CREATE INDEX IF NOT EXISTS idx_user_dogs_plans_status ON user_dogs_plans(status);
+
       INSERT INTO system_settings (key, value)
       VALUES (
         'dogs_campaign',

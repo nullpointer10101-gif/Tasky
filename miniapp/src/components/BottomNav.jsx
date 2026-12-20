@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { LayoutGrid, CheckSquare, Users, Wallet, Cpu, Sparkles } from 'lucide-react';
+import { LayoutGrid, CheckSquare, Users, Wallet, Crown, Sparkles } from 'lucide-react';
 import { useTranslation } from '../i18n/I18nContext';
 import { getGramStatus } from '../api';
 
 const NAV_ITEMS = [
   { id: 'home', key: 'nav.home', Icon: LayoutGrid },
   { id: 'tasks', key: 'nav.tasks', Icon: CheckSquare },
-  { id: 'rig', key: 'nav.rig', Icon: Cpu },
+  { id: 'plans', key: 'Plans', Icon: Crown },
   { id: 'gram', key: 'Gram', Icon: Sparkles },
   { id: 'referral', key: 'nav.referral', Icon: Users },
   { id: 'wallet', key: 'nav.wallet', Icon: Wallet },

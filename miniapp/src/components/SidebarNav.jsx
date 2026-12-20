@@ -2,7 +2,7 @@ import React from 'react';
 import {
   LayoutGrid,
   CheckSquare,
-  Cpu,
+  Crown,
   Sparkles,
   Gem,
   Users,
@@ -29,7 +29,7 @@ const SIDEBAR_GROUPS = [
   {
     title: 'Yield',
     items: [
-      { id: 'rig', label: 'Compute Rig', icon: Cpu },
+      { id: 'plans', label: 'DOGS Plans', icon: Crown, badge: 'NEW' },
       { id: 'gram', label: '50-Ad Quest', icon: Sparkles },
       { id: 'nft', label: 'NFT Miners', icon: Gem },
     ],

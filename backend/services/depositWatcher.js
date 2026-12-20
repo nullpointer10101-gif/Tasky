@@ -75,6 +75,8 @@ async function processIncomingDeposits() {
         if (!parsed) continue;
 
         const { depositedGram, comment, senderRaw } = parsed;
+        const isReservedAppMemo = /^(DPLAN_|PROMO_)/i.test(comment || '');
+        if (isReservedAppMemo) continue;
 
         // Try to extract Telegram ID strictly from explicit Tasky deposit memo
         let targetTelegramId = extractStrictMemoTelegramId(comment);

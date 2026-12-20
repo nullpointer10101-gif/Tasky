@@ -447,3 +447,65 @@ export const requestDogsWithdrawal = withMock(
   (telegram_id, dogs_amount, wallet_address, claim_source = 'campaign') => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address, claim_source })
 )
 
+// --- DOGS YIELD PLANS ---
+export const getDogsPlansOverview = withMock(
+  {
+    success: true,
+    catalog: [
+      {
+        plan_key: 'free_500',
+        name: 'Starter 500 Plan',
+        subtitle: 'Requires 10 active valid referrals · Claims add directly to DOGS Balance',
+        badge: 'FREE · 10 VALID REFS',
+        payment_type: 'free',
+        price_gram: 0,
+        required_valid_referrals: 10,
+        daily_dogs: 500,
+        validity_days: 3,
+        max_claims: 3,
+        total_dogs: 1500
+      },
+      {
+        plan_key: 'pro_1500',
+        name: 'Pro 1500 Plan',
+        subtitle: 'External TON wallet payment only (0.2 GRAM) · Not purchasable with in-game GRAM',
+        badge: '0.2 GRAM · WALLET ONLY',
+        payment_type: 'wallet_gram',
+        price_gram: 0.2,
+        required_valid_referrals: 0,
+        daily_dogs: 1500,
+        validity_days: 5,
+        max_claims: 5,
+        total_dogs: 7500
+      }
+    ],
+    active_valid_referrals: 0,
+    dogs_balance: 0,
+    free_plan_used: false,
+    has_active_paid_plan: false,
+    plans: [],
+    pending_invoice: null
+  },
+  (telegram_id) => () => api.get(`/api/dogs/plans/overview/${telegram_id}?_t=${Date.now()}`)
+)
+
+export const activateFreeDogsPlan = withMock(
+  { success: true, message: 'Starter 500 Plan activated!' },
+  (telegram_id) => () => api.post('/api/dogs/plans/activate-free', { telegram_id })
+)
+
+export const createDogsPlanInvoice = withMock(
+  { success: true, invoice: { id: 1, price_gram: 0.2, memo: 'DPLAN_123456_TEST', admin_wallet: 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR' } },
+  (telegram_id) => () => api.post('/api/dogs/plans/create-invoice', { telegram_id })
+)
+
+export const verifyDogsPlanPayment = withMock(
+  { success: true, status: 'active', message: 'Pro 1500 Plan activated!' },
+  (telegram_id, invoice_id, tx_hash = '') => () => api.post('/api/dogs/plans/verify-payment', { telegram_id, invoice_id, tx_hash })
+)
+
+export const claimDogsPlanReward = withMock(
+  { success: true, claimed_dogs: 500, message: '+500 DOGS added to your DOGS balance!' },
+  (telegram_id, plan_id) => () => api.post(`/api/dogs/plans/${plan_id}/claim`, { telegram_id })
+)
+
