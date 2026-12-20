@@ -20,16 +20,14 @@ async function sendNewReferralJoinedNotice(referrerTelegramId, referredUser = {}
         const message =
             `🦴 <b>NEW FRIEND JOINED YOUR SQUAD!</b>\n\n` +
             `👤 <b>Invited:</b> ${safeName}\n\n` +
-            `🔥 <b>Remind them to complete 3 quick tasks to unlock:</b>\n` +
-            `• <b>+100 DOGS 🦴</b> instant to your DOGS balance\n` +
-            `• <b>+1 Valid Ref 👑</b> toward the <b>Free 500 DOGS/day Plan</b> (1,500 DOGS)\n\n` +
-            `⚡ Invite 10 active friends to activate the Free Starter Plan!`;
+            `🔥 <b>Remind them to complete 3 quick tasks</b> so you unlock <b>+100 DOGS 🦴</b> straight to your DOGS balance!\n\n` +
+            `⚡ Keep inviting friends to earn +100 DOGS each!`;
 
         await bot.sendMessage(String(referrerTelegramId), message, {
             parse_mode: 'HTML',
             reply_markup: {
                 inline_keyboard: [
-                    [{ text: '🦴 Track Squad & DOGS Plans', web_app: { url: 'https://tasky-v3.vercel.app' } }]
+                    [{ text: '🦴 Open Tasky & Track Rewards', web_app: { url: 'https://tasky-v3.vercel.app' } }]
                 ]
             }
         });
