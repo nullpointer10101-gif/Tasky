@@ -136,9 +136,30 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     [telegramId]
   );
 
+  const autoCheckedInvRef = React.useRef(null);
+
   useEffect(() => {
     loadOverview(false);
   }, [loadOverview]);
+
+  // If user returns to DOGS Plans with a pending invoice (e.g., already paid via external wallet), auto-verify once silently
+  useEffect(() => {
+    const pendInv = overview?.pending_invoice;
+    if (!telegramId || !pendInv || overview?.has_active_paid_plan) return;
+    if (autoCheckedInvRef.current === pendInv.id) return;
+    autoCheckedInvRef.current = pendInv.id;
+
+    verifyDogsPlanPayment(telegramId, pendInv.id, '', connectedAddress || '')
+      .then(({ data }) => {
+        if (data?.success && data?.status === 'active') {
+          triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+          showToast(data.message || 'Pro 1500 Plan activated!', 'success');
+          loadOverview(true);
+          refreshUser?.();
+        }
+      })
+      .catch(() => {});
+  }, [telegramId, overview?.pending_invoice, overview?.has_active_paid_plan, connectedAddress, loadOverview, refreshUser, showToast]);
 
   const activeValidRefs = Number(overview?.active_valid_referrals ?? 0);
   const dogsBalance = Number(overview?.dogs_balance ?? user?.dogs_balance ?? 0);
@@ -244,9 +265,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     actionLockRef.current = true;
     try {
       setVerifyingPay(true);
+      const msg = { address: wallet, amount: nanoAmount.toString() };
+      if (invoice.tonconnect_payload) {
+        msg.payload = invoice.tonconnect_payload;
+      }
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 600,
-        messages: [{ address: wallet, amount: nanoAmount.toString() }],
+        messages: [msg],
       });
       setAwaitingPayPoll(true);
       showToast('Transaction sent! Auto-checking blockchain...', 'success');

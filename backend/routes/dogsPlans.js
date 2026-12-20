@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const https = require('https');
+const { beginCell } = require('@ton/core');
 const { pool } = require('../db');
 const bot = require('../bot');
 const {
@@ -9,8 +10,18 @@ const {
   normalizeTonAddress,
 } = require('../utils/tonDepositMatcher');
 
+const GRAM_JETTON_MASTER_RAW = normalizeTonAddress('EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O');
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const inFlightOps = new Set();
+
+function buildCommentPayload(memo) {
+  if (!memo) return null;
+  try {
+    return beginCell().storeUint(0, 32).storeStringTail(String(memo)).endCell().toBoc().toString('base64');
+  } catch {
+    return null;
+  }
+}
 
 function acquireUserOpLock(op, tidStr) {
   const key = `${op}:${tidStr}`;
@@ -36,15 +47,41 @@ function extractCleanTxHash(rawInput) {
   return val || null;
 }
 
-function getActionHashes(ev, action) {
-  const hashes = [];
-  if (ev?.event_id) hashes.push(String(ev.event_id).trim().toLowerCase());
-  if (Array.isArray(action?.base_transactions)) {
-    for (const h of action.base_transactions) {
-      if (h) hashes.push(String(h).trim().toLowerCase());
-    }
+function expandHashVariants(cleanHash) {
+  if (!cleanHash) return [];
+  const variants = new Set([cleanHash.toLowerCase()]);
+  // Convert 44-char base64/base64url hash to 64-char hex (Toncenter/Tonkeeper often copy base64)
+  if (/^[A-Za-z0-9+/_-]{43,44}={0,2}$/.test(cleanHash)) {
+    try {
+      const b64 = cleanHash.replace(/-/g, '+').replace(/_/g, '/');
+      const hex = Buffer.from(b64, 'base64').toString('hex').toLowerCase();
+      if (hex.length === 64) variants.add(hex);
+    } catch {}
   }
-  return hashes;
+  // Convert 64-char hex to base64
+  if (/^[0-9a-f]{64}$/i.test(cleanHash)) {
+    try {
+      const b64 = Buffer.from(cleanHash, 'hex').toString('base64').toLowerCase();
+      variants.add(b64);
+    } catch {}
+  }
+  return Array.from(variants);
+}
+
+function getActionHashes(ev, action) {
+  const hashes = new Set();
+  const push = (val) => {
+    if (!val) return;
+    for (const v of expandHashVariants(String(val).trim())) {
+      hashes.add(v);
+    }
+  };
+  push(ev?.event_id);
+  push(ev?.ext_msg_hash);
+  if (Array.isArray(action?.base_transactions)) {
+    for (const h of action.base_transactions) push(h);
+  }
+  return Array.from(hashes);
 }
 
 const DOGS_PLANS_CATALOG = {
@@ -76,24 +113,87 @@ const DOGS_PLANS_CATALOG = {
   },
 };
 
-function fetchTonEvents(limit = 50) {
+function httpGetJson(url, headers = {}) {
   return new Promise((resolve) => {
-    const url = `https://tonapi.io/v2/accounts/${encodeURIComponent(ADMIN_WALLET)}/events?limit=${limit}`;
-    https
-      .get(url, (res) => {
-        let body = '';
-        res.on('data', (c) => (body += c));
-        res.on('end', () => {
-          try {
-            const json = JSON.parse(body);
-            resolve(json.events || []);
-          } catch {
-            resolve([]);
-          }
-        });
-      })
-      .on('error', () => resolve([]));
+    const req = https.get(url, { headers: { 'User-Agent': 'Tasky-Backend/1.0', ...headers } }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => {
+        try {
+          resolve({ status: res.statusCode, json: JSON.parse(body) });
+        } catch {
+          resolve({ status: res.statusCode, json: null });
+        }
+      });
+    });
+    req.setTimeout(9000, () => {
+      req.destroy();
+      resolve({ status: 408, json: null });
+    });
+    req.on('error', () => resolve({ status: 0, json: null }));
   });
+}
+
+async function fetchTonEvents(limit = 50) {
+  const headers = process.env.TONAPI_KEY ? { Authorization: `Bearer ${process.env.TONAPI_KEY}` } : {};
+  const url = `https://tonapi.io/v2/accounts/${encodeURIComponent(ADMIN_WALLET)}/events?limit=${limit}`;
+  const { status, json } = await httpGetJson(url, headers);
+  if (json && Array.isArray(json.events)) {
+    return json.events;
+  }
+  if (status && status !== 200) {
+    console.warn(`[DOGS Plans] TonAPI /events returned HTTP ${status}, trying Toncenter fallback...`);
+  }
+  return await fetchToncenterEvents(limit);
+}
+
+async function fetchTonEventById(txHash) {
+  if (!txHash) return null;
+  const headers = process.env.TONAPI_KEY ? { Authorization: `Bearer ${process.env.TONAPI_KEY}` } : {};
+  const variants = expandHashVariants(txHash).filter((v) => /^[0-9a-f]{64}$/i.test(v));
+  for (const h of variants) {
+    const url = `https://tonapi.io/v2/events/${encodeURIComponent(h)}`;
+    const { json } = await httpGetJson(url, headers);
+    if (json && json.event_id && Array.isArray(json.actions)) {
+      return json;
+    }
+  }
+  return null;
+}
+
+async function fetchToncenterEvents(limit = 30) {
+  const url = `https://toncenter.com/api/v2/getTransactions?address=${encodeURIComponent(ADMIN_WALLET)}&limit=${Math.min(40, limit)}`;
+  const { json } = await httpGetJson(url);
+  if (!json?.ok || !Array.isArray(json.result)) return [];
+
+  const events = [];
+  for (const tx of json.result) {
+    const msg = tx?.in_msg;
+    if (!msg || !msg.destination) continue;
+    const txHash = tx?.transaction_id?.hash || '';
+    const amountStr = String(msg.value || '0');
+    const comment = typeof msg.message === 'string' ? msg.message : '';
+    events.push({
+      event_id: txHash,
+      timestamp: Number(tx.utime || 0),
+      in_progress: false,
+      is_scam: false,
+      actions: [
+        {
+          type: 'TonTransfer',
+          status: 'ok',
+          base_transactions: txHash ? [txHash] : [],
+          TonTransfer: {
+            sender: { address: msg.source || '' },
+            recipient: { address: msg.destination || '' },
+            amount: amountStr,
+            comment,
+          },
+        },
+      ],
+    });
+  }
+  return events;
 }
 
 function sendAdminNotice(msg) {
@@ -107,7 +207,8 @@ function sendAdminNotice(msg) {
 
 /**
  * Inspects a TonAPI action for an incoming external wallet payment of >= minAmount (TON or GRAM Jetton)
- * directed strictly to ADMIN_WALLET_RAW. Never accepts outgoing or self-transfers.
+ * directed strictly to ADMIN_WALLET_RAW. Supports self-transfers (sender === ADMIN_WALLET_RAW === recipient)
+ * when explicitly tagged with a valid DPLAN_ memo or explicit unused tx_hash.
  */
 function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
   if (!action || (action.status && action.status !== 'ok')) return null;
@@ -118,7 +219,6 @@ function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
     const recipientRaw = normalizeTonAddress(t.recipient?.address || t.recipient?.user_friendly);
     const senderRaw = normalizeTonAddress(t.sender?.address || t.sender?.user_friendly);
     if (!ADMIN_WALLET_RAW || recipientRaw !== ADMIN_WALLET_RAW) return null;
-    if (senderRaw && senderRaw === ADMIN_WALLET_RAW) return null;
 
     let amount = 0;
     try {
@@ -132,6 +232,7 @@ function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
       amount,
       comment: (t.comment || '').trim(),
       senderRaw,
+      isSelfTransfer: Boolean(senderRaw && senderRaw === ADMIN_WALLET_RAW),
       token: 'TON/GRAM',
     };
   }
@@ -142,10 +243,11 @@ function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
     const recipientRaw = normalizeTonAddress(jt.recipient?.address || jt.recipient?.user_friendly);
     const senderRaw = normalizeTonAddress(jt.sender?.address || jt.sender?.user_friendly);
     if (!ADMIN_WALLET_RAW || recipientRaw !== ADMIN_WALLET_RAW) return null;
-    if (senderRaw && senderRaw === ADMIN_WALLET_RAW) return null;
 
     const symbol = String(jt.jetton?.symbol || '').toUpperCase();
-    if (symbol && symbol !== 'GRAM') return null;
+    const jettonRaw = normalizeTonAddress(jt.jetton?.address);
+    const isGramJetton = symbol === 'GRAM' || (GRAM_JETTON_MASTER_RAW && jettonRaw === GRAM_JETTON_MASTER_RAW);
+    if (symbol && !isGramJetton) return null;
 
     const decimals = Number.isFinite(Number(jt.jetton?.decimals)) ? Number(jt.jetton.decimals) : 9;
     let amount = 0;
@@ -160,6 +262,7 @@ function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
       amount,
       comment: (jt.comment || '').trim(),
       senderRaw,
+      isSelfTransfer: Boolean(senderRaw && senderRaw === ADMIN_WALLET_RAW),
       token: 'GRAM',
     };
   }
@@ -320,7 +423,14 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       free_plan_used: freePlanUsed,
       has_active_paid_plan: hasActivePaidPlan,
       plans: enrichedPlans,
-      pending_invoice: invoiceRes.rows[0] || null,
+      pending_invoice: invoiceRes.rows[0]
+        ? {
+            ...invoiceRes.rows[0],
+            price_gram: parseFloat(invoiceRes.rows[0].price_gram),
+            admin_wallet: ADMIN_WALLET,
+            tonconnect_payload: buildCommentPayload(invoiceRes.rows[0].memo),
+          }
+        : null,
     });
   } catch (err) {
     console.error('[DOGS Plans] /overview error:', err);
@@ -437,7 +547,12 @@ router.post('/create-invoice', async (req, res) => {
     if (existingInv.rows.length > 0) {
       return res.json({
         success: true,
-        invoice: { ...existingInv.rows[0], price_gram: parseFloat(existingInv.rows[0].price_gram), admin_wallet: ADMIN_WALLET },
+        invoice: {
+          ...existingInv.rows[0],
+          price_gram: parseFloat(existingInv.rows[0].price_gram),
+          admin_wallet: ADMIN_WALLET,
+          tonconnect_payload: buildCommentPayload(existingInv.rows[0].memo),
+        },
       });
     }
 
@@ -451,7 +566,12 @@ router.post('/create-invoice', async (req, res) => {
 
     res.json({
       success: true,
-      invoice: { ...invRes.rows[0], price_gram: parseFloat(invRes.rows[0].price_gram), admin_wallet: ADMIN_WALLET },
+      invoice: {
+        ...invRes.rows[0],
+        price_gram: parseFloat(invRes.rows[0].price_gram),
+        admin_wallet: ADMIN_WALLET,
+        tonconnect_payload: buildCommentPayload(invRes.rows[0].memo),
+      },
     });
   } catch (err) {
     console.error('[DOGS Plans] /create-invoice error:', err);
@@ -577,11 +697,10 @@ async function processPendingPlanPayments(events = []) {
 
     if (pendingRes.rows.length === 0) return 0;
 
-    const usedHashes = new Set([
-      ...usedDepRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-      ...usedPlanInvRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-      ...usedPlansRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-    ]);
+    const usedHashes = new Set();
+    for (const r of [...usedDepRes.rows, ...usedPlanInvRes.rows, ...usedPlansRes.rows]) {
+      for (const v of expandHashVariants(String(r.tx_hash || ''))) usedHashes.add(v);
+    }
 
     let activated = 0;
     for (const invoice of pendingRes.rows) {
@@ -593,7 +712,7 @@ async function processPendingPlanPayments(events = []) {
       for (const ev of events) {
         if (ev.in_progress || ev.is_scam) continue;
         const eventId = String(ev.event_id || '').trim();
-        if (!eventId || usedHashes.has(eventId.toLowerCase())) continue;
+        if (!eventId || expandHashVariants(eventId).some((v) => usedHashes.has(v))) continue;
 
         for (const action of ev.actions || []) {
           const hashes = getActionHashes(ev, action);
@@ -691,13 +810,15 @@ router.post('/verify-payment', async (req, res) => {
       return res.status(400).json({ error: 'You already have an active Pro 1500 Plan.' });
     }
 
-    const usedHashes = new Set([
-      ...usedDepRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-      ...usedPlanInvRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-      ...usedPlansRes.rows.map((r) => String(r.tx_hash).toLowerCase()),
-    ]);
+    const cleanTxVariants = cleanTxHash ? expandHashVariants(cleanTxHash) : [];
+    const usedHashes = new Set();
+    for (const r of [...usedDepRes.rows, ...usedPlanInvRes.rows, ...usedPlansRes.rows]) {
+      for (const v of expandHashVariants(String(r.tx_hash || ''))) {
+        usedHashes.add(v);
+      }
+    }
 
-    if (cleanTxHash && usedHashes.has(cleanTxHash.toLowerCase())) {
+    if (cleanTxVariants.some((v) => usedHashes.has(v))) {
       return res.status(400).json({ error: 'This transaction hash has already been used.' });
     }
 
@@ -710,13 +831,26 @@ router.post('/verify-payment', async (req, res) => {
     const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
     const invoiceCreatedMs = invoice.created_at ? new Date(invoice.created_at).getTime() : 0;
 
-    const events = await fetchTonEvents(50);
+    let events = await fetchTonEvents(50);
+    if (cleanTxHash) {
+      const hasInList = events.some((ev) =>
+        (ev.actions || []).some((act) =>
+          getActionHashes(ev, act).some((h) => cleanTxVariants.includes(h))
+        ) || expandHashVariants(ev.event_id).some((h) => cleanTxVariants.includes(h))
+      );
+      if (!hasInList) {
+        const directEv = await fetchTonEventById(cleanTxHash);
+        if (directEv) events = [directEv, ...events];
+      }
+    }
+
     let matchedTx = null;
 
     for (const ev of events) {
       if (ev.in_progress || ev.is_scam) continue;
       const eventId = String(ev.event_id || '').trim();
-      if (!eventId || usedHashes.has(eventId.toLowerCase())) continue;
+      const eventVariants = expandHashVariants(eventId);
+      if (!eventId || eventVariants.some((v) => usedHashes.has(v))) continue;
 
       const evTimeMs = ev.timestamp ? Number(ev.timestamp) * 1000 : Date.now();
 
@@ -738,19 +872,20 @@ router.post('/verify-payment', async (req, res) => {
 
         const isAfterInvoice = !invoiceCreatedMs || evTimeMs >= invoiceCreatedMs - 120000;
         const isHashMatch =
-          !parsed.comment &&
+          !belongsToOtherPurpose &&
           isAfterInvoice &&
-          Boolean(cleanTxHash) &&
-          actionHashes.includes(cleanTxHash.toLowerCase());
+          cleanTxVariants.length > 0 &&
+          cleanTxVariants.some((v) => actionHashes.includes(v));
         const isWalletFallback =
           !parsed.comment &&
+          !parsed.isSelfTransfer &&
           isAfterInvoice &&
           Boolean(parsed.senderRaw) &&
           userWalletRaws.includes(parsed.senderRaw);
 
         if (isMemoMatch || isHashMatch || isWalletFallback) {
-          // Extra anti-steal guard for no-memo transfers: ensure sender isn't another user's registered wallet
-          if (!isMemoMatch && parsed.senderRaw) {
+          // Extra anti-steal guard for no-memo transfers from external wallets: ensure sender isn't another user's registered wallet
+          if (!isMemoMatch && !parsed.isSelfTransfer && parsed.senderRaw) {
             const ownerCheck = await pool.query(
               `SELECT telegram_id FROM users
                WHERE telegram_id::text <> $1
