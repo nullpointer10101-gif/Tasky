@@ -562,4 +562,135 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
   }
 });
 
+// GET /api/admin/dogs/users/:telegram_id/referrals-audit
+adminRouter.get('/users/:telegram_id(\\d+)/referrals-audit', async (req, res) => {
+  const tidStr = String(req.params.telegram_id);
+  try {
+    const userRes = await pool.query(
+      `SELECT u.telegram_id, u.username, u.first_name, u.created_at,
+              u.dogs_balance, u.balance, u.gram_balance,
+              u.total_referrals, u.valid_referrals, u.total_ads_watched,
+              u.wallet_address, u.gram_wallet_address, u.is_banned, u.referrals_paused,
+              (SELECT COUNT(*)::int FROM user_tasks ut WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved') AS tasks_approved
+       FROM users u
+       WHERE u.telegram_id::text = $1`,
+      [tidStr]
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const mainUser = userRes.rows[0];
+
+    const refRes = await pool.query(
+      `SELECT u.telegram_id, u.username, u.first_name,
+              COALESCE(u.created_at, r.created_at) AS joined_at,
+              COALESCE(u.dogs_balance, 0) AS dogs_balance,
+              COALESCE(u.balance, 0) AS balance,
+              COALESCE(u.gram_balance, 0) AS gram_balance,
+              COALESCE(u.total_ads_watched, 0) AS total_ads_watched,
+              u.wallet_address, u.gram_wallet_address,
+              COALESCE(u.is_banned, FALSE) AS is_banned,
+              COALESCE(r.reward_paid, FALSE) AS reward_paid,
+              dr.dogs_amount AS dogs_credited_amount,
+              dr.credited_at AS dogs_credited_at,
+              (SELECT COUNT(*)::int FROM user_tasks ut WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved') AS tasks_approved,
+              (SELECT COUNT(*)::int FROM user_tasks ut WHERE ut.telegram_id = u.telegram_id AND ut.status = 'pending') AS tasks_pending,
+              (SELECT COUNT(*)::int FROM dogs_withdrawals dw WHERE dw.telegram_id = u.telegram_id AND dw.status IN ('approved', 'pending', 'processing')) AS dogs_withdrawals_count
+       FROM users u
+       LEFT JOIN referrals r ON r.referred_telegram_id = u.telegram_id
+       LEFT JOIN dogs_referral_rewards dr ON dr.referred_telegram_id = u.telegram_id
+       WHERE COALESCE(r.referrer_telegram_id::text, u.referred_by::text) = $1
+         AND u.telegram_id::text <> $1
+       ORDER BY COALESCE(u.created_at, r.created_at) DESC NULLS LAST
+       LIMIT 200`,
+      [tidStr]
+    );
+
+    const summaryRes = await pool.query(
+      `WITH refs AS (
+         SELECT u.telegram_id, u.username, u.wallet_address, u.gram_wallet_address,
+                COALESCE(u.is_banned, FALSE) AS is_banned,
+                COALESCE(r.reward_paid, FALSE) AS reward_paid,
+                dr.id AS dogs_reward_id,
+                (SELECT COUNT(*)::int FROM user_tasks ut WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved') AS tasks_approved
+         FROM users u
+         LEFT JOIN referrals r ON r.referred_telegram_id = u.telegram_id
+         LEFT JOIN dogs_referral_rewards dr ON dr.referred_telegram_id = u.telegram_id
+         WHERE COALESCE(r.referrer_telegram_id::text, u.referred_by::text) = $1
+           AND u.telegram_id::text <> $1
+       )
+       SELECT
+         COUNT(*)::int AS total_joined,
+         COUNT(*) FILTER (WHERE dogs_reward_id IS NOT NULL)::int AS dogs_rewarded_count,
+         COUNT(*) FILTER (WHERE tasks_approved >= 3 OR reward_paid = TRUE OR dogs_reward_id IS NOT NULL)::int AS valid_refs_count,
+         COUNT(*) FILTER (WHERE tasks_approved = 0)::int AS zero_task_count,
+         COUNT(*) FILTER (WHERE username IS NULL OR username = '')::int AS no_username_count,
+         COUNT(*) FILTER (WHERE is_banned = TRUE)::int AS banned_refs_count
+       FROM refs`,
+      [tidStr]
+    );
+
+    // Check if any other accounts share this user's wallets
+    const walletsToCheck = [mainUser.wallet_address, mainUser.gram_wallet_address]
+      .filter((w) => w && String(w).trim().length > 5)
+      .map((w) => String(w).trim().toLowerCase());
+
+    let sharedWalletUsers = [];
+    if (walletsToCheck.length > 0) {
+      const swRes = await pool.query(
+        `SELECT telegram_id, username, first_name, is_banned
+         FROM users
+         WHERE telegram_id::text <> $1
+           AND (LOWER(COALESCE(wallet_address, '')) = ANY($2::text[])
+             OR LOWER(COALESCE(gram_wallet_address, '')) = ANY($2::text[]))
+         LIMIT 25`,
+        [tidStr, walletsToCheck]
+      );
+      sharedWalletUsers = swRes.rows || [];
+    }
+
+    const walletFreq = new Map();
+    for (const r of refRes.rows) {
+      const w = (r.gram_wallet_address || r.wallet_address || '').trim().toLowerCase();
+      if (w) walletFreq.set(w, (walletFreq.get(w) || 0) + 1);
+    }
+
+    const referrals = refRes.rows.map((r) => {
+      const rw = (r.gram_wallet_address || r.wallet_address || '').trim().toLowerCase();
+      const sharesWithReferrer = Boolean(rw && walletsToCheck.includes(rw));
+      const sharesWithPeers = Boolean(rw && (walletFreq.get(rw) || 0) > 1);
+      return {
+        ...r,
+        dogs_balance: parseFloat(r.dogs_balance || 0),
+        balance: parseFloat(r.balance || 0),
+        gram_balance: parseFloat(r.gram_balance || 0),
+        dogs_credited_amount: r.dogs_credited_amount !== null ? parseFloat(r.dogs_credited_amount) : 0,
+        shared_wallet: sharesWithReferrer || sharesWithPeers,
+      };
+    });
+
+    res.json({
+      user: {
+        ...mainUser,
+        dogs_balance: parseFloat(mainUser.dogs_balance || 0),
+        balance: parseFloat(mainUser.balance || 0),
+        gram_balance: parseFloat(mainUser.gram_balance || 0),
+      },
+      summary: summaryRes.rows[0] || {
+        total_joined: 0,
+        dogs_rewarded_count: 0,
+        valid_refs_count: 0,
+        zero_task_count: 0,
+        no_username_count: 0,
+        banned_refs_count: 0,
+      },
+      shared_wallet_users: sharedWalletUsers,
+      referrals,
+    });
+  } catch (err) {
+    console.error('[DOGS Admin] /referrals-audit error:', err);
+    res.status(500).json({ error: 'Failed to load referral audit' });
+  }
+});
+
 module.exports = { publicRouter, adminRouter, computeDailyDogsQuota };

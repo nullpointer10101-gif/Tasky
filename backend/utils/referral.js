@@ -97,7 +97,7 @@ async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
                     `💰 <b>+${dogsReward} DOGS</b> has been added to your floating DOGS Campaign vault.\n\n` +
                     `Open the 🦴 <b>DOGS</b> campaign bubble in Tasky to track & claim automatically!`,
                     { parse_mode: 'HTML' }
-                ).catch(() => {});
+                ).catch(() => { });
             }
             return dogsReward;
         }
@@ -153,12 +153,12 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
                     const u = userRes.rows[0] || {};
                     const name = u.username ? `@${u.username}` : (u.first_name || 'Your referral');
                     const message = `💰 <b>Referral Reward Unlocked!</b>\n\n` +
-                                    `👤 <b>${name}</b> is now active!\n\n` +
-                                    `🎁 <b>You received:</b>\n` +
-                                    `➕ <b>+${rules.reward_per_referral} TASKY</b>\n` +
-                                    `➕ <b>+${rules.spin_reward_per_referral} Spin Wheel Ticket${rules.spin_reward_per_referral > 1 ? 's' : ''}</b>\n\n` +
-                                    `Let's keep the streak going! 🚀`;
-                    try { bot.sendMessage(referred_by, message, { parse_mode: 'HTML' }); } catch (e) {}
+                        `👤 <b>${name}</b> is now active!\n\n` +
+                        `🎁 <b>You received:</b>\n` +
+                        `➕ <b>+${rules.reward_per_referral} TASKY</b>\n` +
+                        `➕ <b>+${rules.spin_reward_per_referral} Spin Wheel Ticket${rules.spin_reward_per_referral > 1 ? 's' : ''}</b>\n\n` +
+                        `Let's keep the streak going! 🚀`;
+                    try { bot.sendMessage(referred_by, message, { parse_mode: 'HTML' }); } catch (e) { }
                 }
             }
         }
