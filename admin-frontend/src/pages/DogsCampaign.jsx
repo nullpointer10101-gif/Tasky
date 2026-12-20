@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, CheckCircle, XCircle, Send, Wallet, Users, Save, ExternalLink, AlertTriangle, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api';
+import RejectWithdrawalModal from '../components/RejectWithdrawalModal';
 
 export default function DogsCampaign() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('pending');
   const [processingId, setProcessingId] = useState(null);
+  const [rejectModalItem, setRejectModalItem] = useState(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [rewardInput, setRewardInput] = useState(100);
@@ -88,13 +90,16 @@ export default function DogsCampaign() {
     }
   };
 
-  const handleReject = async (item) => {
-    const reason = window.prompt('Rejection reason (DOGS will be refunded to user):', 'Suspicious referral activity.');
-    if (reason === null) return;
-    setProcessingId(item.id);
+  const handleRejectConfirm = async ({ reason, refund }) => {
+    if (!rejectModalItem) return;
+    setProcessingId(rejectModalItem.id);
     try {
-      await api.post(`/dogs/withdrawals/${item.id}/reject`, { rejection_reason: reason });
-      toast.success('Withdrawal rejected & DOGS refunded');
+      await api.post(`/dogs/withdrawals/${rejectModalItem.id}/reject`, {
+        rejection_reason: reason || 'Suspicious referral activity.',
+        refund,
+      });
+      toast.success(refund ? 'Withdrawal rejected & DOGS refunded' : 'Withdrawal rejected (no refund issued)');
+      setRejectModalItem(null);
       fetchOverview();
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to reject');
@@ -332,7 +337,7 @@ export default function DogsCampaign() {
                         <CheckCircle size={13} /> Mark Paid
                       </button>
                       <button
-                        onClick={() => handleReject(item)}
+                        onClick={() => setRejectModalItem(item)}
                         disabled={processingId === item.id}
                         className="px-3 py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 font-black text-xs uppercase flex items-center gap-1.5 disabled:opacity-50"
                       >
@@ -346,6 +351,17 @@ export default function DogsCampaign() {
           </div>
         )}
       </div>
+
+      <RejectWithdrawalModal
+        isOpen={!!rejectModalItem}
+        onClose={() => setRejectModalItem(null)}
+        onConfirm={handleRejectConfirm}
+        userName={rejectModalItem?.username ? `@${rejectModalItem.username}` : (rejectModalItem?.first_name || rejectModalItem?.telegram_id)}
+        amount={parseFloat(rejectModalItem?.dogs_amount || 0).toFixed(0)}
+        token="DOGS"
+        defaultReason="Suspicious referral activity."
+        isProcessing={!!processingId}
+      />
     </div>
   );
 }

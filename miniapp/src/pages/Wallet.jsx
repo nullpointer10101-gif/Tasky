@@ -554,139 +554,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
       {activeTab === 'withdraw' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* 1. GRAM CURRENCY CASHOUT CARD */}
-            <Card padding="p-5" className="flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-success-soft border border-success/25 flex items-center justify-center text-success shrink-0">
-                      <Gem size={18} />
-                    </div>
-                    <div>
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-success">
-                        TON Network
-                      </span>
-                      <h3 className="text-base font-bold text-ink leading-tight">GRAM Withdrawal</h3>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] font-medium uppercase text-ink-soft">Available</p>
-                    <p className="font-mono text-base font-bold text-ink tabular-nums">
-                      {parseFloat(gramInfo?.gram_balance || 0).toFixed(4)}{' '}
-                      <span className="text-xs text-ink-soft">GRAM</span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      value={withdrawGramAmount}
-                      onChange={(e) => setWithdrawGramAmount(e.target.value)}
-                      placeholder="Min 0.01 GRAM"
-                      className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setWithdrawGramAmount(String(gramInfo?.gram_balance || 0))}
-                      className="px-3.5 py-2.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-ink text-xs font-mono font-bold transition-colors"
-                    >
-                      MAX
-                    </button>
-                  </div>
-
-                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
-                    <span>Limit: 1 Withdrawal / Day</span>
-                    {gramInfo?.withdrawals_today_count !== undefined && (
-                      <span>Today: {gramInfo.withdrawals_today_count}/1</span>
-                    )}
-                  </div>
-
-                  {suffixOk ? (
-                    <div className="bg-success-soft border border-success/25 rounded-xl p-2.5 flex items-center gap-2">
-                      <ShieldCheck size={15} className="text-success shrink-0" />
-                      <span className="text-xs text-success font-semibold">
-                        Name Suffix Confirmed (| Tasky 🐾)
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="bg-warning-soft border border-warning/25 rounded-xl p-2.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <AlertCircle size={15} className="text-warning shrink-0" />
-                        <span className="text-xs text-warning font-semibold truncate">
-                          Requires | Tasky 🐾 in Telegram Name
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={copySuffix}
-                        className="text-[11px] bg-surface border border-warning/30 text-warning px-2.5 py-1 rounded-lg font-semibold shrink-0"
-                      >
-                        {suffixCopied ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                  )}
-
-                  <Button
-                    variant="emerald"
-                    onClick={handleWithdrawGram}
-                    disabled={
-                      isWithdrawingGram ||
-                      !withdrawGramAmount ||
-                      parseFloat(withdrawGramAmount) < 0.01 ||
-                      gramInfo?.has_reached_daily_limit
-                    }
-                    className="w-full"
-                  >
-                    {isWithdrawingGram ? (
-                      <>
-                        <Loader2 size={15} className="animate-spin" /> Processing...
-                      </>
-                    ) : gramInfo?.has_reached_daily_limit ? (
-                      <>
-                        <Clock size={15} /> Daily Limit Reached (1/1)
-                      </>
-                    ) : (
-                      <>
-                        <ArrowUpRight size={15} /> Withdraw to TON Wallet
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              {gramInfo?.history?.length > 0 && (
-                <div className="border-t border-border pt-3 space-y-1.5">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
-                    Recent GRAM Payouts
-                  </p>
-                  {gramInfo.history.slice(0, 3).map((w) => (
-                    <div
-                      key={w.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-soft border border-border text-xs"
-                    >
-                      <span className="font-mono font-bold text-ink tabular-nums">{w.amount} GRAM</span>
-                      <span
-                        className={`font-semibold capitalize ${
-                          w.status === 'approved'
-                            ? 'text-success'
-                            : w.status === 'rejected'
-                            ? 'text-danger'
-                            : 'text-warning'
-                        }`}
-                      >
-                        {w.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            {/* 2. DOGS CURRENCY CASHOUT CARD (Min 50 DOGS) */}
+            {/* 1. DOGS CURRENCY CASHOUT CARD (Min 100 DOGS) */}
             <Card padding="p-5" className="flex flex-col justify-between gap-4">
               <div>
                 <div className="flex items-start justify-between gap-3 mb-4">
@@ -829,6 +697,138 @@ export default function Wallet({ user, refreshUser, navigate }) {
                           </a>
                         )}
                       </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* 2. GRAM CURRENCY CASHOUT CARD */}
+            <Card padding="p-5" className="flex flex-col justify-between gap-4">
+              <div>
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-success-soft border border-success/25 flex items-center justify-center text-success shrink-0">
+                      <Gem size={18} />
+                    </div>
+                    <div>
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-success">
+                        TON Network
+                      </span>
+                      <h3 className="text-base font-bold text-ink leading-tight">GRAM Withdrawal</h3>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-medium uppercase text-ink-soft">Available</p>
+                    <p className="font-mono text-base font-bold text-ink tabular-nums">
+                      {parseFloat(gramInfo?.gram_balance || 0).toFixed(4)}{' '}
+                      <span className="text-xs text-ink-soft">GRAM</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={withdrawGramAmount}
+                      onChange={(e) => setWithdrawGramAmount(e.target.value)}
+                      placeholder="Min 0.01 GRAM"
+                      className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setWithdrawGramAmount(String(gramInfo?.gram_balance || 0))}
+                      className="px-3.5 py-2.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-ink text-xs font-mono font-bold transition-colors"
+                    >
+                      MAX
+                    </button>
+                  </div>
+
+                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
+                    <span>Limit: 1 Withdrawal / Day</span>
+                    {gramInfo?.withdrawals_today_count !== undefined && (
+                      <span>Today: {gramInfo.withdrawals_today_count}/1</span>
+                    )}
+                  </div>
+
+                  {suffixOk ? (
+                    <div className="bg-success-soft border border-success/25 rounded-xl p-2.5 flex items-center gap-2">
+                      <ShieldCheck size={15} className="text-success shrink-0" />
+                      <span className="text-xs text-success font-semibold">
+                        Name Suffix Confirmed (| Tasky 🐾)
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="bg-warning-soft border border-warning/25 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircle size={15} className="text-warning shrink-0" />
+                        <span className="text-xs text-warning font-semibold truncate">
+                          Requires | Tasky 🐾 in Telegram Name
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={copySuffix}
+                        className="text-[11px] bg-surface border border-warning/30 text-warning px-2.5 py-1 rounded-lg font-semibold shrink-0"
+                      >
+                        {suffixCopied ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  )}
+
+                  <Button
+                    variant="emerald"
+                    onClick={handleWithdrawGram}
+                    disabled={
+                      isWithdrawingGram ||
+                      !withdrawGramAmount ||
+                      parseFloat(withdrawGramAmount) < 0.01 ||
+                      gramInfo?.has_reached_daily_limit
+                    }
+                    className="w-full"
+                  >
+                    {isWithdrawingGram ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" /> Processing...
+                      </>
+                    ) : gramInfo?.has_reached_daily_limit ? (
+                      <>
+                        <Clock size={15} /> Daily Limit Reached (1/1)
+                      </>
+                    ) : (
+                      <>
+                        <ArrowUpRight size={15} /> Withdraw to TON Wallet
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {gramInfo?.history?.length > 0 && (
+                <div className="border-t border-border pt-3 space-y-1.5">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                    Recent GRAM Payouts
+                  </p>
+                  {gramInfo.history.slice(0, 3).map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-soft border border-border text-xs"
+                    >
+                      <span className="font-mono font-bold text-ink tabular-nums">{w.amount} GRAM</span>
+                      <span
+                        className={`font-semibold capitalize ${
+                          w.status === 'approved'
+                            ? 'text-success'
+                            : w.status === 'rejected'
+                            ? 'text-danger'
+                            : 'text-warning'
+                        }`}
+                      >
+                        {w.status}
+                      </span>
                     </div>
                   ))}
                 </div>

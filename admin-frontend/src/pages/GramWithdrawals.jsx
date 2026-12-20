@@ -3,6 +3,7 @@ import { Gem, RefreshCw, CheckCircle, XCircle, Clock, Wallet, User, AlertCircle,
 import api from '../api';
 
 import ApprovePayoutModal from '../components/ApprovePayoutModal';
+import RejectWithdrawalModal from '../components/RejectWithdrawalModal';
 
 function timeSince(dateStr) {
   if (!dateStr) return '—';
@@ -52,12 +53,12 @@ export default function GramWithdrawals() {
     }
   };
 
-  const handleReject = async () => {
+  const handleRejectConfirm = async ({ reason, refund }) => {
     if (!rejectModal) return;
-    const finalReason = rejectReason.trim() || "Kindly add | Tasky 🐾 to your Telegram profile name.";
+    const finalReason = reason || "Kindly add | Tasky 🐾 to your Telegram profile name.";
     setProcessing(rejectModal.id);
     try {
-      await api.post(`/gram-withdrawals/${rejectModal.id}/reject`, { rejection_reason: finalReason });
+      await api.post(`/gram-withdrawals/${rejectModal.id}/reject`, { rejection_reason: finalReason, refund });
       setWithdrawals(prev => prev.map(w => w.id === rejectModal.id ? { ...w, status: 'rejected', rejection_reason: finalReason } : w));
       setRejectModal(null);
       setRejectReason('');
@@ -262,42 +263,16 @@ export default function GramWithdrawals() {
         </div>
       )}
 
-      {/* Reject Modal */}
-      {rejectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#0f0a1e] border border-red-500/30 rounded-2xl p-6 w-full max-w-sm space-y-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={18} className="text-red-400" />
-              <h3 className="text-base font-black text-white">Reject Withdrawal</h3>
-            </div>
-            <p className="text-xs text-white/50">
-              Rejecting will refund <span className="text-red-400 font-black">{parseFloat(rejectModal.amount).toFixed(4)} GRAM</span> back to user's in-app balance.
-            </p>
-            <textarea
-              value={rejectReason}
-              onChange={e => setRejectReason(e.target.value)}
-              placeholder="Rejection reason (optional)..."
-              rows={3}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white text-xs font-bold placeholder-white/20 focus:outline-none focus:border-red-500/40 resize-none"
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={() => { setRejectModal(null); setRejectReason(''); }}
-                className="flex-1 py-2.5 rounded-xl bg-white/5 text-white/50 text-xs font-black hover:bg-white/10 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleReject}
-                disabled={processing === rejectModal.id}
-                className="flex-1 py-2.5 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-black hover:bg-red-500/30 transition-colors disabled:opacity-50"
-              >
-                Confirm Reject
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <RejectWithdrawalModal
+        isOpen={!!rejectModal}
+        onClose={() => { setRejectModal(null); setRejectReason(''); }}
+        onConfirm={handleRejectConfirm}
+        userName={rejectModal?.username ? `@${rejectModal.username}` : (rejectModal?.first_name || rejectModal?.telegram_id)}
+        amount={parseFloat(rejectModal?.amount || 0).toFixed(4)}
+        token="GRAM"
+        defaultReason="Kindly add | Tasky 🐾 to your Telegram profile name."
+        isProcessing={!!processing}
+      />
 
       <ApprovePayoutModal
         isOpen={!!approveModalItem}

@@ -4,6 +4,7 @@ import api from '../api';
 import toast from 'react-hot-toast';
 
 import ApprovePayoutModal from '../components/ApprovePayoutModal';
+import RejectWithdrawalModal from '../components/RejectWithdrawalModal';
 
 export default function Withdrawals() {
   const [withdrawals, setWithdrawals] = useState([]);
@@ -16,6 +17,7 @@ export default function Withdrawals() {
   const [fraudFilter, setFraudFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [approveModalItem, setApproveModalItem] = useState(null);
+  const [rejectModalItem, setRejectModalItem] = useState(null);
 
   useEffect(() => {
     fetchWithdrawals(true);
@@ -48,23 +50,33 @@ export default function Withdrawals() {
   };
 
   const handleReview = async (id, action, targetWithdrawal = null) => {
-    let reason = '';
     if (action === 'reject') {
-      reason = prompt('Enter rejection reason (User will be refunded):');
-      if (reason === null) return;
-    } else if (action === 'approve') {
+      setRejectModalItem(targetWithdrawal);
+      return;
+    }
+    if (action === 'approve') {
       setApproveModalItem(targetWithdrawal);
       return;
     }
+  };
 
+  const handleRejectConfirm = async ({ reason, refund }) => {
+    if (!rejectModalItem) return;
+    const id = rejectModalItem.withdrawal_id;
     setProcessingId(id);
     try {
-      await api.post('/withdrawals/review', { withdrawal_id: id, action, rejection_reason: reason });
-      toast.success("Withdrawal " + action + "d successfully");
+      await api.post('/withdrawals/review', {
+        withdrawal_id: id,
+        action: 'reject',
+        rejection_reason: reason,
+        refund,
+      });
+      toast.success(refund ? 'Withdrawal rejected & TASKY refunded' : 'Withdrawal rejected (no refund issued)');
       setWithdrawals(withdrawals.filter(w => w.withdrawal_id !== id));
+      setRejectModalItem(null);
       fetchHistory();
     } catch (e) {
-      toast.error(e.response?.data?.error || "Failed to " + action + " withdrawal");
+      toast.error(e.response?.data?.error || 'Failed to reject withdrawal');
     } finally {
       setProcessingId(null);
     }
@@ -273,10 +285,10 @@ export default function Withdrawals() {
 
                 <div className="flex gap-3 w-full md:w-48 border-t md:border-t-0 md:border-l border-border/50 pt-5 md:pt-0 md:pl-6">
                   <button
-                    onClick={() => handleReview(w.withdrawal_id, 'reject')}
+                    onClick={() => handleReview(w.withdrawal_id, 'reject', w)}
                     disabled={processingId === w.withdrawal_id}
                     className="flex-1 py-3 rounded-xl border border-rose-500/20 text-rose-400 font-bold text-sm hover:bg-rose-500/10 hover:border-rose-500/30 transition-colors flex items-center justify-center disabled:opacity-50"
-                    title="Reject and Refund"
+                    title="Reject Withdrawal"
                   >
                     <XCircle size={18} />
                   </button>
@@ -346,6 +358,17 @@ export default function Withdrawals() {
           </div>
         )
       )}
+
+      <RejectWithdrawalModal
+        isOpen={!!rejectModalItem}
+        onClose={() => setRejectModalItem(null)}
+        onConfirm={handleRejectConfirm}
+        userName={rejectModalItem?.username ? `@${rejectModalItem.username}` : (rejectModalItem?.first_name || 'User')}
+        amount={Number(rejectModalItem?.tasky_amount || 0).toLocaleString()}
+        token="TASKY"
+        defaultReason="Did not meet withdrawal requirements."
+        isProcessing={!!processingId}
+      />
 
       <ApprovePayoutModal
         isOpen={!!approveModalItem}

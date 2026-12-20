@@ -994,7 +994,8 @@ router.get('/withdrawals/history', async (req, res) => {
 });
 
 router.post('/withdrawals/review', async (req, res) => {
-  const { withdrawal_id, action, rejection_reason, tx_hash } = req.body;
+  const { withdrawal_id, action, rejection_reason, tx_hash, refund } = req.body;
+  const shouldRefund = refund !== false;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1027,8 +1028,10 @@ router.post('/withdrawals/review', async (req, res) => {
       }).catch(e => console.error('[PayoutProof] Swap payout error:', e.message));
     } else if (action === 'reject') {
       await client.query(`UPDATE swaps SET status = 'rejected', rejection_reason = $2, processed_at = NOW() WHERE id = $1`, [withdrawal_id, rejection_reason]);
-      // Refund the user's TASKY balance since it was rejected
-      await client.query(`UPDATE users SET balance = balance + $1 WHERE telegram_id = $2`, [tasky_amount, telegram_id]);
+      // Refund the user's TASKY balance only if refund was requested
+      if (shouldRefund) {
+        await client.query(`UPDATE users SET balance = balance + $1 WHERE telegram_id = $2`, [tasky_amount, telegram_id]);
+      }
     } else {
       throw new Error('Invalid action');
     }
@@ -3028,7 +3031,8 @@ router.post('/gram-withdrawals/:id/approve', async (req, res) => {
 // POST /api/admin/gram-withdrawals/:id/reject
 router.post('/gram-withdrawals/:id/reject', async (req, res) => {
   const { id } = req.params;
-  const { rejection_reason } = req.body;
+  const { rejection_reason, refund } = req.body;
+  const shouldRefund = refund !== false;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -3045,23 +3049,24 @@ router.post('/gram-withdrawals/:id/reject', async (req, res) => {
       `UPDATE gram_withdrawals SET status = 'rejected', rejection_reason = $2, processed_at = NOW() WHERE id = $1`,
       [id, rejection_reason || 'Rejected by admin']
     );
-    // Refund gram_balance
-    await client.query(
-      `UPDATE users SET gram_balance = COALESCE(gram_balance, 0) + $1 WHERE telegram_id = $2`,
-      [w.amount, w.telegram_id]
-    );
+    if (shouldRefund) {
+      await client.query(
+        `UPDATE users SET gram_balance = COALESCE(gram_balance, 0) + $1 WHERE telegram_id = $2`,
+        [w.amount, w.telegram_id]
+      );
+    }
     await client.query('COMMIT');
     // Notify user
     if (bot && bot.sendMessage) {
       try {
         bot.sendMessage(
           w.telegram_id,
-          `❌ <b>GRAM Withdrawal Rejected</b>\n\nYour withdrawal of <b>${w.amount} GRAM</b> was rejected.\n<b>Reason:</b> ${rejection_reason || 'Did not meet requirements'}\n\nYour GRAM balance has been refunded. 💎`,
+          `❌ <b>GRAM Withdrawal Rejected</b>\n\nYour withdrawal of <b>${w.amount} GRAM</b> was rejected.\n<b>Reason:</b> ${rejection_reason || 'Did not meet requirements'}\n\n${shouldRefund ? 'Your GRAM balance has been refunded. 💎' : 'No refund issued due to rule violation.'}`,
           { parse_mode: 'HTML' }
         );
       } catch (e) {}
     }
-    res.json({ success: true });
+    res.json({ success: true, refunded: shouldRefund });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error rejecting gram withdrawal:', err);

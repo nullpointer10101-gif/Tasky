@@ -513,6 +513,7 @@ adminRouter.post('/withdrawals/:id/approve', async (req, res) => {
 adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
   const { id } = req.params;
   const reason = (req.body?.rejection_reason || 'Withdrawal rejected by admin.').trim();
+  const shouldRefund = req.body?.refund !== false;
   const client = await pool.connect();
 
   try {
@@ -532,10 +533,12 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
       `UPDATE dogs_withdrawals SET status = 'rejected', rejection_reason = $1, processed_at = NOW() WHERE id = $2`,
       [reason, id]
     );
-    await client.query(
-      `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
-      [w.dogs_amount, w.telegram_id]
-    );
+    if (shouldRefund) {
+      await client.query(
+        `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
+        [w.dogs_amount, w.telegram_id]
+      );
+    }
 
     await client.query('COMMIT');
 
@@ -543,13 +546,13 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
       bot.sendMessage(
         w.telegram_id,
         `❌ <b>DOGS Withdrawal Rejected</b>\n\n` +
-        `Your withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected and refunded to your DOGS balance.\n` +
+        `Your withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected${shouldRefund ? ' and refunded to your DOGS balance' : ' (no refund issued)'}.\n` +
         `<b>Reason:</b> ${reason}`,
         { parse_mode: 'HTML' }
       ).catch(() => {});
     }
 
-    res.json({ success: true });
+    res.json({ success: true, refunded: shouldRefund });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('[DOGS Admin] reject error:', err);

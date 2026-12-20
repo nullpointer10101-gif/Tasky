@@ -128,7 +128,7 @@ export default function DailyCheckin({ user, refreshUser }) {
               </span>
             </div>
             <p className="text-[11px] text-ink-soft mt-0.5">
-              Continuous check-in unlocks 50 DOGS withdrawal by Day 5
+              Continuous check-in boosts your DOGS toward 100 DOGS withdrawal
             </p>
           </div>
         </div>

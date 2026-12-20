@@ -412,7 +412,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
           <span className="inline-flex items-center gap-2">
             <ShieldCheck size={15} className="text-success shrink-0" />
             <span>
-              Plan claims credit your <strong className="text-ink">DOGS Balance</strong> (use Wallet Auto-Payout from 50 DOGS).
+              Plan claims credit your <strong className="text-ink">DOGS Balance</strong> (use Wallet Auto-Payout from 100 DOGS).
             </span>
           </span>
           <span className="font-mono text-[10.5px] font-semibold text-warning bg-warning-soft px-2.5 py-1 rounded-full">
