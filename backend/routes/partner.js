@@ -2,8 +2,13 @@ const express = require('express');
 const router = express.Router();
 const https = require('https');
 const { pool } = require('../db');
-
-const ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const {
+  ADMIN_WALLET,
+  expandHashVariants,
+  getActionHashes,
+  getAllUsedTxHashes,
+  parseIncomingTonDeposit,
+} = require('../utils/tonDepositMatcher');
 
 // Helper to fetch recent TON API events for Admin Wallet
 function fetchTonEvents(limit = 30) {
@@ -78,7 +83,7 @@ router.post('/create', async (req, res) => {
 });
 
 // Helper function to activate campaign & insert into tasks table
-async function activateCampaign(campaign, client) {
+async function activateCampaign(campaign, client, txHash = null) {
   const isChannelOrBot = campaign.promotion_type === 'channel' || campaign.promotion_type === 'bot';
   const verificationType = isChannelOrBot ? 'auto_telegram' : 'timer_10s';
   const icon = campaign.promotion_type === 'channel' ? 'Send' : (campaign.promotion_type === 'bot' ? 'Bot' : 'Globe');
@@ -104,9 +109,9 @@ async function activateCampaign(campaign, client) {
   // Update campaign status
   await client.query(
     `UPDATE partner_promotions 
-     SET status = 'active', created_task_id = $1 
+     SET status = 'active', created_task_id = $1, tx_hash = COALESCE(tx_hash, $3)
      WHERE id = $2`,
-    [taskId, campaign.id]
+    [taskId, campaign.id, txHash]
   );
 
   return taskId;
@@ -213,27 +218,42 @@ router.post('/verify-onchain', async (req, res) => {
     }
 
     const targetMemo = campaign.memo.trim().toUpperCase();
+    const minAccepted = Math.max(0.01, parseFloat(campaign.price_gram || 0) - 0.005);
+    const usedHashes = await getAllUsedTxHashes(pool);
 
-    // Scan recent events from TON API
-    const events = await fetchTonEvents(40);
-    let foundTransfer = false;
+    // Scan recent events from TON API with strict amount, recipient & replay checks
+    const events = await fetchTonEvents(50);
+    let matchedEventId = null;
 
     for (const ev of events) {
+      if (ev.in_progress || ev.is_scam) continue;
+      const eventId = String(ev.event_id || '').trim();
+      if (!eventId || expandHashVariants(eventId).some(v => usedHashes.has(v))) continue;
+
       for (const action of (ev.actions || [])) {
-        if (action.type === 'TonTransfer') {
-          const comment = (action.TonTransfer?.comment || '').trim().toUpperCase();
-          if (comment === targetMemo || comment.includes(targetMemo)) {
-            foundTransfer = true;
-            break;
-          }
+        const actionHashes = getActionHashes(ev, action);
+        if (actionHashes.some(v => usedHashes.has(v))) continue;
+
+        const parsed = parseIncomingTonDeposit(action);
+        if (!parsed || parsed.depositedGram < minAccepted) continue;
+
+        const comment = (parsed.comment || '').trim().toUpperCase();
+        if (comment && comment.includes(targetMemo)) {
+          matchedEventId = eventId;
+          break;
         }
       }
-      if (foundTransfer) break;
+      if (matchedEventId) break;
     }
 
-    if (foundTransfer) {
+    if (matchedEventId) {
       await client.query('BEGIN');
-      const taskId = await activateCampaign(campaign, client);
+      const locked = await client.query('SELECT status FROM partner_promotions WHERE id = $1 FOR UPDATE', [campaign.id]);
+      if (locked.rows[0]?.status === 'active') {
+        await client.query('ROLLBACK');
+        return res.json({ success: true, status: 'active', message: 'Campaign is already active and live!' });
+      }
+      const taskId = await activateCampaign(campaign, client, matchedEventId);
       await client.query('COMMIT');
 
       return res.json({
@@ -246,7 +266,7 @@ router.post('/verify-onchain', async (req, res) => {
       return res.json({
         success: false,
         status: 'pending_payment',
-        message: 'Payment not detected yet. Please ensure you sent TON/GRAM to the admin wallet with the exact memo code.'
+        message: 'Payment not detected yet. Please ensure you sent the full TON/GRAM amount to the admin wallet with the exact memo code.'
       });
     }
   } catch (err) {

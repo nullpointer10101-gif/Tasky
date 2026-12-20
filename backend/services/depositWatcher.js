@@ -12,7 +12,11 @@ const {
   ADMIN_WALLET_RAW,
   getAddressVariants,
   extractStrictMemoTelegramId,
-  parseIncomingTonDeposit
+  parseIncomingTonDeposit,
+  isReservedAppMemo,
+  expandHashVariants,
+  getActionHashes,
+  getAllUsedTxHashes,
 } = require('../utils/tonDepositMatcher');
 
 function sendAdminBroadcast(message, extraOpts = {}) {
@@ -60,24 +64,25 @@ async function processIncomingDeposits() {
     const events = await fetchTonApiEvents(50);
     if (!events || events.length === 0) return { credited: 0 };
 
-    // 1. Fetch all already credited transaction hashes
-    const existingRes = await pool.query('SELECT tx_hash FROM gram_deposits');
-    const creditedHashes = new Set(existingRes.rows.map(r => r.tx_hash));
+    // 1. Fetch ALL already-used transaction hashes across all payment features
+    const creditedHashes = await getAllUsedTxHashes(pool);
 
     let creditedCount = 0;
 
     for (const ev of events) {
-      if (ev.in_progress) continue;
+      if (ev.in_progress || ev.is_scam) continue;
       const eventId = ev.event_id;
-      if (creditedHashes.has(eventId)) continue;
+      if (!eventId || expandHashVariants(eventId).some(v => creditedHashes.has(v))) continue;
 
       for (const action of (ev.actions || [])) {
+        const actionHashes = getActionHashes(ev, action);
+        if (actionHashes.some(v => creditedHashes.has(v))) continue;
+
         const parsed = parseIncomingTonDeposit(action);
         if (!parsed) continue;
 
         const { depositedGram, comment, senderRaw } = parsed;
-        const isReservedAppMemo = /^(DPLAN_|PROMO_)/i.test(comment || '');
-        if (isReservedAppMemo) continue;
+        if (isReservedAppMemo(comment)) continue;
 
         // Try to extract Telegram ID strictly from explicit Tasky deposit memo
         let targetTelegramId = extractStrictMemoTelegramId(comment);

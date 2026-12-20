@@ -95,6 +95,85 @@ function parseIncomingTonDeposit(action) {
   };
 }
 
+function isReservedAppMemo(comment) {
+  if (!comment || typeof comment !== 'string') return false;
+  return /^(DPLAN_|PROMO_)/i.test(comment.trim());
+}
+
+function expandHashVariants(cleanHash) {
+  if (!cleanHash || typeof cleanHash !== 'string') return [];
+  const trimmed = cleanHash.trim();
+  if (!trimmed) return [];
+  const variants = new Set([trimmed.toLowerCase()]);
+  if (/^[A-Za-z0-9+/_-]{43,44}={0,2}$/.test(trimmed)) {
+    try {
+      const b64 = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+      const hex = Buffer.from(b64, 'base64').toString('hex').toLowerCase();
+      if (hex.length === 64) variants.add(hex);
+    } catch {}
+  }
+  if (/^[0-9a-f]{64}$/i.test(trimmed)) {
+    try {
+      variants.add(Buffer.from(trimmed, 'hex').toString('base64').toLowerCase());
+    } catch {}
+  }
+  return Array.from(variants);
+}
+
+function getActionHashes(ev, action) {
+  const hashes = new Set();
+  const push = (val) => {
+    if (!val) return;
+    for (const v of expandHashVariants(String(val))) hashes.add(v);
+  };
+  push(ev?.event_id);
+  push(ev?.ext_msg_hash);
+  if (Array.isArray(action?.base_transactions)) {
+    for (const h of action.base_transactions) push(h);
+  }
+  return Array.from(hashes);
+}
+
+/**
+ * Loads ALL already-used on-chain TX hash variants across every payment feature
+ * (gram_deposits, dogs_plan_invoices, user_dogs_plans, partner_promotions)
+ * so one blockchain payment can NEVER be reused across different features.
+ */
+async function getAllUsedTxHashes(db) {
+  const queries = [
+    'SELECT tx_hash FROM gram_deposits WHERE tx_hash IS NOT NULL',
+    'SELECT tx_hash FROM dogs_plan_invoices WHERE tx_hash IS NOT NULL',
+    'SELECT tx_hash FROM user_dogs_plans WHERE tx_hash IS NOT NULL',
+    'SELECT tx_hash FROM partner_promotions WHERE tx_hash IS NOT NULL',
+  ];
+  const results = await Promise.allSettled(queries.map((q) => db.query(q)));
+  const used = new Set();
+  for (const r of results) {
+    if (r.status === 'fulfilled' && Array.isArray(r.value?.rows)) {
+      for (const row of r.value.rows) {
+        for (const v of expandHashVariants(String(row.tx_hash || ''))) {
+          used.add(v);
+        }
+      }
+    }
+  }
+  return used;
+}
+
+async function isSenderOwnedByOtherUser(db, tidStr, senderRaw) {
+  if (!senderRaw) return false;
+  const variants = getAddressVariants(senderRaw).map((v) => v.toLowerCase());
+  const ownerCheck = await db.query(
+    `SELECT telegram_id FROM users
+     WHERE telegram_id::text <> $1
+       AND (LOWER(COALESCE(wallet_address, '')) = ANY($2::text[])
+         OR LOWER(COALESCE(gram_wallet_address, '')) = ANY($2::text[]))
+     LIMIT 1`,
+    [String(tidStr), variants]
+  );
+  return ownerCheck.rows.length > 0;
+}
+
 module.exports = {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
@@ -102,5 +181,10 @@ module.exports = {
   normalizeTonAddress,
   getAddressVariants,
   extractStrictMemoTelegramId,
-  parseIncomingTonDeposit
+  parseIncomingTonDeposit,
+  isReservedAppMemo,
+  expandHashVariants,
+  getActionHashes,
+  getAllUsedTxHashes,
+  isSenderOwnedByOtherUser,
 };

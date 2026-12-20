@@ -520,6 +520,8 @@ const initDB = async () => {
       CREATE INDEX IF NOT EXISTS idx_partner_promotions_telegram_id ON partner_promotions(telegram_id);
       CREATE INDEX IF NOT EXISTS idx_partner_promotions_memo ON partner_promotions(memo);
       CREATE INDEX IF NOT EXISTS idx_partner_promotions_status ON partner_promotions(status);
+      ALTER TABLE partner_promotions ADD COLUMN IF NOT EXISTS tx_hash TEXT;
+      CREATE UNIQUE INDEX IF NOT EXISTS uniq_partner_promo_tx_hash ON partner_promotions (LOWER(tx_hash)) WHERE tx_hash IS NOT NULL;
 
       UPDATE tasks SET 
         title = 'Support Tasky Name Suffix 🐾',

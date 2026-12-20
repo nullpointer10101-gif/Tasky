@@ -8,6 +8,10 @@ const {
   ADMIN_WALLET,
   ADMIN_WALLET_RAW,
   normalizeTonAddress,
+  expandHashVariants,
+  getActionHashes,
+  getAllUsedTxHashes,
+  isSenderOwnedByOtherUser,
 } = require('../utils/tonDepositMatcher');
 
 const GRAM_JETTON_MASTER_RAW = normalizeTonAddress('EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O');
@@ -45,43 +49,6 @@ function extractCleanTxHash(rawInput) {
   }
   val = val.split('?')[0].split('#')[0].trim();
   return val || null;
-}
-
-function expandHashVariants(cleanHash) {
-  if (!cleanHash) return [];
-  const variants = new Set([cleanHash.toLowerCase()]);
-  // Convert 44-char base64/base64url hash to 64-char hex (Toncenter/Tonkeeper often copy base64)
-  if (/^[A-Za-z0-9+/_-]{43,44}={0,2}$/.test(cleanHash)) {
-    try {
-      const b64 = cleanHash.replace(/-/g, '+').replace(/_/g, '/');
-      const hex = Buffer.from(b64, 'base64').toString('hex').toLowerCase();
-      if (hex.length === 64) variants.add(hex);
-    } catch {}
-  }
-  // Convert 64-char hex to base64
-  if (/^[0-9a-f]{64}$/i.test(cleanHash)) {
-    try {
-      const b64 = Buffer.from(cleanHash, 'hex').toString('base64').toLowerCase();
-      variants.add(b64);
-    } catch {}
-  }
-  return Array.from(variants);
-}
-
-function getActionHashes(ev, action) {
-  const hashes = new Set();
-  const push = (val) => {
-    if (!val) return;
-    for (const v of expandHashVariants(String(val).trim())) {
-      hashes.add(v);
-    }
-  };
-  push(ev?.event_id);
-  push(ev?.ext_msg_hash);
-  if (Array.isArray(action?.base_transactions)) {
-    for (const h of action.base_transactions) push(h);
-  }
-  return Array.from(hashes);
 }
 
 const DOGS_PLANS_CATALOG = {
@@ -244,10 +211,11 @@ function parseIncomingWalletPlanPayment(action, minAmount = 0.195) {
     const senderRaw = normalizeTonAddress(jt.sender?.address || jt.sender?.user_friendly);
     if (!ADMIN_WALLET_RAW || recipientRaw !== ADMIN_WALLET_RAW) return null;
 
+    if (jt.jetton?.is_scam || jt.jetton?.verification === 'blacklist') return null;
     const symbol = String(jt.jetton?.symbol || '').toUpperCase();
     const jettonRaw = normalizeTonAddress(jt.jetton?.address);
     const isGramJetton = symbol === 'GRAM' || (GRAM_JETTON_MASTER_RAW && jettonRaw === GRAM_JETTON_MASTER_RAW);
-    if (symbol && !isGramJetton) return null;
+    if (!isGramJetton) return null;
 
     const decimals = Number.isFinite(Number(jt.jetton?.decimals)) ? Number(jt.jetton.decimals) : 9;
     let amount = 0;
@@ -683,24 +651,17 @@ async function processPendingPlanPayments(events = []) {
   if (!Array.isArray(events) || events.length === 0) return 0;
 
   try {
-    const [pendingRes, usedDepRes, usedPlanInvRes, usedPlansRes] = await Promise.all([
+    const [pendingRes, usedHashes] = await Promise.all([
       pool.query(
         `SELECT i.*, u.username, u.first_name
          FROM dogs_plan_invoices i
          LEFT JOIN users u ON u.telegram_id::text = i.telegram_id::text
          WHERE i.status = 'pending_payment'`
       ),
-      pool.query('SELECT tx_hash FROM gram_deposits WHERE tx_hash IS NOT NULL'),
-      pool.query('SELECT tx_hash FROM dogs_plan_invoices WHERE tx_hash IS NOT NULL'),
-      pool.query('SELECT tx_hash FROM user_dogs_plans WHERE tx_hash IS NOT NULL'),
+      getAllUsedTxHashes(pool),
     ]);
 
     if (pendingRes.rows.length === 0) return 0;
-
-    const usedHashes = new Set();
-    for (const r of [...usedDepRes.rows, ...usedPlanInvRes.rows, ...usedPlansRes.rows]) {
-      for (const v of expandHashVariants(String(r.tx_hash || ''))) usedHashes.add(v);
-    }
 
     let activated = 0;
     for (const invoice of pendingRes.rows) {
@@ -774,12 +735,10 @@ router.post('/verify-payment', async (req, res) => {
           `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' ORDER BY created_at DESC LIMIT 1`,
           [tidStr]
         );
-    const [invRes, userRes, usedDepRes, usedPlanInvRes, usedPlansRes] = await Promise.all([
+    const [invRes, userRes, usedHashes] = await Promise.all([
       invQuery,
       pool.query('SELECT telegram_id, username, first_name, wallet_address, gram_wallet_address, is_banned FROM users WHERE telegram_id::text = $1', [tidStr]),
-      pool.query('SELECT tx_hash FROM gram_deposits WHERE tx_hash IS NOT NULL'),
-      pool.query('SELECT tx_hash FROM dogs_plan_invoices WHERE tx_hash IS NOT NULL'),
-      pool.query('SELECT tx_hash FROM user_dogs_plans WHERE tx_hash IS NOT NULL'),
+      getAllUsedTxHashes(pool),
     ]);
 
     if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
@@ -811,12 +770,6 @@ router.post('/verify-payment', async (req, res) => {
     }
 
     const cleanTxVariants = cleanTxHash ? expandHashVariants(cleanTxHash) : [];
-    const usedHashes = new Set();
-    for (const r of [...usedDepRes.rows, ...usedPlanInvRes.rows, ...usedPlansRes.rows]) {
-      for (const v of expandHashVariants(String(r.tx_hash || ''))) {
-        usedHashes.add(v);
-      }
-    }
 
     if (cleanTxVariants.some((v) => usedHashes.has(v))) {
       return res.status(400).json({ error: 'This transaction hash has already been used.' });
@@ -829,6 +782,7 @@ router.post('/verify-payment', async (req, res) => {
 
     const targetMemo = String(invoice.memo || '').trim().toUpperCase();
     const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
+    const maxUnmemoedAccepted = Math.max(0.5, parseFloat(invoice.price_gram || 0.2) * 2.5);
     const invoiceCreatedMs = invoice.created_at ? new Date(invoice.created_at).getTime() : 0;
 
     let events = await fetchTonEvents(50);
@@ -873,27 +827,18 @@ router.post('/verify-payment', async (req, res) => {
         const isAfterInvoice = !invoiceCreatedMs || evTimeMs >= invoiceCreatedMs - 120000;
         const isHashMatch =
           !belongsToOtherPurpose &&
+          !parsed.isSelfTransfer &&
+          parsed.amount <= maxUnmemoedAccepted &&
           isAfterInvoice &&
           cleanTxVariants.length > 0 &&
           cleanTxVariants.some((v) => actionHashes.includes(v));
-        const isWalletFallback =
-          !parsed.comment &&
-          !parsed.isSelfTransfer &&
-          isAfterInvoice &&
-          Boolean(parsed.senderRaw) &&
-          userWalletRaws.includes(parsed.senderRaw);
 
-        if (isMemoMatch || isHashMatch || isWalletFallback) {
-          // Extra anti-steal guard for no-memo transfers from external wallets: ensure sender isn't another user's registered wallet
-          if (!isMemoMatch && !parsed.isSelfTransfer && parsed.senderRaw) {
-            const ownerCheck = await pool.query(
-              `SELECT telegram_id FROM users
-               WHERE telegram_id::text <> $1
-                 AND (LOWER(COALESCE(wallet_address, '')) = $2 OR LOWER(COALESCE(gram_wallet_address, '')) = $2)
-               LIMIT 1`,
-              [tidStr, parsed.senderRaw]
-            );
-            if (ownerCheck.rows.length > 0) {
+        if (isMemoMatch || isHashMatch) {
+          if (!isMemoMatch && parsed.senderRaw) {
+            if (userWalletRaws.length > 0 && !userWalletRaws.includes(parsed.senderRaw)) {
+              continue;
+            }
+            if (await isSenderOwnedByOtherUser(pool, tidStr, parsed.senderRaw)) {
               continue;
             }
           }

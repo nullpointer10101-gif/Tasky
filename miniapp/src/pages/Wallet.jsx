@@ -410,24 +410,27 @@ export default function Wallet({ user, refreshUser, navigate }) {
   };
 
   const handleCheckDepositStatus = async () => {
-    if (isCheckingDeposit) return;
+    if (isCheckingDeposit || !user?.telegram_id) return;
     setIsCheckingDeposit(true);
     try {
-      if (user?.telegram_id) {
-        await autoVerifyDeposit(user.telegram_id).catch(() => null);
-      }
+      const { data, error } = await autoVerifyDeposit(user.telegram_id, '', 'swap_verify', 4.9);
       const freshUser = await refreshUser();
-      const hasVerified = Number(freshUser?.gram_balance || 0) >= 5 || Boolean(freshUser?.has_verified_swaps);
-      if (hasVerified) {
+      const verifiedNow = Boolean(data?.success) && Number(freshUser?.gram_balance || 0) >= 5;
+      const alreadyEligible = !error && (Number(freshUser?.gram_balance || 0) >= 5 || Boolean(freshUser?.has_verified_swaps));
+
+      if (verifiedNow || alreadyEligible) {
         triggerConfetti();
         showToast('Verification Confirmed! Lifetime Unlimited Swaps Unlocked!', 'success');
         setShowSwapVerificationModal(false);
       } else {
-        showToast('Deposit not detected yet. TON network confirmations take 15–45s.', 'info');
+        showToast(
+          error || '5 GRAM deposit not detected on TON blockchain yet. Send 5 GRAM with your VERIFY_ memo first.',
+          'info'
+        );
       }
     } catch (e) {
       console.error('Failed to check deposit status:', e);
-      showToast('Could not check status right now. Please try again.', 'error');
+      showToast('Could not verify deposit right now. Please try again.', 'error');
     } finally {
       setIsCheckingDeposit(false);
     }

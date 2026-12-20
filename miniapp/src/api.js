@@ -183,7 +183,11 @@ export const getNftMarketplace = withMock(
 export const buyNft = withMock({ success: true, message: 'Purchased successfully' }, (telegram_id, nft_id) => () => api.post('/api/nft/buy', { telegram_id, nft_id }))
 export const getMyNftCards = withMock({ success: true, cards: [] }, (telegram_id) => () => api.get(`/api/nft/my-cards?telegram_id=${telegram_id}`))
 export const claimNftYield = withMock({ success: true, message: 'Claimed successfully' }, (telegram_id, instance_id) => () => api.post('/api/nft/claim-yield', { telegram_id, instance_id }))
-export const autoVerifyDeposit = withMock({ success: true, message: 'Deposit verified' }, (telegram_id, tx_hash) => () => api.post('/api/nft/deposit/auto-verify', { telegram_id, tx_hash }))
+export const autoVerifyDeposit = withMock(
+  { success: true, message: 'Deposit verified' },
+  (telegram_id, tx_hash = '', purpose = 'general', min_amount = undefined) => () =>
+    api.post('/api/nft/deposit/auto-verify', { telegram_id, tx_hash, purpose, min_amount })
+)
 
 export const getMySubmissions = withMock(mockData.getMySubmissions, (id) => () => api.get(`/api/tasks/my-submissions/${id}`))
 export const getWithdrawalSettings = withMock(mockData.getWithdrawalSettings, () => () => api.get('/api/withdrawal/settings'))

@@ -8,7 +8,12 @@ const {
   ADMIN_WALLET_RAW,
   normalizeTonAddress,
   extractStrictMemoTelegramId,
-  parseIncomingTonDeposit
+  parseIncomingTonDeposit,
+  isReservedAppMemo,
+  expandHashVariants,
+  getActionHashes,
+  getAllUsedTxHashes,
+  isSenderOwnedByOtherUser,
 } = require('../utils/tonDepositMatcher');
 
 function sendAdminBroadcast(message, extraOpts = {}) {
@@ -411,11 +416,15 @@ router.post('/claim-yield', async (req, res) => {
  * Automatic TON Blockchain deposit verifier - Zero Admin Required!
  */
 router.post('/deposit/auto-verify', async (req, res) => {
-  const { telegram_id, tx_hash } = req.body;
+  const { telegram_id, tx_hash, purpose, min_amount } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
-  const cleanTxHash = tx_hash ? tx_hash.trim().replace(/^['"]+|['"]+$/g, '') : null;
-  const userMemo = `TASKY_${telegram_id}`;
+  const cleanTxHash = tx_hash ? String(tx_hash).trim().replace(/^['"]+|['"]+$/g, '') : null;
+  const minRequiredGram = Number.isFinite(Number(min_amount))
+    ? Number(min_amount)
+    : purpose === 'swap_verify'
+      ? 4.9
+      : 0;
 
   try {
     // 0. Fetch User Context for Wallet Matching (normalized raw TON addresses, excluding ADMIN_WALLET)
@@ -425,12 +434,12 @@ router.post('/deposit/auto-verify', async (req, res) => {
       .map(normalizeTonAddress)
       .filter(addr => addr && addr !== ADMIN_WALLET_RAW);
 
-    // 1. Fetch all already-credited tx hashes to avoid matching credited events
-    const existingRes = await pool.query('SELECT tx_hash FROM gram_deposits');
-    const creditedHashes = new Set(existingRes.rows.map(r => r.tx_hash));
+    // 1. Fetch ALL already-used tx hashes across every payment feature (prevents cross-feature replay)
+    const creditedHashes = await getAllUsedTxHashes(pool);
+    const cleanVariants = cleanTxHash ? expandHashVariants(cleanTxHash) : [];
 
-    if (cleanTxHash && creditedHashes.has(cleanTxHash)) {
-      return res.status(400).json({ error: 'This transaction hash has already been credited to your balance!' });
+    if (cleanVariants.some(v => creditedHashes.has(v))) {
+      return res.status(400).json({ error: 'This transaction hash has already been used!' });
     }
 
     // 2. Query TON API for recent events on Admin Wallet (Events API decodes comments reliably)
@@ -448,36 +457,53 @@ router.post('/deposit/auto-verify', async (req, res) => {
           let totalDepositedGram = 0;
 
           for (const ev of events) {
-            if (ev.in_progress) continue;
+            if (ev.in_progress || ev.is_scam) continue;
             const eventId = ev.event_id;
-            if (creditedHashes.has(eventId)) continue;
+            const eventVariants = expandHashVariants(eventId);
+            if (!eventId || eventVariants.some(v => creditedHashes.has(v))) continue;
 
             for (const action of (ev.actions || [])) {
+              const actionHashes = getActionHashes(ev, action);
+              if (actionHashes.some(v => creditedHashes.has(v))) continue;
+
               const parsed = parseIncomingTonDeposit(action);
               if (!parsed) continue;
 
               const { depositedGram, comment, senderRaw } = parsed;
+              // Strictly ignore DPLAN_ and PROMO_ payments so they can never credit gram_balance
+              if (isReservedAppMemo(comment)) continue;
+
               const memoTid = extractStrictMemoTelegramId(comment);
               const tidStr = String(telegram_id);
 
-              // Strict matching: explicit memo match, exact bound sender wallet match (when no conflicting memo),
-              // or explicit tx_hash match (when no conflicting memo for another user)
               const isMemoMatch = memoTid === tidStr;
-              const isWalletMatch = !memoTid && senderRaw && userWalletRaws.includes(senderRaw);
-              const isHashMatch = Boolean(cleanTxHash) && eventId.toLowerCase() === cleanTxHash.toLowerCase() && (!memoTid || memoTid === tidStr);
+              const isWalletMatch = !memoTid && !comment && senderRaw && userWalletRaws.includes(senderRaw);
+              const isHashMatch =
+                cleanVariants.length > 0 &&
+                cleanVariants.some(v => actionHashes.includes(v)) &&
+                (!memoTid || memoTid === tidStr) &&
+                (!comment || memoTid === tidStr);
 
               if (isMemoMatch || isWalletMatch || isHashMatch) {
+                if (!isMemoMatch && senderRaw && (await isSenderOwnedByOtherUser(pool, tidStr, senderRaw))) {
+                  continue;
+                }
+                if (minRequiredGram > 0 && depositedGram < minRequiredGram && !isMemoMatch) {
+                  continue;
+                }
                 matchedEvents.push({ eventId, depositedGram });
                 totalDepositedGram += depositedGram;
-                creditedHashes.add(eventId);
+                for (const h of actionHashes) creditedHashes.add(h);
                 break;
               }
             }
           }
 
-          if (matchedEvents.length === 0 || totalDepositedGram <= 0) {
+          if (matchedEvents.length === 0 || totalDepositedGram <= 0 || (minRequiredGram > 0 && totalDepositedGram < minRequiredGram)) {
             return res.status(404).json({
-              error: `No deposit found. Please make sure you included your memo comment in the transfer.`
+              error: purpose === 'swap_verify'
+                ? '5 GRAM verification deposit not detected on TON blockchain yet. Send 5 GRAM with your VERIFY_ memo first.'
+                : 'No deposit found. Please make sure you included your memo comment in the transfer.'
             });
           }
 
