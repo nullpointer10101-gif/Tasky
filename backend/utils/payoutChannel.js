@@ -282,7 +282,7 @@ ${explorerLink ? `🔗 <a href="${explorerLink}"><b>View Transaction on Tonviewe
     // 5. Build Inline Keyboard (Uses official startapp link that works across all Telegram clients)
     const inline_keyboard = [
       [
-        { text: isNftPayout ? '⚡ Claim NFT Miner Now 💎' : '🚀 Open Tasky & Earn', url: 'https://t.me/TaskyAppbot?start=open' }
+        { text: '🚀 Open Tasky & Earn 🦴', url: 'https://t.me/TaskyAppbot?start=open' }
       ]
     ];
 

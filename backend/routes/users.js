@@ -224,25 +224,8 @@ router.post('/register', async (req, res) => {
             await client.query('INSERT INTO referrals (referrer_telegram_id, referred_telegram_id) VALUES ($1, $2)', [referred_by, telegram_id]);
             await client.query('UPDATE users SET total_referrals = total_referrals + 1 WHERE telegram_id::text = $1', [String(referred_by)]);
             
-            // notify referrer
-            if (bot && bot.sendMessage) {
-                try {
-                    const name = username ? `@${username}` : (first_name || 'Someone');
-                    const message = `🎉 <b>New Referral Joined!</b>\n\n` +
-                                    `👤 <b>${name}</b> has joined Tasky using your link!\n\n` +
-                                    `⚡️ <i>To unlock your rewards (+300 TASKY & +1 Spin), remind them to complete their first withdrawal (Gram Claim/Withdrawal)!</i>\n\n` +
-                    bot.sendMessage(referred_by, message, { 
-                        parse_mode: 'HTML',
-                        reply_markup: {
-                            inline_keyboard: [
-                                [{ text: '🎁 Open Tasky Mini App 🚀', web_app: { url: 'https://tasky-v3.vercel.app' } }]
-                            ]
-                        }
-                    });
-                } catch (e) {
-                    console.error('Failed to notify referrer', e);
-                }
-            }
+            const { sendNewReferralJoinedNotice } = require('../utils/referral');
+            sendNewReferralJoinedNotice(referred_by, { username, first_name }).catch(() => {});
         }
         
         await client.query('COMMIT');

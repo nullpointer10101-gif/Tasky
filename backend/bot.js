@@ -123,16 +123,10 @@ const handleStartCommand = async (msg, rawParam) => {
                         await client.query('INSERT INTO referrals (referrer_telegram_id, referred_telegram_id) VALUES ($1, $2)', [referred_by, chatId]);
                         await client.query('UPDATE users SET total_referrals = total_referrals + 1 WHERE telegram_id = $1', [referred_by]);
                         
-                        // Notify referrer
-                        const name = msg.from.username ? `@${msg.from.username}` : (msg.from.first_name || 'Someone');
-                        const refMsg = `🎉 <b>New Referral Joined!</b>\n\n👤 <b>${name}</b> has joined Tasky using your link!\n\n⚡️ <i>To unlock your rewards (+300 TASKY & +1 Spin), remind them to complete their first withdrawal (Gram Claim/Withdrawal)!</i>\n\n🔗 Keep sharing your link to earn more!`;
-                        bot.sendMessage(referred_by, refMsg, {
-                            parse_mode: 'HTML',
-                            reply_markup: {
-                                inline_keyboard: [
-                                    [{ text: '🎁 Open Tasky Mini App 🚀', web_app: { url: 'https://tasky-v3.vercel.app' } }]
-                                ]
-                            }
+                        const { sendNewReferralJoinedNotice } = require('./utils/referral');
+                        sendNewReferralJoinedNotice(referred_by, {
+                            username: msg.from.username,
+                            first_name: msg.from.first_name
                         }).catch(() => {});
                     }
                 }

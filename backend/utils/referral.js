@@ -1,5 +1,43 @@
 const bot = require('../bot');
 
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+/**
+ * Notifies the referrer with an accurate, upbeat message when a new friend joins via their invite link.
+ */
+async function sendNewReferralJoinedNotice(referrerTelegramId, referredUser = {}) {
+    if (!referrerTelegramId || !bot || bot.isDummy || typeof bot.sendMessage !== 'function') return;
+    try {
+        const rawName = referredUser.username
+            ? `@${referredUser.username}`
+            : (referredUser.first_name || 'A new friend');
+        const safeName = escapeHtml(rawName);
+        const message =
+            `🦴 <b>NEW FRIEND JOINED YOUR SQUAD!</b>\n\n` +
+            `👤 <b>Invited:</b> ${safeName}\n\n` +
+            `🔥 <b>Remind them to complete 3 quick tasks to unlock:</b>\n` +
+            `• <b>+100 DOGS 🦴</b> instant to your DOGS balance\n` +
+            `• <b>+1 Valid Ref 👑</b> toward the <b>Free 500 DOGS/day Plan</b> (1,500 DOGS)\n\n` +
+            `⚡ Invite 10 active friends to activate the Free Starter Plan!`;
+
+        await bot.sendMessage(String(referrerTelegramId), message, {
+            parse_mode: 'HTML',
+            reply_markup: {
+                inline_keyboard: [
+                    [{ text: '🦴 Track Squad & DOGS Plans', web_app: { url: 'https://tasky-v3.vercel.app' } }]
+                ]
+            }
+        });
+    } catch (err) {
+        console.warn('[Referral] Failed to notify referrer on join:', err.message);
+    }
+}
+
 /**
  * Credits +100 DOGS (per dogs_campaign settings) to the referrer once
  * the referred user completes at least 3 approved tasks — no ad-watch verification needed.
@@ -129,4 +167,4 @@ async function checkReferralValidity(client, telegram_id, referred_by) {
     }
 }
 
-module.exports = { checkReferralValidity, creditDogsReferralOnTaskComplete };
+module.exports = { checkReferralValidity, creditDogsReferralOnTaskComplete, sendNewReferralJoinedNotice };
