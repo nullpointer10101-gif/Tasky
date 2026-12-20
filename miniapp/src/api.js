@@ -10,10 +10,34 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+// Resolve and cache Telegram WebApp initData from SDK, hash/query, or sessionStorage
+export function getTelegramInitData() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const sdkData = window.Telegram?.WebApp?.initData;
+    if (sdkData) {
+      try { sessionStorage.setItem('tasky_tg_init_data', sdkData); } catch {}
+      return sdkData;
+    }
+    const hashRaw = window.location.hash ? window.location.hash.replace(/^#/, '') : '';
+    const hashParams = new URLSearchParams(hashRaw);
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const urlInit = hashParams.get('tgWebAppData') || searchParams.get('tgWebAppData');
+    if (urlInit) {
+      try { sessionStorage.setItem('tasky_tg_init_data', urlInit); } catch {}
+      return urlInit;
+    }
+    const cached = sessionStorage.getItem('tasky_tg_init_data');
+    if (cached) return cached;
+  } catch {}
+  return '';
+}
+
 // Attach Telegram WebApp initData header to all outgoing requests for HMAC authentication
 api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
-    config.headers['x-telegram-init-data'] = window.Telegram.WebApp.initData;
+  const initData = getTelegramInitData();
+  if (initData) {
+    config.headers['x-telegram-init-data'] = initData;
   }
   return config;
 });
@@ -514,5 +538,11 @@ export const verifyDogsPlanPayment = withMock(
 export const claimDogsPlanReward = withMock(
   { success: true, claimed_dogs: 500, message: '+500 DOGS added to your DOGS balance!' },
   (telegram_id, plan_id) => () => api.post(`/api/dogs/plans/${plan_id}/claim`, { telegram_id })
+)
+
+// --- PROMO BOUNTY REDEEM ---
+export const redeemPromoCode = withMock(
+  { success: true, reward_dogs: 50, reward_amount: 0, reward_gram: 0, message: 'Successfully redeemed 50 DOGS 🦴!' },
+  (telegram_id, code) => () => api.post('/api/promo/redeem', { telegram_id, code })
 )
 

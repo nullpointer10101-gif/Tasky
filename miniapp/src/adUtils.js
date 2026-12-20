@@ -566,6 +566,9 @@ export async function showGigaPubDirect(providerName = 'gigapub') {
  * No 3rd fallback.
  */
 export async function showRewardedAd() {
+  if (typeof window !== 'undefined' && window.location.search.includes('mock=true')) {
+    return { success: true, network: 'mock' };
+  }
   console.log('[AdManager] 🎯 Executing Ad Chain (1st Adexium -> 2nd Mini Ads)...');
   return await showAdexiumAd(true);
 }

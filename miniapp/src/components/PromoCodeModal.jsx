@@ -4,7 +4,7 @@ import { Gift, X, Sparkles, Loader2, ArrowUpRight, ExternalLink } from 'lucide-r
 import { useToast } from '../App';
 import triggerConfetti from '../confetti';
 import { showRewardedAd } from '../adUtils';
-import { BACKEND_URL } from '../api';
+import { redeemPromoCode } from '../api';
 
 export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user }) {
   const [code, setCode] = useState('');
@@ -27,15 +27,10 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
         return;
       }
 
-      const res = await fetch(`${BACKEND_URL}/api/promo/redeem`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ telegram_id: user?.telegram_id || '123456', code: cleanCode }),
-      });
+      const resolvedTid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '123456';
+      const { data, error } = await redeemPromoCode(resolvedTid, cleanCode);
 
-      const data = await res.json();
-
-      if (data.success) {
+      if (data?.success) {
         const fallbackMsg =
           Number(data.reward_dogs || 0) > 0
             ? `Redeemed +${data.reward_dogs} DOGS 🦴!`
@@ -51,7 +46,7 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
         }
         setTimeout(() => onClose(), 1500);
       } else {
-        showToast(data.error || 'Failed to redeem code', 'error');
+        showToast(error || data?.error || 'Failed to redeem code', 'error');
         try {
           window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error');
         } catch {}

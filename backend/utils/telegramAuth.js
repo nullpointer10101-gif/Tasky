@@ -1,19 +1,27 @@
 const crypto = require('crypto');
 
-const BOT_TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
-const INTERNAL_BOT_SECRET = BOT_TOKEN
-  ? crypto.createHmac('sha256', BOT_TOKEN).update('tasky-internal-bot').digest('hex')
+const BOT_TOKENS = Array.from(new Set(
+  [
+    process.env.TELEGRAM_BOT_TOKEN,
+    process.env.BOT_TOKEN,
+    process.env.TG_BOT_TOKEN,
+  ].filter(t => t && t !== 'your_bot_token_here' && t.trim() !== '')
+));
+const PRIMARY_TOKEN = BOT_TOKENS[0] || '';
+const INTERNAL_BOT_SECRET = PRIMARY_TOKEN
+  ? crypto.createHmac('sha256', PRIMARY_TOKEN).update('tasky-internal-bot').digest('hex')
   : 'dev-internal-secret';
 
 /**
  * Verifies Telegram WebApp initData HMAC-SHA256 signature and extracts the parsed user object.
+ * Checks all configured bot tokens so env var precedence cannot break verification.
  * Returns { valid: true, user } or { valid: false, reason }.
  */
 function verifyTelegramInitData(initData) {
   if (!initData || typeof initData !== 'string') {
     return { valid: false, reason: 'missing_init_data' };
   }
-  if (!BOT_TOKEN) {
+  if (BOT_TOKENS.length === 0) {
     return { valid: false, reason: 'missing_bot_token' };
   }
   try {
@@ -28,13 +36,18 @@ function verifyTelegramInitData(initData) {
     entries.sort();
     const dataCheckString = entries.join('\n');
 
-    const secretKey = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
-    const calculatedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-
-    if (calculatedHash.length !== hash.length) {
-      return { valid: false, reason: 'invalid_signature' };
+    let isMatch = false;
+    for (const token of BOT_TOKENS) {
+      const secretKey = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
+      const calculatedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+      if (
+        calculatedHash.length === hash.length &&
+        crypto.timingSafeEqual(Buffer.from(calculatedHash, 'hex'), Buffer.from(hash, 'hex'))
+      ) {
+        isMatch = true;
+        break;
+      }
     }
-    const isMatch = crypto.timingSafeEqual(Buffer.from(calculatedHash, 'hex'), Buffer.from(hash, 'hex'));
     if (!isMatch) {
       return { valid: false, reason: 'invalid_signature' };
     }
@@ -57,10 +70,10 @@ function verifyTelegramInitData(initData) {
 
 /**
  * Enforces signed Telegram WebApp initData + matching user.id on protected endpoints.
- * Skips enforcement only when BOT_TOKEN is unconfigured (local dev without bot token).
+ * Skips enforcement only when no bot token is configured (local dev).
  */
 function requireTelegramWebApp(req, res, claimedTelegramId) {
-  if (!BOT_TOKEN) return { ok: true, user: null };
+  if (BOT_TOKENS.length === 0) return { ok: true, user: null };
 
   const internalSecret = req.headers['x-internal-bot-secret'];
   if (internalSecret && internalSecret === INTERNAL_BOT_SECRET) {
