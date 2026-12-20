@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle2,
@@ -9,9 +9,10 @@ import {
   RefreshCw,
   MessageCircle,
   Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { useToast } from '../App';
-import { verifyChannels } from '../api';
+import { getChannelStatus, verifyChannels } from '../api';
 import triggerConfetti from '../confetti';
 
 const CHANNELS = [
@@ -60,6 +61,18 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
     }
   });
 
+  // Live membership map from Telegram Bot API: { [channelId]: boolean | null }
+  const [liveStatus, setLiveStatus] = useState(() => {
+    const initial = {};
+    const preMissing = Array.isArray(user?.missing_channels) ? user.missing_channels : null;
+    if (preMissing) {
+      for (const ch of CHANNELS) {
+        initial[ch.id] = !preMissing.includes(ch.id);
+      }
+    }
+    return initial;
+  });
+  const [checkingLive, setCheckingLive] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -70,6 +83,45 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
       // ignore storage errors
     }
   }, [clickedChannels, storageKey]);
+
+  const fetchLiveMembership = useCallback(async () => {
+    if (!telegramId) return;
+    setCheckingLive(true);
+    try {
+      const { data } = await getChannelStatus(telegramId);
+      if (data) {
+        const errKeys = Array.isArray(data.api_error_keys) ? data.api_error_keys : [];
+        const nextStatus = {};
+        for (const ch of CHANNELS) {
+          if (data[ch.id] === true) {
+            nextStatus[ch.id] = true;
+          } else if (!errKeys.includes(ch.id) && data[ch.id] === false) {
+            nextStatus[ch.id] = false;
+          }
+        }
+        setLiveStatus(nextStatus);
+      }
+    } catch {
+      // silent fallback
+    } finally {
+      setCheckingLive(false);
+    }
+  }, [telegramId]);
+
+  useEffect(() => {
+    fetchLiveMembership();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchLiveMembership();
+      }
+    };
+    window.addEventListener('focus', fetchLiveMembership);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', fetchLiveMembership);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [fetchLiveMembership]);
 
   const handleOpenChannel = (channel) => {
     setErrorMsg('');
@@ -87,8 +139,14 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
     }
   };
 
-  const allClicked = CHANNELS.every((c) => clickedChannels.includes(c.id));
-  const completedCount = CHANNELS.filter((c) => clickedChannels.includes(c.id)).length;
+  // A channel counts as ready if Telegram confirms membership OR the user opened it (API fallback)
+  const isChannelJoinedLive = (id) => liveStatus[id] === true;
+  const isChannelMissingLive = (id) => liveStatus[id] === false;
+
+  const joinedCount = CHANNELS.filter(
+    (c) => isChannelJoinedLive(c.id) || (liveStatus[c.id] === undefined && clickedChannels.includes(c.id))
+  ).length;
+  const allReady = CHANNELS.every((c) => isChannelJoinedLive(c.id) || clickedChannels.includes(c.id));
 
   const handleVerify = async () => {
     if (!telegramId) {
@@ -107,10 +165,21 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
       }
 
       if (error || !data?.success) {
+        if (data?.status) {
+          setLiveStatus({
+            tasky_official: Boolean(data.status.tasky_official),
+            community: Boolean(data.status.community),
+            tasky_payouts: Boolean(data.status.tasky_payouts),
+            alphadrop: Boolean(data.status.alphadrop),
+          });
+        }
+        if (Array.isArray(data?.missing) && data.missing.length > 0) {
+          setClickedChannels((prev) => prev.filter((id) => !data.missing.includes(id)));
+        }
         const msg =
           error ||
           data?.error ||
-          'Could not verify membership in all 4 channels yet. Please ensure you joined each channel.';
+          'Please join the highlighted channel(s) below before verifying.';
         setErrorMsg(msg);
         try {
           window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error');
@@ -138,6 +207,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
                 balance: data.new_balance !== undefined ? data.new_balance : prev.balance,
                 has_verified_channels: true,
                 channels_v3_verified: true,
+                missing_channels: [],
               }
             : prev
         );
@@ -164,13 +234,13 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
         <div className="h-1 w-full bg-surface-soft">
           <div
             className="h-full bg-brand transition-all duration-300"
-            style={{ width: `${(completedCount / CHANNELS.length) * 100}%` }}
+            style={{ width: `${(joinedCount / CHANNELS.length) * 100}%` }}
           />
         </div>
 
         <div className="p-6">
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 mb-5">
+          <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
                 <ShieldCheck size={22} />
@@ -178,23 +248,33 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-soft text-brand-ink">
-                    {isReturningUser ? 'One-Time Check' : 'Onboarding Gate'}
+                    {isReturningUser ? 'Membership Check' : 'Onboarding Gate'}
                   </span>
                   <span className="text-[11px] font-mono tabular-nums text-ink-faint">
-                    {completedCount}/{CHANNELS.length}
+                    {joinedCount}/{CHANNELS.length}
                   </span>
                 </div>
                 <h1 className="font-display text-lg font-bold tracking-tight text-ink mt-1">
-                  Join Official Channels
+                  Official Channels Check
                 </h1>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={fetchLiveMembership}
+              disabled={checkingLive}
+              title="Refresh Membership Status"
+              className="p-2 rounded-xl bg-surface-soft border border-border text-ink-soft hover:text-ink hover:bg-surface-hover transition-colors shrink-0"
+            >
+              <RefreshCw size={15} className={checkingLive ? 'animate-spin text-brand-ink' : ''} />
+            </button>
           </div>
 
           <p className="text-xs text-ink-soft leading-relaxed mb-5">
             {isReturningUser ? (
               <>
-                One-time confirmation: make sure you&apos;ve joined all 4 official Tasky channels (Main, Community, Payouts &amp; AlphaDrop) to keep your account active and receive daily drops.
+                Already-joined channels are marked green below. Join any channel highlighted in amber/red and tap verify to continue.
               </>
             ) : (
               <>
@@ -207,49 +287,93 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
           {/* Channels List */}
           <div className="space-y-2.5 mb-5">
             {CHANNELS.map((ch, idx) => {
+              const joinedLive = isChannelJoinedLive(ch.id);
+              const missingLive = isChannelMissingLive(ch.id);
               const isClicked = clickedChannels.includes(ch.id);
+
+              let cardClasses =
+                'bg-surface-soft border-border hover:border-border-strong hover:bg-surface-hover';
+              let badgeEl = (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-brand text-white">
+                  Join <ExternalLink size={12} />
+                </span>
+              );
+
+              if (joinedLive) {
+                cardClasses = 'bg-success-soft/60 border-success/35 hover:bg-success-soft';
+                badgeEl = (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-success-soft text-success border border-success/25">
+                    Joined ✓
+                  </span>
+                );
+              } else if (missingLive) {
+                cardClasses = isClicked
+                  ? 'bg-warning-soft/50 border-warning/40 hover:bg-warning-soft/70'
+                  : 'bg-danger-soft/50 border-danger/35 hover:bg-danger-soft/70';
+                badgeEl = (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 ${
+                      isClicked
+                        ? 'bg-warning text-black'
+                        : 'bg-danger text-white'
+                    }`}
+                  >
+                    {isClicked ? 'Recheck' : 'Join Now'} <ExternalLink size={12} />
+                  </span>
+                );
+              } else if (isClicked) {
+                cardClasses = 'bg-brand-soft/40 border-brand/30 hover:bg-brand-soft/60';
+                badgeEl = (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 bg-brand-soft text-brand-ink border border-brand/25">
+                    Opened <ExternalLink size={12} />
+                  </span>
+                );
+              }
+
               return (
                 <button
                   key={ch.id}
                   type="button"
                   onClick={() => handleOpenChannel(ch)}
-                  className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all active:scale-[0.99] ${
-                    isClicked
-                      ? 'bg-success-soft/60 border-success/35 hover:bg-success-soft'
-                      : 'bg-surface-soft border-border hover:border-border-strong hover:bg-surface-hover'
-                  }`}
+                  className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all active:scale-[0.99] ${cardClasses}`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
-                        isClicked
+                        joinedLive
                           ? 'bg-success/15 text-success'
+                          : missingLive && !isClicked
+                          ? 'bg-danger/15 text-danger'
                           : 'bg-surface border border-border text-ink-soft'
                       }`}
                     >
-                      {isClicked ? <CheckCircle2 size={16} /> : `0${idx + 1}`}
+                      {joinedLive ? (
+                        <CheckCircle2 size={16} />
+                      ) : missingLive && !isClicked ? (
+                        <AlertCircle size={16} />
+                      ) : (
+                        `0${idx + 1}`
+                      )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-semibold text-ink truncate">{ch.name}</span>
                         <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface border border-border text-ink-faint">
                           {ch.tag}
                         </span>
                       </div>
-                      <p className="text-xs font-mono text-ink-faint truncate">{ch.handle}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <p className="text-xs font-mono text-ink-faint truncate">{ch.handle}</p>
+                        {missingLive && !isClicked && (
+                          <span className="text-[10px] font-semibold text-danger">
+                            Not Joined
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 ${
-                      isClicked
-                        ? 'bg-success-soft text-success border border-success/25'
-                        : 'bg-brand text-white'
-                    }`}
-                  >
-                    {isClicked ? 'Joined' : 'Join'}
-                    <ExternalLink size={12} />
-                  </span>
+                  {badgeEl}
                 </button>
               );
             })}
@@ -272,9 +396,9 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
           <button
             type="button"
             onClick={handleVerify}
-            disabled={!allClicked || verifying}
+            disabled={!allReady || verifying}
             className={`w-full py-3.5 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
-              allClicked && !verifying
+              allReady && !verifying
                 ? 'bg-brand hover:opacity-95 text-white shadow-sm active:scale-[0.99]'
                 : 'bg-surface-soft border border-border text-ink-faint cursor-not-allowed'
             }`}
@@ -282,9 +406,9 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
             {verifying ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                Checking Membership...
+                Verifying Membership...
               </>
-            ) : allClicked ? (
+            ) : allReady ? (
               <>
                 <Sparkles size={16} />
                 {isReturningUser ? 'Verify All 4 Channels & Continue' : 'Verify & Claim +200 TASKY'}
@@ -293,7 +417,7 @@ export default function ChannelVerification({ user, setUser, refreshUser, tgUser
             ) : (
               <>
                 <RefreshCw size={15} />
-                Open all 4 channels ({completedCount}/4)
+                Join missing channels ({joinedCount}/4)
               </>
             )}
           </button>

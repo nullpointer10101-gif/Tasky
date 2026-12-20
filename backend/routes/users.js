@@ -94,6 +94,47 @@ const checkTelegramMembership = async (channelKeyOrHandle, telegramId) => {
     return { joined: false, apiError: true };
 };
 
+const checkAllFourChannels = async (telegramId, timeoutMs = null) => {
+    const orderedTargets = [
+        { key: 'tasky_official', handle: '@Tasky_Official' },
+        { key: 'community', handle: '@TaskyOfficialCommunity' },
+        { key: 'tasky_payouts', handle: '@TaskyPayouts' },
+        { key: 'alphadrop', handle: '@AlphaDropDaily' }
+    ];
+
+    const checkPromise = Promise.all(
+        orderedTargets.map(async (t) => {
+            const res = await checkTelegramMembership(t.key, telegramId);
+            return { ...t, ...res };
+        })
+    );
+
+    let details;
+    if (timeoutMs && timeoutMs > 0) {
+        details = await Promise.race([
+            checkPromise,
+            new Promise((resolve) =>
+                setTimeout(() => resolve(orderedTargets.map((t) => ({ ...t, joined: false, apiError: true }))), timeoutMs)
+            )
+        ]);
+    } else {
+        details = await checkPromise;
+    }
+
+    const status = {};
+    for (const d of details) {
+        status[d.key] = Boolean(d.joined);
+    }
+
+    return {
+        status,
+        details,
+        definitiveMissing: details.filter((d) => !d.apiError && !d.joined),
+        allJoined: details.every((d) => d.joined),
+        apiErrors: details.filter((d) => d.apiError).length
+    };
+};
+
 router.post('/register', async (req, res) => {
     const { telegram_id, username, first_name, ref } = req.body;
     if (!telegram_id) return res.status(400).json({ error: 'telegram_id required' });
@@ -119,6 +160,31 @@ router.post('/register', async (req, res) => {
                 if (upRes.rows.length > 0) existingUser = upRes.rows[0];
             }
             await client.query('COMMIT');
+
+            // Periodic live membership check (every 6h) if user was previously verified:
+            // Only flips channels_v3_verified = FALSE if Telegram definitively confirms user left/kicked.
+            if (existingUser.channels_v3_verified && BOT_TOKEN) {
+                const lastCheckMs = existingUser.last_channel_check_at ? new Date(existingUser.last_channel_check_at).getTime() : 0;
+                if (!lastCheckMs || (Date.now() - lastCheckMs) > 6 * 60 * 60 * 1000) {
+                    try {
+                        const liveCheck = await checkAllFourChannels(String(telegram_id), 2500);
+                        if (liveCheck.definitiveMissing.length > 0) {
+                            await pool.query(
+                                'UPDATE users SET channels_v3_verified = FALSE, last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                                [String(telegram_id)]
+                            );
+                            existingUser.channels_v3_verified = false;
+                            existingUser.missing_channels = liveCheck.definitiveMissing.map((m) => m.key);
+                        } else if (liveCheck.apiErrors === 0) {
+                            await pool.query(
+                                'UPDATE users SET last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                                [String(telegram_id)]
+                            );
+                        }
+                    } catch (_) {}
+                }
+            }
+
             const adminIds = process.env.ADMIN_TELEGRAM_ID ? process.env.ADMIN_TELEGRAM_ID.split(',').map(id => id.trim()) : [];
             adminIds.push('8823265955');
             existingUser.is_admin = adminIds.includes(existingUser.telegram_id.toString());
@@ -525,36 +591,17 @@ router.get('/channel-status', async (req, res) => {
     const telegram_id = String(rawId);
 
     try {
-        const userRes = await pool.query('SELECT has_verified_channels, channels_v3_verified FROM users WHERE telegram_id::text = $1', [telegram_id]);
-        const alreadyVerified = userRes.rows[0]?.channels_v3_verified === true;
-
-        // If already verified on v3 gate, skip Telegram API calls entirely (saves quota + avoids false negatives)
-        if (alreadyVerified) {
-            return res.json({
-                tasky_official: true,
-                tasky_payouts: true,
-                alphadrop: true,
-                community: true,
-                all_joined: true
-            });
-        }
-
-        const [r1, r2, r3, r4] = await Promise.all([
-            checkTelegramMembership('tasky_official', telegram_id),
-            checkTelegramMembership('tasky_payouts', telegram_id),
-            checkTelegramMembership('alphadrop', telegram_id),
-            checkTelegramMembership('community', telegram_id)
-        ]);
-
-        const allJoined = r1.joined && r2.joined && r3.joined && r4.joined;
+        const liveCheck = await checkAllFourChannels(telegram_id);
 
         res.json({
-            tasky_official: r1.joined,
-            tasky_payouts: r2.joined,
-            alphadrop: r3.joined,
-            community: r4.joined,
-            all_joined: allJoined,
-            api_errors: [r1.apiError, r2.apiError, r3.apiError, r4.apiError].filter(Boolean).length
+            tasky_official: liveCheck.status.tasky_official,
+            tasky_payouts: liveCheck.status.tasky_payouts,
+            alphadrop: liveCheck.status.alphadrop,
+            community: liveCheck.status.community,
+            all_joined: liveCheck.allJoined,
+            definitive_missing: liveCheck.definitiveMissing.map((m) => m.key),
+            api_error_keys: liveCheck.details.filter((d) => d.apiError).map((d) => d.key),
+            api_errors: liveCheck.apiErrors
         });
     } catch (error) {
         console.error('Error in /channel-status:', error);
@@ -573,38 +620,24 @@ router.post('/verify-channels', async (req, res) => {
         if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
 
         const existingUser = userRes.rows[0];
+        let liveStatus = {
+            tasky_official: true,
+            community: true,
+            tasky_payouts: true,
+            alphadrop: true
+        };
 
-        // Already verified on v3 gate — skip re-checking Telegram, confirm immediately
-        if (existingUser.channels_v3_verified) {
-            return res.json({ 
-                success: true, 
-                user: existingUser,
-                new_balance: parseFloat(existingUser.balance || 0),
-                reward_granted: false
-            });
-        }
-
-        // Check membership across all 4 official channels; only block if Telegram definitively reports NOT a member
-        // (apiError=true falls back gracefully so users are never falsely locked out by Telegram API timeouts or admin perms)
+        // Check live membership across all 4 official channels;
+        // block specifically if Telegram definitively confirms user has not joined or left any channel.
         if (BOT_TOKEN) {
-            const [rOfficial, rCommunity, rPayouts, rAlpha] = await Promise.all([
-                checkTelegramMembership('tasky_official', telegram_id),
-                checkTelegramMembership('community', telegram_id),
-                checkTelegramMembership('tasky_payouts', telegram_id),
-                checkTelegramMembership('alphadrop', telegram_id)
-            ]);
+            const liveCheck = await checkAllFourChannels(telegram_id);
+            liveStatus = liveCheck.status;
 
-            const definitiveMissing = [
-                { key: 'tasky_official', handle: '@Tasky_Official', res: rOfficial },
-                { key: 'community', handle: '@TaskyOfficialCommunity', res: rCommunity },
-                { key: 'tasky_payouts', handle: '@TaskyPayouts', res: rPayouts },
-                { key: 'alphadrop', handle: '@AlphaDropDaily', res: rAlpha }
-            ].filter(item => !item.res.apiError && !item.res.joined);
-
-            if (definitiveMissing.length > 0) {
+            if (liveCheck.definitiveMissing.length > 0) {
                 return res.status(400).json({
-                    error: `Please join ${definitiveMissing.map(m => m.handle).join(', ')} before verifying.`,
-                    missing: definitiveMissing.map(m => m.key)
+                    error: `You need to join ${liveCheck.definitiveMissing.map(m => m.handle).join(', ')} before verifying.`,
+                    missing: liveCheck.definitiveMissing.map(m => m.key),
+                    status: liveStatus
                 });
             }
         }
@@ -616,7 +649,7 @@ router.post('/verify-channels', async (req, res) => {
             await client.query('BEGIN');
             const updateRes = await client.query(`
                 UPDATE users 
-                SET balance = balance + $2, has_verified_channels = TRUE, channels_v3_verified = TRUE 
+                SET balance = balance + $2, has_verified_channels = TRUE, channels_v3_verified = TRUE, last_channel_check_at = NOW()
                 WHERE telegram_id::text = $1 
                 RETURNING *
             `, [telegram_id, shouldGrantReward ? 200 : 0]);
@@ -626,6 +659,7 @@ router.post('/verify-channels', async (req, res) => {
             res.json({ 
                 success: true, 
                 user: updatedUser,
+                status: liveStatus,
                 new_balance: parseFloat(updatedUser.balance),
                 reward_granted: shouldGrantReward,
                 message: shouldGrantReward

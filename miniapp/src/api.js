@@ -62,7 +62,7 @@ const wrap = async (fn, maxRetries = 2) => {
         continue;
       }
       const error = err.response?.data?.error || err.message || 'Something went wrong';
-      return { data: null, error };
+      return { data: err.response?.data || null, error };
     }
   }
 }
@@ -357,7 +357,7 @@ export const verifyChannels = withMock(
         return { data: err.response.data, error: null };
       }
       const error = err.response?.data?.error || err.message || 'Something went wrong';
-      return { data: null, error };
+      return { data: err.response?.data || null, error };
     }
   }
 )

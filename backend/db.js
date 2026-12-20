@@ -531,6 +531,7 @@ const initDB = async () => {
       -- DOGS REFERRAL CAMPAIGN
       ALTER TABLE users ADD COLUMN IF NOT EXISTS dogs_balance NUMERIC(18, 4) DEFAULT 0.0000;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS channels_v3_verified BOOLEAN DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS last_channel_check_at TIMESTAMPTZ;
 
       CREATE TABLE IF NOT EXISTS dogs_referral_rewards (
         id SERIAL PRIMARY KEY,
