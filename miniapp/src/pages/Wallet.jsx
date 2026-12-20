@@ -193,7 +193,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
     if (dogsInfo?.has_pending_withdrawal) {
       return showToast('You already have a DOGS withdrawal in progress.', 'info');
     }
-    const dogsDailyLimit = Number(dogsInfo?.daily_withdrawal_limit ?? 2);
+    const dogsDailyLimit = Number(dogsInfo?.daily_withdrawal_limit ?? 1);
     const dogsDailyUsed = Number(dogsInfo?.daily_withdrawals_used ?? 0);
     if (dogsInfo?.has_reached_daily_limit || dogsDailyUsed >= dogsDailyLimit) {
       return showToast(`Daily limit reached (${dogsDailyUsed}/${dogsDailyLimit}). You can withdraw DOGS up to ${dogsDailyLimit} times every 24 hours.`, 'error');
@@ -617,7 +617,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     <span>
                       Min: {minDogs} DOGS · Daily Limit:{' '}
                       <strong className={dogsInfo?.has_reached_daily_limit ? 'text-danger' : 'text-ink'}>
-                        {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 2)}
+                        {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
                       </strong>
                     </span>
                     <span className="text-success font-semibold">Auto On-Chain TX</span>
@@ -677,8 +677,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
                         <Clock size={14} />
                         {dogsCooldownStr
-                          ? `Next Withdraw in ${dogsCooldownStr} (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)})`
-                          : `Daily Limit Reached (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)} Today)`}
+                          ? `Next Withdraw in ${dogsCooldownStr} (${Number(dogsInfo?.daily_withdrawals_used ?? 1)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 1)})`
+                          : `Daily Limit Reached (${Number(dogsInfo?.daily_withdrawals_used ?? 1)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 1)} Today)`}
                       </span>
                     ) : Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ? (
                       <>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api';
 import toast from 'react-hot-toast';
-import { Search, Ban, CheckCircle, User, Zap, Users as UsersIcon, Coins, History, X, Wallet, MessageSquare, RefreshCw, ChevronRight, ArrowUpRight, ArrowDownRight, Gem } from 'lucide-react';
+import { Search, Ban, CheckCircle, ShieldCheck, User, Zap, Users as UsersIcon, Coins, History, X, Wallet, MessageSquare, RefreshCw, ChevronRight, ArrowUpRight, ArrowDownRight, Gem } from 'lucide-react';
 
 export default function Users() {
   const [users, setUsers] = useState([]);
@@ -129,6 +129,53 @@ export default function Users() {
       }
     } catch (error) {
       toast.error('Failed to update GRAM balance');
+    }
+  };
+
+  const handleEditDogsBalance = async (user, action = 'add') => {
+    let promptText = `How much DOGS to ADD for ${user.username || user.telegram_id}?`;
+    if (action === 'deduct') promptText = `How much DOGS to DEDUCT from ${user.username || user.telegram_id}?`;
+    if (action === 'set') promptText = `Set exact DOGS balance for ${user.username || user.telegram_id}:`;
+
+    const inputStr = window.prompt(promptText, action === 'set' ? String(Number(user.dogs_balance || 0)) : '');
+    if (inputStr === null || inputStr.trim() === '') return;
+
+    const amount = Number(inputStr);
+    if (isNaN(amount) || amount < 0) {
+      return toast.error('Please enter a valid positive number');
+    }
+
+    let newDogsBalance = Number(user.dogs_balance || 0);
+    if (action === 'add') newDogsBalance += amount;
+    else if (action === 'set') newDogsBalance = amount;
+    else if (action === 'deduct') {
+      if (amount > newDogsBalance) return toast.error('Cannot deduct more than current DOGS balance');
+      newDogsBalance -= amount;
+    }
+
+    try {
+      await api.post(`/users/${user.telegram_id}/dogs-balance`, { dogs_balance: newDogsBalance });
+      toast.success(`DOGS Balance updated successfully to ${newDogsBalance}`);
+      setUsers(users.map(u => u.telegram_id === user.telegram_id ? { ...u, dogs_balance: newDogsBalance } : u));
+      if (selectedManageUser?.telegram_id === user.telegram_id) {
+        setSelectedManageUser(prev => ({ ...prev, dogs_balance: newDogsBalance }));
+      }
+    } catch (error) {
+      toast.error('Failed to update DOGS balance');
+    }
+  };
+
+  const handleToggleTrustedDogs = async (user) => {
+    const nextTrusted = !user.is_trusted_dogs;
+    try {
+      await api.post(`/users/${user.telegram_id}/trust-dogs`, { is_trusted_dogs: nextTrusted });
+      toast.success(nextTrusted ? 'Marked Unsuspicious / Trusted!' : 'Trusted status removed');
+      setUsers(users.map(u => u.telegram_id === user.telegram_id ? { ...u, is_trusted_dogs: nextTrusted, is_banned: nextTrusted ? false : u.is_banned } : u));
+      if (selectedManageUser?.telegram_id === user.telegram_id) {
+        setSelectedManageUser(prev => ({ ...prev, is_trusted_dogs: nextTrusted, is_banned: nextTrusted ? false : prev.is_banned }));
+      }
+    } catch (error) {
+      toast.error('Failed to update trusted status');
     }
   };
 
@@ -344,6 +391,7 @@ export default function Users() {
             className="w-full sm:w-auto bg-surface border border-border rounded-full px-4 py-3 text-sm text-ink focus:border-indigo-500 outline-none"
           >
             <option value="balance">Sort by: Highest Balance</option>
+            <option value="dogs_balance">Sort by: Highest DOGS</option>
             <option value="ads">Sort by: Highest Ads Watched</option>
             <option value="total_referrals">Sort by: Most Referrals (Total)</option>
             <option value="valid_referrals">Sort by: Most Referrals (Valid)</option>
@@ -483,7 +531,11 @@ export default function Users() {
             <div className="p-4 md:p-6 space-y-6">
               
               {/* Profile Metrics Grid */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                <div className="bg-surface-soft border border-amber-500/30 p-4 rounded-2xl flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider mb-1">DOGS Bal</span>
+                  <span className="text-lg font-black text-amber-300">{Number(selectedManageUser.dogs_balance || 0).toLocaleString()}</span>
+                </div>
                 <div className="bg-surface-soft border border-border p-4 rounded-2xl flex flex-col items-center justify-center text-center">
                   <span className="text-[10px] uppercase font-bold text-ink-soft tracking-wider mb-1">TASKY Bal</span>
                   <span className="text-lg font-black text-emerald-400">{Number(selectedManageUser.balance || 0).toLocaleString()}</span>
@@ -552,6 +604,25 @@ export default function Users() {
                 <button onClick={() => handleEditGramBalance(selectedManageUser, 'deduct')} className="p-3 bg-red-500/10 hover:bg-red-500/20 text-rose-400 border border-red-500/20 rounded-xl flex flex-col items-center justify-center gap-2 transition-colors">
                   <ArrowDownRight size={20} />
                   <span className="text-xs font-bold">Deduct GRAM</span>
+                </button>
+                <button onClick={() => handleEditDogsBalance(selectedManageUser, 'add')} className="p-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 rounded-xl flex flex-col items-center justify-center gap-2 transition-colors">
+                  <ArrowUpRight size={20} />
+                  <span className="text-xs font-bold">Add DOGS</span>
+                </button>
+                <button onClick={() => handleEditDogsBalance(selectedManageUser, 'deduct')} className="p-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 rounded-xl flex flex-col items-center justify-center gap-2 transition-colors">
+                  <ArrowDownRight size={20} />
+                  <span className="text-xs font-bold">Deduct DOGS</span>
+                </button>
+                <button
+                  onClick={() => handleToggleTrustedDogs(selectedManageUser)}
+                  className={`p-3 border rounded-xl flex flex-col items-center justify-center gap-2 transition-colors ${
+                    selectedManageUser.is_trusted_dogs
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border-cyan-500/20'
+                  }`}
+                >
+                  <ShieldCheck size={20} />
+                  <span className="text-xs font-bold">{selectedManageUser.is_trusted_dogs ? 'Trusted ✓' : 'Make Unsuspicious'}</span>
                 </button>
                 <button onClick={() => handleAddSpins(selectedManageUser)} className="p-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/20 rounded-xl flex flex-col items-center justify-center gap-2 transition-colors">
                   <Zap size={20} />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, CheckCircle, XCircle, Send, Wallet, Users, Save, ExternalLink, AlertTriangle, Copy, Check, Eye, Search, ShieldAlert, Clock } from 'lucide-react';
+import { RefreshCw, CheckCircle, XCircle, Send, Wallet, Users, Save, ExternalLink, AlertTriangle, Copy, Check, Eye, Search, ShieldAlert, ShieldCheck, Clock, SlidersHorizontal, History } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api';
 import RejectWithdrawalModal from '../components/RejectWithdrawalModal';
@@ -22,11 +22,22 @@ export default function DogsCampaign() {
   const [rewardInput, setRewardInput] = useState(100);
   const [minWithdrawInput, setMinWithdrawInput] = useState(300);
   const [walletMinWithdrawInput, setWalletMinWithdrawInput] = useState(100);
+  const [dailyLimitInput, setDailyLimitInput] = useState(1);
   const [activeInput, setActiveInput] = useState(true);
   const [autoPayoutInput, setAutoPayoutInput] = useState(true);
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [warningAllDogs, setWarningAllDogs] = useState(false);
   const [warningId, setWarningId] = useState(null);
+  const [wdSearch, setWdSearch] = useState('');
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [bulkRejecting, setBulkRejecting] = useState(false);
+
+  // Quick User Lookup, Adjust DOGS & Trust State
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [trustBusyId, setTrustBusyId] = useState(null);
+  const [adjustBusyId, setAdjustBusyId] = useState(null);
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
@@ -37,6 +48,7 @@ export default function DogsCampaign() {
         setRewardInput(res.data.settings.reward_per_referral ?? 100);
         setMinWithdrawInput(res.data.settings.min_withdrawal ?? 300);
         setWalletMinWithdrawInput(res.data.settings.wallet_min_withdrawal ?? 100);
+        setDailyLimitInput(res.data.settings.daily_withdrawal_limit ?? 1);
         setActiveInput(res.data.settings.active !== false);
         setAutoPayoutInput(res.data.settings.auto_payout !== false);
       }
@@ -59,7 +71,8 @@ export default function DogsCampaign() {
         auto_payout: autoPayoutInput,
         reward_per_referral: Number(rewardInput),
         min_withdrawal: Number(minWithdrawInput),
-        wallet_min_withdrawal: Number(walletMinWithdrawInput)
+        wallet_min_withdrawal: Number(walletMinWithdrawInput),
+        daily_withdrawal_limit: Math.max(1, Number(dailyLimitInput || 1))
       });
       toast.success('DOGS campaign settings updated');
       fetchOverview();
@@ -180,8 +193,102 @@ export default function DogsCampaign() {
     }
   };
 
+  const handleToggleTrust = async (telegramId, currentlyTrusted, label = '') => {
+    const nextTrusted = !currentlyTrusted;
+    setTrustBusyId(String(telegramId));
+    try {
+      const res = await api.post(`/dogs/users/${telegramId}/trust`, { trusted: nextTrusted });
+      toast.success(res.data?.message || (nextTrusted ? `Marked ${label || telegramId} as Unsuspicious!` : 'Trusted status removed'));
+      setLookupResults(prev => prev.map(u => String(u.telegram_id) === String(telegramId) ? { ...u, is_trusted_dogs: nextTrusted, is_banned: nextTrusted ? false : u.is_banned } : u));
+      if (auditData?.user && String(auditData.user.telegram_id) === String(telegramId)) {
+        setAuditData(prev => ({ ...prev, user: { ...prev.user, is_trusted_dogs: nextTrusted, is_banned: nextTrusted ? false : prev.user.is_banned } }));
+      }
+      if (auditTarget && String(auditTarget.telegram_id) === String(telegramId)) {
+        setAuditTarget(prev => ({ ...prev, is_trusted_dogs: nextTrusted, is_flagged: nextTrusted ? false : prev.is_flagged, flag_reason: nextTrusted ? null : prev.flag_reason }));
+      }
+      fetchOverview();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update trust status');
+    } finally {
+      setTrustBusyId(null);
+    }
+  };
+
+  const handleAdjustDogs = async (telegramId, currentBal = 0, label = '', action = 'add') => {
+    const actionLabel = action === 'add' ? 'ADD to' : action === 'deduct' ? 'DEDUCT from' : 'SET exact DOGS balance for';
+    const raw = window.prompt(
+      `Enter DOGS amount to ${actionLabel} ${label || telegramId} (Current: ${Number(currentBal || 0).toFixed(0)} DOGS):`,
+      action === 'set' ? String(Math.floor(Number(currentBal || 0))) : ''
+    );
+    if (raw === null || raw.trim() === '') return;
+    const amt = Number(raw);
+    if (!Number.isFinite(amt) || amt < 0) {
+      return toast.error('Enter a valid non-negative number');
+    }
+    setAdjustBusyId(String(telegramId));
+    try {
+      const res = await api.post(`/dogs/users/${telegramId}/adjust-balance`, { action, amount: amt });
+      const newBal = res.data?.dogs_balance;
+      toast.success(res.data?.message || `DOGS updated to ${newBal}`);
+      setLookupResults(prev => prev.map(u => String(u.telegram_id) === String(telegramId) ? { ...u, dogs_balance: newBal } : u));
+      if (auditData?.user && String(auditData.user.telegram_id) === String(telegramId)) {
+        setAuditData(prev => ({ ...prev, user: { ...prev.user, dogs_balance: newBal } }));
+      }
+      fetchOverview();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to adjust DOGS');
+    } finally {
+      setAdjustBusyId(null);
+    }
+  };
+
+  const handleLookupUsers = async (e) => {
+    e?.preventDefault?.();
+    const q = lookupQuery.trim();
+    if (!q) return setLookupResults([]);
+    setLookupLoading(true);
+    try {
+      const res = await api.get(`/dogs/users/lookup?q=${encodeURIComponent(q)}`);
+      setLookupResults(res.data?.users || []);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Lookup failed');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleBulkRejectFlagged = async () => {
+    const flaggedPending = withdrawals.filter(w => w.status === 'pending' && w.is_flagged);
+    if (flaggedPending.length === 0) return toast.error('No flagged pending withdrawals');
+    if (!window.confirm(`Reject ALL ${flaggedPending.length} flagged pending DOGS withdrawals without refund?`)) return;
+    setBulkRejecting(true);
+    try {
+      const res = await api.post('/dogs/withdrawals/bulk-reject-flagged', {
+        rejection_reason: 'Flagged suspicious referral/bot activity.',
+        refund: false,
+      });
+      toast.success(res.data?.message || 'Flagged withdrawals rejected');
+      fetchOverview();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Bulk reject failed');
+    } finally {
+      setBulkRejecting(false);
+    }
+  };
+
   const withdrawals = data?.withdrawals || [];
-  const filtered = withdrawals.filter(w => filter === 'all' ? true : w.status === filter);
+  const filtered = withdrawals.filter(w => {
+    if (filter !== 'all' && w.status !== filter) return false;
+    if (onlyFlagged && !w.is_flagged) return false;
+    if (wdSearch.trim()) {
+      const q = wdSearch.trim().toLowerCase();
+      const hay = `${w.username || ''} ${w.first_name || ''} ${w.telegram_id || ''} ${w.wallet_address || ''} ${w.flag_reason || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const flaggedPendingCount = withdrawals.filter(w => w.status === 'pending' && w.is_flagged).length;
+  const approvedCount = withdrawals.filter(w => w.status === 'approved').length;
   const treasuryBal = Number(data?.treasuryDogs?.balance || 0);
   const treasuryWalletAddr = data?.treasuryWalletAddress || data?.treasuryDogs?.walletAddress || '';
   const treasuryTonGas = data?.treasuryDogs?.tonBalance;
@@ -299,7 +406,7 @@ export default function DogsCampaign() {
             </label>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
           <div>
             <label className="block text-[11px] font-bold text-ink-soft mb-1">DOGS per Valid Referral</label>
             <input
@@ -327,6 +434,16 @@ export default function DogsCampaign() {
               className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-ink font-bold"
             />
           </div>
+          <div>
+            <label className="block text-[11px] font-bold text-ink-soft mb-1">Daily Limit / 24h</label>
+            <input
+              type="number"
+              min={1}
+              value={dailyLimitInput}
+              onChange={e => setDailyLimitInput(e.target.value)}
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-ink font-bold"
+            />
+          </div>
           <button
             onClick={handleSaveSettings}
             disabled={savingSettings}
@@ -337,23 +454,185 @@ export default function DogsCampaign() {
         </div>
       </div>
 
+      {/* Quick User Lookup, Adjust DOGS & Unsuspicious Tool */}
+      <div className="bg-surface-soft border border-border rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+              <SlidersHorizontal size={15} className="text-amber-400" />
+              User DOGS Balance &amp; Trust Manager
+            </h2>
+            <p className="text-[11px] text-ink-soft mt-0.5">
+              Search any user by Telegram ID, @username, or TON wallet to add/deduct/set DOGS or mark them Unsuspicious (Trusted).
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleLookupUsers} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" />
+            <input
+              type="text"
+              value={lookupQuery}
+              onChange={e => setLookupQuery(e.target.value)}
+              placeholder="Search user ID, @username, or TON wallet..."
+              className="w-full bg-surface border border-border rounded-xl pl-10 pr-3 py-2 text-xs text-ink font-medium"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={lookupLoading}
+            className="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs uppercase tracking-wider disabled:opacity-50"
+          >
+            {lookupLoading ? 'Searching...' : 'Find User'}
+          </button>
+        </form>
+
+        {lookupResults.length > 0 && (
+          <div className="space-y-2 pt-1">
+            {lookupResults.map(u => {
+              const label = u.username ? `@${u.username}` : (u.first_name || u.telegram_id);
+              return (
+                <div key={u.telegram_id} className="bg-surface border border-border rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-black text-xs text-ink">{label}</span>
+                      <span className="text-[11px] font-mono text-ink-soft">ID: {u.telegram_id}</span>
+                      {u.is_trusted_dogs && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black flex items-center gap-1">
+                          <ShieldCheck size={10} /> Trusted / Unsuspicious
+                        </span>
+                      )}
+                      {u.is_banned && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black">BANNED</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-ink-soft">
+                      DOGS: <b className="text-amber-400">{u.dogs_balance.toLocaleString()} 🦴</b> · Ads: <b className="text-ink">{u.total_ads_watched}</b> · Valid Refs: <b className="text-ink">{u.valid_referrals}</b>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustDogs(u.telegram_id, u.dogs_balance, label, 'add')}
+                      disabled={adjustBusyId === String(u.telegram_id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-black hover:bg-emerald-500/25"
+                    >
+                      + Add DOGS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustDogs(u.telegram_id, u.dogs_balance, label, 'deduct')}
+                      disabled={adjustBusyId === String(u.telegram_id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[11px] font-black hover:bg-rose-500/25"
+                    >
+                      - Deduct
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustDogs(u.telegram_id, u.dogs_balance, label, 'set')}
+                      disabled={adjustBusyId === String(u.telegram_id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black hover:bg-amber-500/25"
+                    >
+                      Set DOGS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTrust(u.telegram_id, u.is_trusted_dogs, label)}
+                      disabled={trustBusyId === String(u.telegram_id)}
+                      className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1 ${
+                        u.is_trusted_dogs
+                          ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                          : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/25'
+                      }`}
+                    >
+                      <ShieldCheck size={12} />
+                      {u.is_trusted_dogs ? 'Trusted ✓' : 'Make Unsuspicious'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Withdrawals */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          {['pending', 'approved', 'rejected', 'all'].map(tab => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {['pending', 'approved', 'rejected', 'all'].map(tab => (
+              <button
+                key={tab}
+                onClick={() => setFilter(tab)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all ${
+                  filter === tab
+                    ? 'bg-amber-400 text-black border-amber-400'
+                    : 'bg-surface-soft text-ink-soft border-border hover:text-ink'
+                }`}
+              >
+                {tab}{tab === 'approved' ? ` (${approvedCount})` : ''}
+              </button>
+            ))}
             <button
-              key={tab}
-              onClick={() => setFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all ${
-                filter === tab
-                  ? 'bg-amber-400 text-black border-amber-400'
-                  : 'bg-surface-soft text-ink-soft border-border hover:text-ink'
+              type="button"
+              onClick={() => setOnlyFlagged(v => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all flex items-center gap-1 ${
+                onlyFlagged
+                  ? 'bg-rose-500 text-white border-rose-500'
+                  : 'bg-surface-soft text-rose-300 border-rose-500/30 hover:bg-rose-500/10'
               }`}
             >
-              {tab}
+              <AlertTriangle size={12} /> Flagged Only
             </button>
-          ))}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+              <input
+                type="text"
+                value={wdSearch}
+                onChange={e => setWdSearch(e.target.value)}
+                placeholder="Filter @user, ID, wallet..."
+                className="bg-surface-soft border border-border rounded-xl pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-soft"
+              />
+            </div>
+            {filter === 'pending' && flaggedPendingCount > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkRejectFlagged}
+                disabled={bulkRejecting}
+                className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-xs uppercase hover:bg-rose-500/30 disabled:opacity-50"
+              >
+                {bulkRejecting ? 'Rejecting...' : `Reject All Flagged (${flaggedPendingCount})`}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Mass Warn History Bar (matching Gram Claims History tab) */}
+        {filter === 'approved' && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-surface-soft p-4 px-5 rounded-2xl border border-amber-500/30 shadow-md">
+            <div>
+              <h3 className="font-bold text-ink text-sm flex items-center gap-2">
+                <History size={16} className="text-amber-400" />
+                Paid DOGS History ({approvedCount} Records)
+              </h3>
+              <p className="text-xs text-ink-soft mt-0.5">
+                Send mass proof warning reminder in Telegram to all paid non-banned DOGS claimants who need to post #DogsProof in community.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleWarnAllDogs}
+              disabled={warningAllDogs}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-50 transition-all shrink-0 cursor-pointer"
+            >
+              <AlertTriangle size={15} />
+              <span>{warningAllDogs ? 'Sending to All...' : '⚠️ Warn All in History'}</span>
+            </button>
+          </div>
+        )}
 
         {filtered.length === 0 ? (
           <div className="bg-surface-soft border border-border rounded-2xl p-8 text-center text-sm text-ink-soft">
@@ -375,6 +654,11 @@ export default function DogsCampaign() {
                       item.status === 'processing' ? 'bg-cyan-500/20 text-cyan-400' :
                       'bg-amber-500/20 text-amber-400'
                     }`}>{item.status}</span>
+                    {item.is_trusted_dogs && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black flex items-center gap-1">
+                        <ShieldCheck size={10} /> Trusted
+                      </span>
+                    )}
                     {item.is_flagged && (
                       <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black flex items-center gap-1">
                         <AlertTriangle size={10} /> {item.flag_reason}
@@ -383,7 +667,7 @@ export default function DogsCampaign() {
                   </div>
                   <p className="text-xs text-ink-soft font-mono break-all">Wallet: {item.wallet_address}</p>
                   <p className="text-[11px] text-ink-soft">
-                    Valid Refs: <b className="text-ink">{item.valid_referrals || 0}</b> • Total Refs: <b className="text-ink">{item.total_referrals || 0}</b> • Requested: {new Date(item.requested_at).toLocaleString()}
+                    Ads: <b className="text-ink">{item.total_ads_watched || 0}</b> • Valid Refs: <b className="text-ink">{item.valid_referrals || 0}</b> • Bal: <b className="text-amber-300">{parseFloat(item.dogs_balance || 0).toFixed(0)} DOGS</b> • Requested: {new Date(item.requested_at).toLocaleString()}
                   </p>
                   {item.tx_hash && (
                     <a
@@ -407,6 +691,26 @@ export default function DogsCampaign() {
                     title="Inspect referred users, join dates, balances & tasks"
                   >
                     <Eye size={13} /> Inspect Refs
+                  </button>
+                  <button
+                    onClick={() => handleToggleTrust(item.telegram_id, item.is_trusted_dogs, item.username ? `@${item.username}` : item.telegram_id)}
+                    disabled={trustBusyId === String(item.telegram_id)}
+                    className={`px-3 py-2 rounded-xl border font-black text-xs uppercase flex items-center gap-1.5 transition-colors disabled:opacity-50 ${
+                      item.is_trusted_dogs
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/25'
+                    }`}
+                    title="Mark user as Unsuspicious (Trusted) so fraud filters won't block their withdrawals"
+                  >
+                    <ShieldCheck size={13} /> {item.is_trusted_dogs ? 'Trusted ✓' : 'Make Unsuspicious'}
+                  </button>
+                  <button
+                    onClick={() => handleAdjustDogs(item.telegram_id, item.dogs_balance, item.username ? `@${item.username}` : item.telegram_id, 'add')}
+                    disabled={adjustBusyId === String(item.telegram_id)}
+                    className="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-black text-xs uppercase hover:bg-amber-500/25 disabled:opacity-50"
+                    title="Add DOGS balance to this user"
+                  >
+                    + DOGS
                   </button>
                   {item.status === 'approved' && (
                     <button
@@ -493,13 +797,35 @@ export default function DogsCampaign() {
                   <span className="text-amber-400 font-black">{parseFloat(auditTarget.dogs_amount || 0).toFixed(0)} DOGS</span>.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setAuditTarget(null)}
-                className="text-white/50 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 text-sm font-bold"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleTrust(auditTarget.telegram_id, auditData?.user?.is_trusted_dogs ?? auditTarget.is_trusted_dogs, auditTarget.username ? `@${auditTarget.username}` : auditTarget.telegram_id)}
+                  disabled={trustBusyId === String(auditTarget.telegram_id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase border flex items-center gap-1.5 ${
+                    (auditData?.user?.is_trusted_dogs ?? auditTarget.is_trusted_dogs)
+                      ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                      : 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40 hover:bg-cyan-500/30'
+                  }`}
+                >
+                  <ShieldCheck size={13} />
+                  {(auditData?.user?.is_trusted_dogs ?? auditTarget.is_trusted_dogs) ? 'Trusted ✓' : 'Make Unsuspicious'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAdjustDogs(auditTarget.telegram_id, auditData?.user?.dogs_balance ?? auditTarget.dogs_balance ?? 0, auditTarget.username ? `@${auditTarget.username}` : auditTarget.telegram_id, 'set')}
+                  className="px-3 py-1.5 rounded-xl text-xs font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30"
+                >
+                  Adjust DOGS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuditTarget(null)}
+                  className="text-white/50 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             {/* Body */}

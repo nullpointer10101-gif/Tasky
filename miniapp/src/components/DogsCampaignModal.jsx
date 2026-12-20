@@ -107,7 +107,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const adsWatched = Number(status?.total_ads_watched ?? user?.total_ads_watched ?? 0);
   const minAdsRequired = Number(status?.min_ads_required ?? 5);
   const hasEnoughAds = adsWatched >= minAdsRequired;
-  const dailyLimit = Number(status?.daily_withdrawal_limit ?? 2);
+  const dailyLimit = Number(status?.daily_withdrawal_limit ?? 1);
   const dailyUsed = Number(status?.daily_withdrawals_used ?? 0);
   const hasReachedDailyLimit = Boolean(status?.has_reached_daily_limit || dailyUsed >= dailyLimit);
   const nextWithdrawalAt = status?.next_withdrawal_at || null;

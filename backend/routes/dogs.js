@@ -13,7 +13,7 @@ const DEFAULT_DOGS_SETTINGS = {
   tasks_required: 3,
   min_withdrawal: 300,
   wallet_min_withdrawal: 100,
-  daily_withdrawal_limit: 2,
+  daily_withdrawal_limit: 1,
   jetton_master: DOGS_JETTON_MASTER
 };
 
@@ -236,7 +236,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const totalEarnedDogs = rewardsRes.rows.reduce((sum, r) => sum + parseFloat(r.dogs_amount || 0), 0);
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
-    const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
+    const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 1));
     const userQuota = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
     const walletQuota = activeWallet
       ? await computeWalletDailyDogsQuota(pool, activeWallet, dailyLimit)
@@ -385,7 +385,7 @@ publicRouter.post('/withdraw', async (req, res) => {
       return res.status(400).json({ error: 'You already have a DOGS withdrawal being processed.' });
     }
 
-    const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
+    const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 1));
     const quota = await computeDailyDogsQuota(client, tidStr, dailyLimit);
     if (quota.hasReachedDailyLimit) {
       await client.query('ROLLBACK');
@@ -525,7 +525,10 @@ adminRouter.get('/overview', async (req, res) => {
       getTreasuryWalletAddress(),
       getTreasuryDogsBalance(),
       pool.query(`
-        SELECT dw.*, u.username, u.first_name, u.valid_referrals, u.total_referrals, u.dogs_balance
+        SELECT dw.*, u.username, u.first_name, u.valid_referrals, u.total_referrals, u.dogs_balance,
+               COALESCE(u.total_ads_watched, 0) AS total_ads_watched,
+               COALESCE(u.is_trusted_dogs, FALSE) AS is_trusted_dogs,
+               COALESCE(u.is_banned, FALSE) AS is_banned
         FROM dogs_withdrawals dw
         LEFT JOIN users u ON dw.telegram_id = u.telegram_id
         ORDER BY CASE WHEN dw.status = 'pending' THEN 0 WHEN dw.status = 'processing' THEN 1 ELSE 2 END, dw.requested_at DESC
@@ -573,7 +576,7 @@ adminRouter.post('/settings', async (req, res) => {
       reward_per_referral: req.body.reward_per_referral !== undefined ? Math.max(1, Number(req.body.reward_per_referral)) : current.reward_per_referral,
       min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
       wallet_min_withdrawal: req.body.wallet_min_withdrawal !== undefined ? Math.max(1, Number(req.body.wallet_min_withdrawal)) : (current.wallet_min_withdrawal ?? 50),
-      daily_withdrawal_limit: req.body.daily_withdrawal_limit !== undefined ? Math.max(1, Number(req.body.daily_withdrawal_limit)) : (current.daily_withdrawal_limit ?? 2),
+      daily_withdrawal_limit: req.body.daily_withdrawal_limit !== undefined ? Math.max(1, Number(req.body.daily_withdrawal_limit)) : (current.daily_withdrawal_limit ?? 1),
     };
 
     await pool.query(
@@ -721,6 +724,7 @@ adminRouter.get('/users/:telegram_id(\\d+)/referrals-audit', async (req, res) =>
               u.dogs_balance, u.balance, u.gram_balance,
               u.total_referrals, u.valid_referrals, u.total_ads_watched,
               u.wallet_address, u.gram_wallet_address, u.is_banned, u.referrals_paused,
+              COALESCE(u.is_trusted_dogs, FALSE) AS is_trusted_dogs,
               (SELECT COUNT(*)::int FROM user_tasks ut WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved') AS tasks_approved
        FROM users u
        WHERE u.telegram_id::text = $1`,
@@ -840,6 +844,204 @@ adminRouter.get('/users/:telegram_id(\\d+)/referrals-audit', async (req, res) =>
   } catch (err) {
     console.error('[DOGS Admin] /referrals-audit error:', err);
     res.status(500).json({ error: 'Failed to load referral audit' });
+  }
+});
+
+// GET /api/admin/dogs/users/lookup?q=...
+adminRouter.get('/users/lookup', async (req, res) => {
+  const q = String(req.query.q || '').trim().replace(/^@/, '');
+  if (!q) return res.json({ users: [] });
+  try {
+    const isNum = /^\d+$/.test(q);
+    const { rows } = await pool.query(
+      `SELECT telegram_id, username, first_name,
+              COALESCE(dogs_balance, 0) AS dogs_balance,
+              COALESCE(balance, 0) AS balance,
+              COALESCE(gram_balance, 0) AS gram_balance,
+              COALESCE(total_ads_watched, 0) AS total_ads_watched,
+              COALESCE(valid_referrals, 0) AS valid_referrals,
+              COALESCE(total_referrals, 0) AS total_referrals,
+              COALESCE(is_banned, FALSE) AS is_banned,
+              COALESCE(is_trusted_dogs, FALSE) AS is_trusted_dogs,
+              COALESCE(channels_v3_verified, FALSE) AS channels_v3_verified,
+              gram_wallet_address, wallet_address, created_at
+       FROM users
+       WHERE ($1::boolean AND telegram_id::text = $2)
+          OR username ILIKE $3
+          OR first_name ILIKE $3
+          OR wallet_address ILIKE $3
+          OR gram_wallet_address ILIKE $3
+       ORDER BY COALESCE(dogs_balance, 0) DESC, created_at DESC
+       LIMIT 15`,
+      [isNum, q, `%${q}%`]
+    );
+    res.json({
+      users: rows.map(r => ({
+        ...r,
+        dogs_balance: parseFloat(r.dogs_balance || 0),
+        balance: parseFloat(r.balance || 0),
+        gram_balance: parseFloat(r.gram_balance || 0),
+      }))
+    });
+  } catch (err) {
+    console.error('[DOGS Admin] /users/lookup error:', err);
+    res.status(500).json({ error: 'Lookup failed' });
+  }
+});
+
+// POST /api/admin/dogs/users/:telegram_id/trust
+// Marks a user as Trusted / Unsuspicious (or revokes trust) and clears flags on pending withdrawals.
+adminRouter.post('/users/:telegram_id(\\d+)/trust', async (req, res) => {
+  const tidStr = String(req.params.telegram_id);
+  const trusted = req.body?.trusted !== undefined ? Boolean(req.body.trusted) : true;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const userRes = await client.query(
+      trusted
+        ? `UPDATE users
+           SET is_trusted_dogs = TRUE,
+               is_banned = FALSE,
+               referrals_paused = FALSE,
+               channels_v3_verified = TRUE
+           WHERE telegram_id::text = $1
+           RETURNING telegram_id, username, first_name, is_trusted_dogs, is_banned, dogs_balance`
+        : `UPDATE users
+           SET is_trusted_dogs = FALSE
+           WHERE telegram_id::text = $1
+           RETURNING telegram_id, username, first_name, is_trusted_dogs, is_banned, dogs_balance`,
+      [tidStr]
+    );
+    if (userRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    let clearedCount = 0;
+    if (trusted) {
+      const clr = await client.query(
+        `UPDATE dogs_withdrawals
+         SET is_flagged = FALSE, flag_reason = NULL
+         WHERE telegram_id::text = $1 AND status = 'pending' AND is_flagged = TRUE
+         RETURNING id`,
+        [tidStr]
+      );
+      clearedCount = clr.rows.length;
+    }
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      user: userRes.rows[0],
+      cleared_pending_flags: clearedCount,
+      message: trusted
+        ? `Marked @${userRes.rows[0].username || tidStr} as Unsuspicious / Trusted (${clearedCount} pending flag(s) cleared)`
+        : `Removed Trusted status for @${userRes.rows[0].username || tidStr}`
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[DOGS Admin] /trust error:', err);
+    res.status(500).json({ error: 'Failed to update trust status' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/admin/dogs/users/:telegram_id/adjust-balance
+adminRouter.post('/users/:telegram_id(\\d+)/adjust-balance', async (req, res) => {
+  const tidStr = String(req.params.telegram_id);
+  const { action = 'add', amount } = req.body || {};
+  const numAmount = Number(amount);
+  if (!Number.isFinite(numAmount) || numAmount < 0) {
+    return res.status(400).json({ error: 'Please provide a valid non-negative amount' });
+  }
+  if (!['add', 'deduct', 'set'].includes(action)) {
+    return res.status(400).json({ error: 'Invalid action (expected add, deduct, or set)' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const uRes = await client.query(
+      'SELECT telegram_id, username, dogs_balance FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      [tidStr]
+    );
+    if (uRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const prevBal = parseFloat(uRes.rows[0].dogs_balance || 0);
+    let nextBal = prevBal;
+    if (action === 'add') nextBal = prevBal + numAmount;
+    else if (action === 'deduct') {
+      if (numAmount > prevBal) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: `Cannot deduct ${numAmount} DOGS (user only has ${prevBal} DOGS)` });
+      }
+      nextBal = prevBal - numAmount;
+    } else if (action === 'set') {
+      nextBal = numAmount;
+    }
+    nextBal = parseFloat(nextBal.toFixed(4));
+
+    await client.query('UPDATE users SET dogs_balance = $1 WHERE telegram_id::text = $2', [nextBal, tidStr]);
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      telegram_id: tidStr,
+      previous_balance: prevBal,
+      dogs_balance: nextBal,
+      message: `Updated @${uRes.rows[0].username || tidStr} DOGS: ${prevBal} → ${nextBal} DOGS`
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[DOGS Admin] /adjust-balance error:', err);
+    res.status(500).json({ error: 'Failed to adjust DOGS balance' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/admin/dogs/withdrawals/bulk-reject-flagged
+adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
+  const { rejection_reason, refund = false } = req.body || {};
+  const reason = (rejection_reason && String(rejection_reason).trim()) || 'Flagged suspicious activity';
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const flaggedRes = await client.query(
+      `SELECT id, telegram_id, dogs_amount
+       FROM dogs_withdrawals
+       WHERE status = 'pending' AND is_flagged = TRUE
+       FOR UPDATE`
+    );
+    if (flaggedRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'No flagged pending withdrawals found.' });
+    }
+    for (const w of flaggedRes.rows) {
+      await client.query(
+        `UPDATE dogs_withdrawals SET status = 'rejected', rejection_reason = $1, processed_at = NOW() WHERE id = $2`,
+        [reason, w.id]
+      );
+      if (refund) {
+        await client.query(
+          `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
+          [parseFloat(w.dogs_amount), w.telegram_id]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      rejected_count: flaggedRes.rows.length,
+      refunded: Boolean(refund),
+      message: `Rejected ${flaggedRes.rows.length} flagged DOGS withdrawal(s)${refund ? ' (refunded)' : ' (no refund)'}`
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[DOGS Admin] /bulk-reject-flagged error:', err);
+    res.status(500).json({ error: 'Bulk reject failed' });
+  } finally {
+    client.release();
   }
 });
 

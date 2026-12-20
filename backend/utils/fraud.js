@@ -20,6 +20,18 @@ function getTonAddressVariants(addr) {
 async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 0) {
   const flags = [];
 
+  // 0. Admin-verified Trusted / Unsuspicious user bypasses heuristic fraud flags
+  const selfRes = await client.query(
+    `SELECT referred_by, created_at, COALESCE(total_ads_watched, 0) AS total_ads_watched,
+            COALESCE(is_trusted_dogs, FALSE) AS is_trusted_dogs
+     FROM users WHERE telegram_id::text = $1`,
+    [String(telegram_id)]
+  );
+  const selfUser = selfRes.rows[0];
+  if (selfUser?.is_trusted_dogs) {
+    return { flagged: false, reason: null };
+  }
+
   // 1. Same TON or Gram wallet (including UQ/EQ/raw forms) used by 2+ different telegram accounts
   const walletVariants = getTonAddressVariants(walletAddress);
   if (walletVariants.length > 0) {
@@ -90,12 +102,6 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
 
   // 4. Child bot-farm cluster check (only applies if this child has < 5 ads watched & no paid plan,
   // so genuine ad-watching users referred by large public promoters are NOT false-flagged)
-  const selfRes = await client.query(
-    `SELECT referred_by, created_at, COALESCE(total_ads_watched, 0) AS total_ads_watched
-     FROM users WHERE telegram_id::text = $1`,
-    [String(telegram_id)]
-  );
-  const selfUser = selfRes.rows[0];
   if (selfUser) {
     const selfAdsWatched = parseInt(selfUser.total_ads_watched || 0, 10);
     const adminIds = new Set(['6446145632', '8823265955', String(process.env.ADMIN_TELEGRAM_ID || '')]);

@@ -1181,6 +1181,7 @@ router.get('/users', async (req, res) => {
     const { sortBy, search } = req.query;
     let orderClause = 'u.balance DESC';
     if (sortBy === 'newest') orderClause = 'u.created_at DESC';
+    else if (sortBy === 'dogs_balance') orderClause = 'COALESCE(u.dogs_balance, 0) DESC';
     else if (sortBy === 'total_referrals' || sortBy === 'referrals') orderClause = 'u.total_referrals DESC';
     else if (sortBy === 'valid_referrals') orderClause = 'u.valid_referrals DESC';
     else if (sortBy === 'referrals_today') {
@@ -1214,7 +1215,7 @@ router.get('/users', async (req, res) => {
 
     const query = `
       SELECT 
-        u.id, u.telegram_id, u.username, u.first_name, u.balance, u.gram_balance, u.total_referrals, u.valid_referrals, u.streak_days, u.is_banned, u.created_at, u.spins_available, u.withdrawal_ads_watched, u.total_ads_watched, u.gram_wallet_address, u.referrals_paused,
+        u.id, u.telegram_id, u.username, u.first_name, u.balance, u.gram_balance, COALESCE(u.dogs_balance, 0) as dogs_balance, COALESCE(u.is_trusted_dogs, FALSE) as is_trusted_dogs, u.total_referrals, u.valid_referrals, u.streak_days, u.is_banned, u.created_at, u.spins_available, u.withdrawal_ads_watched, u.total_ads_watched, u.gram_wallet_address, u.referrals_paused,
         (SELECT COUNT(*) FROM user_tasks ut JOIN tasks t ON ut.task_id = t.id WHERE ut.telegram_id = u.telegram_id AND t.verification_type = 'auto_ad' AND ut.status = 'approved') as task_ads_watched,
         (SELECT COUNT(*) FROM referrals WHERE referrer_telegram_id = u.telegram_id AND created_at >= NOW() - INTERVAL '24 hours') as referrals_today
       FROM users u
@@ -1340,6 +1341,40 @@ router.post('/users/:id/gram-balance', async (req, res) => {
   try {
     await pool.query('UPDATE users SET gram_balance = $1 WHERE telegram_id = $2', [gram_balance, telegramId]);
     res.json({ success: true, message: 'GRAM balance updated successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/users/:id/dogs-balance', async (req, res) => {
+  const telegramId = req.params.id;
+  const { dogs_balance } = req.body;
+  if (typeof dogs_balance !== 'number' || dogs_balance < 0) return res.status(400).json({ error: 'Invalid DOGS balance' });
+  try {
+    await pool.query('UPDATE users SET dogs_balance = $1 WHERE telegram_id = $2', [dogs_balance, telegramId]);
+    res.json({ success: true, message: 'DOGS balance updated successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/users/:id/trust-dogs', async (req, res) => {
+  const telegramId = req.params.id;
+  const trusted = Boolean(req.body?.is_trusted_dogs);
+  try {
+    await pool.query(
+      trusted
+        ? 'UPDATE users SET is_trusted_dogs = TRUE, is_banned = FALSE, referrals_paused = FALSE, channels_v3_verified = TRUE WHERE telegram_id = $1'
+        : 'UPDATE users SET is_trusted_dogs = FALSE WHERE telegram_id = $1',
+      [telegramId]
+    );
+    if (trusted) {
+      await pool.query(
+        "UPDATE dogs_withdrawals SET is_flagged = FALSE, flag_reason = NULL WHERE telegram_id::text = $1 AND status = 'pending'",
+        [String(telegramId)]
+      );
+    }
+    res.json({ success: true, message: trusted ? 'User marked Unsuspicious / Trusted' : 'Trusted status removed' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
