@@ -499,7 +499,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     <DogsPlanBadgeIcon variant="free" />
                     <div>
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-success-soft text-success border border-success/25 mb-1">
-                        FREE · 10 Valid Referrals
+                        FREE · 10 New Valid Referrals
                       </span>
                       <h3 className="font-display text-lg font-bold text-ink leading-tight">
                         Starter 500 Plan
@@ -534,7 +534,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-ink-soft font-medium flex items-center gap-1.5">
                       <Users size={13} className="text-success" />
-                      Active Valid Referrals
+                      New Valid Referrals
                     </span>
                     <span className="font-mono font-bold text-ink tabular-nums">
                       {Math.min(activeValidRefs, 10)} / 10
@@ -546,6 +546,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       style={{ width: `${Math.min(100, (activeValidRefs / 10) * 100)}%` }}
                     />
                   </div>
+                  <p className="text-[10.5px] text-ink-faint leading-snug">
+                    Counts only new friends invited after DOGS Plans launch who complete 3 tasks (old referrals excluded).
+                  </p>
                 </div>
               </div>
 
@@ -581,7 +584,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   onClick={() => navigate && navigate('referral')}
                   className="w-full py-3.5 rounded-2xl"
                 >
-                  <Users size={15} /> Invite {10 - activeValidRefs} More Valid Friends
+                  <Users size={15} /> Invite {10 - activeValidRefs} More New Friends
                 </Button>
               )}
             </div>

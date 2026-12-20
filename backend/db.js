@@ -593,6 +593,11 @@ const initDB = async () => {
       CREATE INDEX IF NOT EXISTS idx_user_dogs_plans_tid ON user_dogs_plans(telegram_id);
       CREATE INDEX IF NOT EXISTS idx_user_dogs_plans_status ON user_dogs_plans(status);
 
+      -- Cutoff timestamp so Free Starter 500 Plan counts ONLY new valid referrals after launch
+      INSERT INTO system_settings (key, value)
+      VALUES ('dogs_plans_config', jsonb_build_object('free_plan_ref_since', NOW()))
+      ON CONFLICT (key) DO NOTHING;
+
       INSERT INTO system_settings (key, value)
       VALUES (
         'dogs_campaign',

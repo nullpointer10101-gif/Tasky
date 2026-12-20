@@ -15,8 +15,8 @@ const DOGS_PLANS_CATALOG = {
   free_500: {
     plan_key: 'free_500',
     name: 'Starter 500 Plan',
-    subtitle: 'Requires 10 active valid referrals · Claims add directly to DOGS Balance',
-    badge: 'FREE · 10 VALID REFS',
+    subtitle: 'Requires 10 new active valid referrals since launch · Claims add directly to DOGS Balance',
+    badge: 'FREE · 10 NEW VALID REFS',
     payment_type: 'free',
     price_gram: 0,
     required_valid_referrals: 10,
@@ -178,6 +178,56 @@ function enrichPlanRow(plan, nowMs = Date.now()) {
   };
 }
 
+async function getFreePlanRefSince(db) {
+  const existing = await db.query(
+    `SELECT value->>'free_plan_ref_since' AS since FROM system_settings WHERE key = 'dogs_plans_config' LIMIT 1`
+  );
+  if (existing.rows[0]?.since) {
+    return existing.rows[0].since;
+  }
+
+  await db.query(
+    `INSERT INTO system_settings (key, value)
+     VALUES ('dogs_plans_config', jsonb_build_object('free_plan_ref_since', NOW()))
+     ON CONFLICT (key) DO NOTHING`
+  );
+  const created = await db.query(
+    `SELECT value->>'free_plan_ref_since' AS since FROM system_settings WHERE key = 'dogs_plans_config' LIMIT 1`
+  );
+  return created.rows[0]?.since || new Date().toISOString();
+}
+
+/**
+ * Counts ONLY new active valid referrals who joined on or after the Free Plan launch cutoff
+ * and completed >= 3 approved tasks (or earned DOGS referral credit / reward_paid).
+ * Historical referrals before plan deployment are strictly excluded.
+ */
+async function countNewValidReferralsSince(db, tidStr, refSince) {
+  const res = await db.query(
+    `SELECT COUNT(DISTINCT u.telegram_id)::int AS cnt
+     FROM users u
+     LEFT JOIN referrals r ON r.referred_telegram_id = u.telegram_id
+     WHERE COALESCE(r.referrer_telegram_id::text, u.referred_by::text) = $1
+       AND u.telegram_id::text <> $1
+       AND COALESCE(u.is_banned, FALSE) = FALSE
+       AND LEAST(COALESCE(r.created_at, u.created_at), COALESCE(u.created_at, r.created_at)) >= $2::timestamptz
+       AND (
+         EXISTS (
+           SELECT 1 FROM dogs_referral_rewards dr
+           WHERE dr.referred_telegram_id = u.telegram_id
+             AND dr.credited_at >= $2::timestamptz
+         )
+         OR COALESCE(r.reward_paid, FALSE) = TRUE
+         OR (
+           SELECT COUNT(*) FROM user_tasks ut
+           WHERE ut.telegram_id = u.telegram_id AND ut.status = 'approved'
+         ) >= 3
+       )`,
+    [tidStr, refSince]
+  );
+  return parseInt(res.rows[0]?.cnt || 0, 10);
+}
+
 async function expireStalePlans(db, tidStr) {
   await db.query(
     `UPDATE user_dogs_plans
@@ -194,16 +244,14 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
     await expireStalePlans(pool, tidStr);
+    const refSince = await getFreePlanRefSince(pool);
 
-    const [userRes, dogsRefRes, plansRes, invoiceRes] = await Promise.all([
+    const [userRes, activeValidReferrals, plansRes, invoiceRes] = await Promise.all([
       pool.query(
-        'SELECT telegram_id, valid_referrals, dogs_balance, referral_code, wallet_address, gram_wallet_address FROM users WHERE telegram_id::text = $1',
+        'SELECT telegram_id, dogs_balance, referral_code, wallet_address, gram_wallet_address FROM users WHERE telegram_id::text = $1',
         [tidStr]
       ),
-      pool.query(
-        'SELECT COUNT(*)::int AS cnt FROM dogs_referral_rewards WHERE referrer_telegram_id::text = $1',
-        [tidStr]
-      ),
+      countNewValidReferralsSince(pool, tidStr, refSince),
       pool.query(
         `SELECT * FROM user_dogs_plans WHERE telegram_id::text = $1 ORDER BY activated_at DESC`,
         [tidStr]
@@ -219,11 +267,6 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
     }
 
     const user = userRes.rows[0];
-    const activeValidReferrals = Math.max(
-      parseInt(user.valid_referrals || 0, 10),
-      parseInt(dogsRefRes.rows[0]?.cnt || 0, 10)
-    );
-
     const nowMs = Date.now();
     const enrichedPlans = plansRes.rows.map((p) => enrichPlanRow(p, nowMs));
     const freePlanUsed = enrichedPlans.some((p) => p.plan_key === 'free_500');
@@ -233,6 +276,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       success: true,
       catalog: [DOGS_PLANS_CATALOG.free_500, DOGS_PLANS_CATALOG.pro_1500],
       active_valid_referrals: activeValidReferrals,
+      free_plan_ref_since: refSince,
       dogs_balance: parseFloat(user.dogs_balance || 0),
       referral_code: user.referral_code || tidStr,
       admin_wallet: ADMIN_WALLET,
@@ -260,7 +304,7 @@ router.post('/activate-free', async (req, res) => {
     await client.query('BEGIN');
 
     const userRes = await client.query(
-      'SELECT telegram_id, valid_referrals, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
+      'SELECT telegram_id, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
       [tidStr]
     );
     if (userRes.rows.length === 0) {
@@ -282,19 +326,13 @@ router.post('/activate-free', async (req, res) => {
       return res.status(400).json({ error: 'Free Starter 500 Plan has already been activated on your account.' });
     }
 
-    const dogsRefRes = await client.query(
-      'SELECT COUNT(*)::int AS cnt FROM dogs_referral_rewards WHERE referrer_telegram_id::text = $1',
-      [tidStr]
-    );
-    const activeValidReferrals = Math.max(
-      parseInt(user.valid_referrals || 0, 10),
-      parseInt(dogsRefRes.rows[0]?.cnt || 0, 10)
-    );
+    const refSince = await getFreePlanRefSince(client);
+    const activeValidReferrals = await countNewValidReferralsSince(client, tidStr, refSince);
 
     if (activeValidReferrals < spec.required_valid_referrals) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Requires ${spec.required_valid_referrals} active valid referrals to activate (you have ${activeValidReferrals}/${spec.required_valid_referrals}).`,
+        error: `Requires ${spec.required_valid_referrals} new active valid referrals since plan launch (you have ${activeValidReferrals}/${spec.required_valid_referrals}).`,
         active_valid_referrals: activeValidReferrals,
         required_valid_referrals: spec.required_valid_referrals,
       });
