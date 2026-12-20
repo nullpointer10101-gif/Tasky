@@ -177,8 +177,13 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
     const minWalletDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 100);
     const availDogs = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
+    const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
+    const minAdsReq = Number(dogsInfo?.min_ads_required ?? 5);
     const amt = parseFloat(withdrawDogsAmount);
 
+    if (adsWatched < minAdsReq) {
+      return showToast(`Watch at least ${minAdsReq} ads first (${adsWatched}/${minAdsReq} watched) to verify your account before withdrawing DOGS.`, 'error');
+    }
     if (!amt || amt < minWalletDogs) {
       return showToast(`Minimum DOGS withdrawal is ${minWalletDogs} DOGS`, 'error');
     }
@@ -618,6 +623,35 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     <span className="text-success font-semibold">Auto On-Chain TX</span>
                   </div>
 
+                  {(() => {
+                    const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
+                    const minAdsReq = Number(dogsInfo?.min_ads_required ?? 5);
+                    if (adsWatched < minAdsReq) {
+                      return (
+                        <div className="rounded-xl bg-warning-soft border border-warning/30 px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-ink leading-snug">
+                            🛡️ Watch at least <strong>{minAdsReq} ads</strong> in the Mini App before withdrawing DOGS (
+                            <strong className="font-mono">{adsWatched}/{minAdsReq}</strong> watched).
+                          </span>
+                          {navigate && (
+                            <button
+                              type="button"
+                              onClick={() => navigate('gram')}
+                              className="shrink-0 px-2.5 py-1 rounded-lg bg-warning text-black text-[11px] font-bold hover:opacity-90 transition-opacity"
+                            >
+                              Watch Ads
+                            </button>
+                          )}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="text-[11px] font-medium text-success px-0.5">
+                        ✓ Account verified ({adsWatched} ads watched)
+                      </div>
+                    );
+                  })()}
+
                   <Button
                     variant="primary"
                     onClick={handleWithdrawDogs}
@@ -625,6 +659,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       isWithdrawingDogs ||
                       dogsInfo?.has_pending_withdrawal ||
                       dogsInfo?.has_reached_daily_limit ||
+                      Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ||
                       !withdrawDogsAmount ||
                       parseFloat(withdrawDogsAmount) < minDogs
                     }
@@ -645,6 +680,10 @@ export default function Wallet({ user, refreshUser, navigate }) {
                           ? `Next Withdraw in ${dogsCooldownStr} (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)})`
                           : `Daily Limit Reached (${Number(dogsInfo?.daily_withdrawals_used ?? 2)}/${Number(dogsInfo?.daily_withdrawal_limit ?? 2)} Today)`}
                       </span>
+                    ) : Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ? (
+                      <>
+                        Watch {Number(dogsInfo?.min_ads_required ?? 5) - Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0)} More Ad(s) to Withdraw
+                      </>
                     ) : (
                       <>
                         <ArrowUpRight size={15} /> Withdraw DOGS to TON

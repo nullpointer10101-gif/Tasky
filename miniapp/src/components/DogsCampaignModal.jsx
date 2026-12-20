@@ -104,6 +104,9 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const tasksRequired = Number(status?.tasks_required ?? 3);
   const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
   const totalReferrals = Number(status?.total_referrals ?? 0);
+  const adsWatched = Number(status?.total_ads_watched ?? user?.total_ads_watched ?? 0);
+  const minAdsRequired = Number(status?.min_ads_required ?? 5);
+  const hasEnoughAds = adsWatched >= minAdsRequired;
   const dailyLimit = Number(status?.daily_withdrawal_limit ?? 2);
   const dailyUsed = Number(status?.daily_withdrawals_used ?? 0);
   const hasReachedDailyLimit = Boolean(status?.has_reached_daily_limit || dailyUsed >= dailyLimit);
@@ -111,7 +114,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const serverNow = status?.server_now || null;
   const secondsUntilNextWithdrawal = status?.seconds_until_next_withdrawal ?? null;
   const recentRewards = status?.recent_rewards || [];
-  const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight && !hasReachedDailyLimit;
+  const canWithdraw = dogsBalance >= minWithdrawal && !hasInFlight && !hasReachedDailyLimit && hasEnoughAds;
 
   useEffect(() => {
     if (!isOpen || !hasReachedDailyLimit || (!nextWithdrawalAt && !secondsUntilNextWithdrawal)) {
@@ -197,6 +200,10 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
     }
     if (hasReachedDailyLimit) {
       showToast(`Daily limit reached (${dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times per 24h.`, 'error');
+      return;
+    }
+    if (!hasEnoughAds) {
+      showToast(`Watch at least ${minAdsRequired} ads first (${adsWatched}/${minAdsRequired} watched) to verify your account before withdrawing DOGS.`, 'error');
       return;
     }
     if (dogsBalance < minWithdrawal) {
@@ -393,6 +400,13 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                       placeholder="UQ... or EQ... TON wallet address"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
+                    {!hasEnoughAds && (
+                      <p className="text-[11px] font-medium text-warning bg-warning-soft border border-warning/30 rounded-lg px-2.5 py-1.5 text-center">
+                        🛡️ Watch at least <strong>{minAdsRequired} ads</strong> in the Mini App before withdrawing DOGS (
+                        <strong className="font-mono">{adsWatched}/{minAdsRequired}</strong> watched).
+                      </p>
+                    )}
+
                     <button
                       type="button"
                       onClick={handleWithdraw}
@@ -420,6 +434,8 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                             ? `Next Withdraw in ${cooldownStr} (${dailyUsed}/${dailyLimit})`
                             : `Daily Limit Reached (${dailyUsed}/${dailyLimit} Today)`}
                         </span>
+                      ) : !hasEnoughAds ? (
+                        <>Watch {minAdsRequired - adsWatched} More Ad(s) to Unlock ({adsWatched}/{minAdsRequired})</>
                       ) : dogsBalance < minWithdrawal ? (
                         <>Need {minWithdrawal - dogsBalance} more DOGS to withdraw</>
                       ) : (
