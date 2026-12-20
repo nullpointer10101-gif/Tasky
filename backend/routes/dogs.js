@@ -29,6 +29,84 @@ async function getDogsCampaignSettings(db = pool) {
   return DEFAULT_DOGS_SETTINGS;
 }
 
+/**
+ * Computes active daily DOGS withdrawal quota:
+ * - Up to `dailyLimit` (default 2) non-rejected withdrawals per 24h window.
+ * - Once `dailyLimit` withdrawals occur within a 24h window, the cooldown resets
+ *   24 hours AFTER the latest (limit-hitting) withdrawal timestamp.
+ */
+async function computeDailyDogsQuota(db, tidStr, dailyLimit = 2) {
+  const limit = Math.max(1, Number(dailyLimit || 2));
+  const { rows } = await db.query(
+    `SELECT requested_at
+     FROM dogs_withdrawals
+     WHERE telegram_id::text = $1
+       AND status NOT IN ('rejected', 'failed')
+     ORDER BY requested_at DESC
+     LIMIT 20`,
+    [tidStr]
+  );
+
+  if (!rows || rows.length === 0) {
+    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+  }
+
+  const nowMs = Date.now();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const newestMs = new Date(rows[0].requested_at).getTime();
+
+  // If newest withdrawal is already >= 24h old, full quota is available immediately
+  if (nowMs - newestMs >= DAY_MS) {
+    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+  }
+
+  const asc = rows
+    .map((r) => new Date(r.requested_at).getTime())
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => a - b);
+
+  let windowStart = null;
+  let windowCount = 0;
+  let lockUntil = null;
+
+  for (const ts of asc) {
+    if (lockUntil !== null && ts >= lockUntil) {
+      lockUntil = null;
+      windowStart = null;
+      windowCount = 0;
+    }
+
+    if (windowStart === null || ts - windowStart >= DAY_MS) {
+      windowStart = ts;
+      windowCount = 1;
+    } else {
+      windowCount += 1;
+    }
+
+    if (windowCount >= limit) {
+      lockUntil = ts + DAY_MS;
+    }
+  }
+
+  if (lockUntil !== null && nowMs < lockUntil) {
+    return {
+      dailyUsed: limit,
+      hasReachedDailyLimit: true,
+      nextWithdrawalAt: new Date(lockUntil).toISOString(),
+    };
+  }
+
+  if (windowStart !== null && nowMs - windowStart >= DAY_MS) {
+    return { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null };
+  }
+
+  return {
+    dailyUsed: windowCount,
+    hasReachedDailyLimit: false,
+    nextWithdrawalAt: null,
+  };
+}
+
 function sendAdminTelegram(msg) {
   const adminId = process.env.ADMIN_TELEGRAM_ID || '8823265955';
   if (bot && !bot.isDummy && typeof bot.sendMessage === 'function' && adminId) {
@@ -43,7 +121,7 @@ const publicRouter = express.Router();
 publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
-    const [settings, userRes, rewardsRes, withdrawalsRes, dailyCountRes] = await Promise.all([
+    const [settings, userRes, rewardsRes, withdrawalsRes] = await Promise.all([
       getDogsCampaignSettings(),
       pool.query(
         'SELECT telegram_id, username, first_name, referral_code, dogs_balance, total_referrals, valid_referrals, gram_wallet_address, wallet_address FROM users WHERE telegram_id::text = $1',
@@ -65,15 +143,6 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
          ORDER BY requested_at DESC
          LIMIT 20`,
         [tidStr]
-      ),
-      pool.query(
-        `SELECT requested_at
-         FROM dogs_withdrawals
-         WHERE telegram_id::text = $1
-           AND status NOT IN ('rejected', 'failed')
-           AND requested_at >= NOW() - INTERVAL '24 hours'
-         ORDER BY requested_at DESC`,
-        [tidStr]
       )
     ]);
 
@@ -87,15 +156,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
-    const recentActiveRows = dailyCountRes.rows || [];
-    const dailyUsed = recentActiveRows.length;
-    const hasReachedDailyLimit = dailyUsed >= dailyLimit;
-    let nextWithdrawalAt = null;
-    if (hasReachedDailyLimit && recentActiveRows[dailyLimit - 1]?.requested_at) {
-      nextWithdrawalAt = new Date(
-        new Date(recentActiveRows[dailyLimit - 1].requested_at).getTime() + 24 * 60 * 60 * 1000
-      ).toISOString();
-    }
+    const { dailyUsed, hasReachedDailyLimit, nextWithdrawalAt } = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
 
     res.json({
       active: settings.active !== false,
@@ -186,26 +247,12 @@ publicRouter.post('/withdraw', async (req, res) => {
     }
 
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 2));
-    const dailyCountRes = await client.query(
-      `SELECT requested_at
-       FROM dogs_withdrawals
-       WHERE telegram_id::text = $1
-         AND status NOT IN ('rejected', 'failed')
-         AND requested_at >= NOW() - INTERVAL '24 hours'
-       ORDER BY requested_at DESC`,
-      [tidStr]
-    );
-    const recentActiveRows = dailyCountRes.rows || [];
-    const dailyUsed = recentActiveRows.length;
-    if (dailyUsed >= dailyLimit) {
-      const oldestSlot = recentActiveRows[dailyLimit - 1]?.requested_at;
-      const nextWithdrawalAt = oldestSlot
-        ? new Date(new Date(oldestSlot).getTime() + 24 * 60 * 60 * 1000).toISOString()
-        : null;
+    const quota = await computeDailyDogsQuota(client, tidStr, dailyLimit);
+    if (quota.hasReachedDailyLimit) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Daily limit reached (${dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times every 24 hours.`,
-        next_withdrawal_at: nextWithdrawalAt
+        error: `Daily limit reached (${quota.dailyUsed}/${dailyLimit}). You can withdraw DOGS up to ${dailyLimit} times every 24 hours.`,
+        next_withdrawal_at: quota.nextWithdrawalAt
       });
     }
 
