@@ -85,8 +85,8 @@ export default function Referral({ user, onOpenDogsCampaign }) {
     (user?.referral_code
       ? `https://t.me/TaskyAppbot?start=${user.referral_code}`
       : user?.telegram_id
-      ? `https://t.me/TaskyAppbot?start=${user.telegram_id}`
-      : '');
+        ? `https://t.me/TaskyAppbot?start=${user.telegram_id}`
+        : '');
 
   const handleCopy = () => {
     if (referralLink) {
@@ -142,11 +142,10 @@ export default function Referral({ user, onOpenDogsCampaign }) {
                   showToast('Leaderboard is currently locked. Season 2 coming soon.', 'info');
                 }
               }}
-              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === tab.id
+              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.id
                   ? 'bg-surface text-ink shadow-sm border border-border'
                   : 'text-ink-soft hover:text-ink border border-transparent'
-              }`}
+                }`}
             >
               {tab.id === 'leaderboard' && <Lock size={12} />}
               <span>{tab.label}</span>

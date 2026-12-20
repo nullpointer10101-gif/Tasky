@@ -166,6 +166,26 @@ export default function App() {
   }
 
   const lastRefreshRef = useRef(0);
+  const lastChannelCheckRef = useRef(0);
+
+  const checkLiveChannelsOnResume = async (telegramId) => {
+    if (!telegramId) return;
+    try {
+      const { getChannelStatus } = await import('./api');
+      const { data } = await getChannelStatus(telegramId);
+      if (data && Array.isArray(data.definitive_missing) && data.definitive_missing.length > 0) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                channels_v3_verified: false,
+                missing_channels: data.definitive_missing,
+              }
+            : prev
+        );
+      }
+    } catch (_) {}
+  };
 
   useEffect(() => {
     console.log('[App] Mounted. Adding visibility change listener.');
@@ -181,6 +201,10 @@ export default function App() {
       console.log(`[App] Visibility changed to: ${document.visibilityState}`);
       if (document.visibilityState === 'visible') {
         const now = Date.now();
+        if (now - lastChannelCheckRef.current > 8_000) {
+          lastChannelCheckRef.current = now;
+          checkLiveChannelsOnResume(tgUser?.id);
+        }
         // 60-second cooldown — prevents hammering /api/user on every app resume
         if (now - lastRefreshRef.current > 60_000) {
           lastRefreshRef.current = now;

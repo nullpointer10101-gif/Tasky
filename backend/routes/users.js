@@ -44,7 +44,12 @@ const queryTelegramChatMemberWithRetry = async (identifier, userId, retries = 2)
         const result = await queryTelegramChatMember(identifier, userId);
         if (result.ok) return result;
         // If error is definitive (user not in chat), don't retry
-        if (result.description && (result.description.includes('PARTICIPANT_ID_INVALID') || result.description.includes('user not found'))) return result;
+        if (result.description) {
+            const desc = result.description.toLowerCase();
+            if (desc.includes('participant_id_invalid') || desc.includes('user not found') || desc.includes('member not found') || desc.includes('user_not_participant')) {
+                return result;
+            }
+        }
         if (attempt < retries) await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
     }
     return { ok: false, error: 'MAX_RETRIES' };
@@ -69,7 +74,7 @@ const checkTelegramMembership = async (channelKeyOrHandle, telegramId) => {
         }
         if (res.description) {
             const desc = res.description.toLowerCase();
-            if (desc.includes('participant_id_invalid') || desc.includes('user not found') || desc.includes('user_not_participant')) {
+            if (desc.includes('participant_id_invalid') || desc.includes('user not found') || desc.includes('member not found') || desc.includes('user_not_participant')) {
                 return false; // definitive: NOT a member
             }
         }
@@ -161,28 +166,26 @@ router.post('/register', async (req, res) => {
             }
             await client.query('COMMIT');
 
-            // Periodic live membership check (every 6h) if user was previously verified:
-            // Only flips channels_v3_verified = FALSE if Telegram definitively confirms user left/kicked.
+            // Live membership check on every app open if user was previously verified:
+            // Runs all 4 checks in parallel with a 2500ms timeout; only flips channels_v3_verified = FALSE
+            // if Telegram definitively confirms user left/kicked from any channel.
             if (existingUser.channels_v3_verified && BOT_TOKEN) {
-                const lastCheckMs = existingUser.last_channel_check_at ? new Date(existingUser.last_channel_check_at).getTime() : 0;
-                if (!lastCheckMs || (Date.now() - lastCheckMs) > 6 * 60 * 60 * 1000) {
-                    try {
-                        const liveCheck = await checkAllFourChannels(String(telegram_id), 2500);
-                        if (liveCheck.definitiveMissing.length > 0) {
-                            await pool.query(
-                                'UPDATE users SET channels_v3_verified = FALSE, last_channel_check_at = NOW() WHERE telegram_id::text = $1',
-                                [String(telegram_id)]
-                            );
-                            existingUser.channels_v3_verified = false;
-                            existingUser.missing_channels = liveCheck.definitiveMissing.map((m) => m.key);
-                        } else if (liveCheck.apiErrors === 0) {
-                            await pool.query(
-                                'UPDATE users SET last_channel_check_at = NOW() WHERE telegram_id::text = $1',
-                                [String(telegram_id)]
-                            );
-                        }
-                    } catch (_) {}
-                }
+                try {
+                    const liveCheck = await checkAllFourChannels(String(telegram_id), 2500);
+                    if (liveCheck.definitiveMissing.length > 0) {
+                        await pool.query(
+                            'UPDATE users SET channels_v3_verified = FALSE, last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                            [String(telegram_id)]
+                        );
+                        existingUser.channels_v3_verified = false;
+                        existingUser.missing_channels = liveCheck.definitiveMissing.map((m) => m.key);
+                    } else if (liveCheck.apiErrors === 0) {
+                        await pool.query(
+                            'UPDATE users SET last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                            [String(telegram_id)]
+                        );
+                    }
+                } catch (_) {}
             }
 
             const adminIds = process.env.ADMIN_TELEGRAM_ID ? process.env.ADMIN_TELEGRAM_ID.split(',').map(id => id.trim()) : [];

@@ -9,11 +9,11 @@ import {
 } from "lucide-react";
 
 const DEFAULT_PRIZE_STRUCTURE = [
-  { rankMin: 1,  rankMax: 1,  gram: 1.50, tasky: 30000, label: "🥇 1st Place" },
-  { rankMin: 2,  rankMax: 2,  gram: 0.75, tasky: 15000, label: "🥈 2nd Place" },
-  { rankMin: 3,  rankMax: 3,  gram: 0.40, tasky: 8000,  label: "🥉 3rd Place" },
-  { rankMin: 4,  rankMax: 10, gram: 0.15, tasky: 3000,  label: "🏅 Ranks 4–10" },
-  { rankMin: 11, rankMax: 20, gram: 0.08, tasky: 1500,  label: "🎖️ Ranks 11–20" },
+  { rankMin: 1, rankMax: 1, gram: 1.50, tasky: 30000, label: "🥇 1st Place" },
+  { rankMin: 2, rankMax: 2, gram: 0.75, tasky: 15000, label: "🥈 2nd Place" },
+  { rankMin: 3, rankMax: 3, gram: 0.40, tasky: 8000, label: "🥉 3rd Place" },
+  { rankMin: 4, rankMax: 10, gram: 0.15, tasky: 3000, label: "🏅 Ranks 4–10" },
+  { rankMin: 11, rankMax: 20, gram: 0.08, tasky: 1500, label: "🎖️ Ranks 11–20" },
 ];
 
 function getRankMeta(rank) {
@@ -25,25 +25,25 @@ function getRankMeta(rank) {
 }
 
 export default function ChampionshipPayouts() {
-  const [tournament, setTournament]       = useState(null);
-  const [winners, setWinners]             = useState([]);
+  const [tournament, setTournament] = useState(null);
+  const [winners, setWinners] = useState([]);
   const [prizeStructure, setPrizeStructure] = useState(DEFAULT_PRIZE_STRUCTURE);
-  const [loading, setLoading]             = useState(true);
-  const [distributing, setDistributing]   = useState(false);
-  const [announcing, setAnnouncing]       = useState(false);
-  const [creating, setCreating]           = useState(false);
-  const [result, setResult]               = useState(null);
-  const [customMsg, setCustomMsg]         = useState("");
-  const [copiedId, setCopiedId]           = useState(null);
-  const [filter, setFilter]               = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [distributing, setDistributing] = useState(false);
+  const [announcing, setAnnouncing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [result, setResult] = useState(null);
+  const [customMsg, setCustomMsg] = useState("");
+  const [copiedId, setCopiedId] = useState(null);
+  const [filter, setFilter] = useState("all");
 
   // Proof Modal state
-  const [payoutModal, setPayoutModal]     = useState(null);
-  const [txHashInput, setTxHashInput]     = useState("");
-  const [notifyUser, setNotifyUser]       = useState(true);
+  const [payoutModal, setPayoutModal] = useState(null);
+  const [txHashInput, setTxHashInput] = useState("");
+  const [notifyUser, setNotifyUser] = useState(true);
   const [broadcastChan, setBroadcastChan] = useState(true);
   const [submittingProof, setSubmittingProof] = useState(false);
-  const [detectingTx, setDetectingTx]     = useState(false);
+  const [detectingTx, setDetectingTx] = useState(false);
   const [detectedSource, setDetectedSource] = useState(null); // 'clipboard' | 'blockchain' | null
 
   const getPrize = (rank) => {
@@ -96,7 +96,7 @@ export default function ChampionshipPayouts() {
         const res = await fetch(`https://tonapi.io/v2/blockchain/accounts/${encodeURIComponent(cleanAddr)}/transactions?limit=3`);
         if (!res.ok) throw new Error('TonAPI request failed');
         const data = await res.json();
-        
+
         if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
           const latestTx = data.transactions[0];
           const txTime = latestTx.utime * 1000;
@@ -170,7 +170,7 @@ export default function ChampionshipPayouts() {
       const res = await fetch(`https://tonapi.io/v2/blockchain/accounts/${encodeURIComponent(cleanAddr)}/transactions?limit=3`);
       if (!res.ok) throw new Error('TonAPI request failed');
       const data = await res.json();
-      
+
       if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
         const latestTx = data.transactions[0];
         if (latestTx.hash) {
@@ -216,7 +216,7 @@ export default function ChampionshipPayouts() {
   const copyAllBatchList = () => {
     const list = winners
       .filter(w => w.gram_wallet_address && getPrize(w.rank).gram > 0)
-      .map(w => `${w.gram_wallet_address},${getPrize(w.rank).gram},Tasky Leaderboard Prize - Rank #${w.rank} (${w.username ? "@"+w.username : w.first_name})`)
+      .map(w => `${w.gram_wallet_address},${getPrize(w.rank).gram},Tasky Leaderboard Prize - Rank #${w.rank} (${w.username ? "@" + w.username : w.first_name})`)
       .join("\n");
     if (!list) {
       toast.error("No valid wallets to export");
@@ -294,7 +294,7 @@ export default function ChampionshipPayouts() {
   const handleDistribute = async () => {
     const missingWallets = winners.filter(w => getPrize(w.rank).gram > 0 && !w.gram_wallet_address);
     if (missingWallets.length > 0) {
-      const names = missingWallets.map(w => `#${w.rank} ${w.username ? "@"+w.username : w.first_name}`).join(", ");
+      const names = missingWallets.map(w => `#${w.rank} ${w.username ? "@" + w.username : w.first_name}`).join(", ");
       if (!window.confirm(`⚠️ ${missingWallets.length} winners have no GRAM wallet saved:\n${names}\n\nTASKY balance will be credited instantly. GRAM for these users must be sent manually later. Continue?`)) return;
     }
     if (!window.confirm(`🏆 Distribute Grand Finale Prizes to ${winners.length} championship winners?\n• TASKY balances credited automatically\n• High-impact VIP broadcast posted to @TaskyPayouts\n• You can pay GRAM to wallets from your external wallet below.`)) return;
@@ -371,7 +371,7 @@ export default function ChampionshipPayouts() {
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-all">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-          
+
           <button onClick={handleStartReferralChampionship} disabled={creating}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-black transition-all shadow-md">
             {creating ? <Loader2 size={13} className="animate-spin" /> : <PlusCircle size={13} />}
@@ -419,7 +419,7 @@ export default function ChampionshipPayouts() {
               <span className="font-bold text-white text-sm">Top {maxWinners} Leaderboard Finalists</span>
               <span className="text-xs text-slate-500 font-mono">({filteredWinners.length}/{winners.length})</span>
             </div>
-            
+
             {/* Quick Filter Tabs */}
             <div className="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-xs">
               {[
@@ -577,7 +577,7 @@ export default function ChampionshipPayouts() {
                 <Copy size={11} /> Copy All (CSV)
               </button>
             </div>
-            
+
             <div className="p-3 space-y-2 max-h-80 overflow-y-auto">
               {winners.filter(w => w.gram_wallet_address && getPrize(w.rank).gram > 0).map(w => {
                 const prize = getPrize(w.rank);
@@ -589,20 +589,20 @@ export default function ChampionshipPayouts() {
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-black text-yellow-400">#{w.rank}</span>
-                        <span className="text-xs font-semibold text-slate-200 truncate max-w-[100px]">{w.username ? "@"+w.username : w.first_name}</span>
+                        <span className="text-xs font-semibold text-slate-200 truncate max-w-[100px]">{w.username ? "@" + w.username : w.first_name}</span>
                         {w.is_paid && <span className="text-[9px] bg-emerald-900/60 text-emerald-300 font-bold px-1 rounded">PAID</span>}
                       </div>
                       <div className="text-xs text-cyan-300 font-black">{prize.gram} GRAM</div>
                     </div>
-                    
+
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
-                      <button onClick={() => copy(w.gram_wallet_address, "send_"+w.telegram_id)}
+                      <button onClick={() => copy(w.gram_wallet_address, "send_" + w.telegram_id)}
                         title="Copy Address"
                         className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono flex items-center gap-1 transition-colors truncate max-w-[120px]">
-                        {copiedId === "send_"+w.telegram_id ? <CheckCircle size={11} className="text-green-400" /> : <Copy size={11} />}
+                        {copiedId === "send_" + w.telegram_id ? <CheckCircle size={11} className="text-green-400" /> : <Copy size={11} />}
                         {w.gram_wallet_address.slice(0, 4)}...{w.gram_wallet_address.slice(-4)}
                       </button>
-                      
+
                       <div className="flex items-center gap-1">
                         <a
                           href={tonkeeperUrl}
@@ -631,7 +631,7 @@ export default function ChampionshipPayouts() {
                   <p className="text-orange-400 text-xs font-semibold mb-1">⚠️ {missingWalletCount} winners with no wallet (DM to collect):</p>
                   {winners.filter(w => !w.gram_wallet_address).map(w => (
                     <div key={w.telegram_id} className="text-xs text-slate-400 py-0.5 flex justify-between">
-                      <span>#{w.rank} {w.username ? "@"+w.username : w.first_name}</span>
+                      <span>#{w.rank} {w.username ? "@" + w.username : w.first_name}</span>
                       <span className="text-orange-300 font-bold">{getPrize(w.rank).gram} GRAM</span>
                     </div>
                   ))}
