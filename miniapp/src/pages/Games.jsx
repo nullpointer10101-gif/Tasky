@@ -1175,21 +1175,12 @@ export default function Games({ user, refreshUser }) {
 
             {/* Game 2 Card: Whack-a-Dog */}
             <div className="rounded-3xl bg-surface border border-success/40 overflow-hidden shadow-soft flex flex-col justify-between">
-              <div className="relative h-40 w-full bg-gradient-to-b from-sky-200 via-emerald-200 to-lime-300 dark:from-emerald-900 dark:via-emerald-950 dark:to-slate-950 overflow-hidden flex items-end justify-center gap-4 pb-5">
-                <div className="absolute -top-6 -right-6 w-28 h-28 rounded-full bg-amber-300/45 blur-xl pointer-events-none" />
-                <div className="absolute top-4 left-6 w-16 h-5 rounded-full bg-white/60 dark:bg-white/10 blur-[2px] pointer-events-none" />
-                <div className="flex flex-col items-center">
-                  <span className="text-4xl drop-shadow-md -mb-2 z-10">🐶</span>
-                  <div className="w-16 h-5 rounded-full bg-amber-900/55 border-2 border-emerald-700/30 shadow-inner" />
-                </div>
-                <div className="flex flex-col items-center -translate-y-2">
-                  <span className="text-5xl drop-shadow-lg -mb-2 z-10">👑</span>
-                  <div className="w-20 h-6 rounded-full bg-amber-900/60 border-2 border-emerald-700/30 shadow-inner" />
-                </div>
-                <div className="flex flex-col items-center">
-                  <span className="text-4xl drop-shadow-md -mb-2 z-10">🪙</span>
-                  <div className="w-16 h-5 rounded-full bg-amber-900/55 border-2 border-emerald-700/30 shadow-inner" />
-                </div>
+              <div className="relative h-40 w-full bg-gradient-to-br from-emerald-200 to-lime-100 overflow-hidden">
+                <img
+                  src="/games/memory-match.jpg"
+                  alt="Whack-a-Dog"
+                  className="w-full h-full object-cover"
+                />
                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white font-mono text-[10px] font-bold">
                   +10 DOGS / win
                 </div>
