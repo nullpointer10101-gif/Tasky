@@ -4,7 +4,7 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const { checkFraud } = require('../utils/fraud');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
-const { DOGS_JETTON_MASTER, getTreasuryWalletAddress, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs } = require('../services/dogsPayoutService');
+const { DOGS_JETTON_MASTER, getTreasuryWalletAddress, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs, processPendingDogsWithdrawals } = require('../services/dogsPayoutService');
 
 const DEFAULT_DOGS_SETTINGS = {
   active: true,
@@ -486,16 +486,19 @@ publicRouter.post('/withdraw', async (req, res) => {
     res.json({
       success: true,
       auto_payout_started: autoEligible,
+      batch_queued: autoEligible,
       message: autoEligible
-        ? `⚡ Sending ${amount} DOGS automatically to your TON wallet!`
+        ? `🐶 Queued! ${amount} DOGS will be auto-paid to your TON wallet within 30 minutes.`
         : `🐶 Withdrawal request for ${amount} DOGS submitted!`,
       withdrawal: wRes.rows[0],
       new_dogs_balance: parseFloat((currentBalance - amount).toFixed(4))
     });
 
     if (autoEligible) {
-      tryAutoPayoutDogs(wRes.rows[0].id, amount, targetWallet, tidStr, fraud.flagged, fraud.reason)
-        .catch(err => console.error('[DOGS] Auto-payout trigger error:', err.message));
+      // Trigger the smart batch queue: flushes immediately if >=4 are pending,
+      // otherwise waits up to 20 min to batch 2-4 payouts into 1 low-gas TX.
+      processPendingDogsWithdrawals()
+        .catch(err => console.error('[DOGS] Batch queue check error:', err.message));
     }
   } catch (err) {
     await client.query('ROLLBACK');

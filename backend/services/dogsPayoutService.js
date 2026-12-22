@@ -169,6 +169,8 @@ function withTreasuryTxLock(fn) {
 const ATTACHED_JETTON_TON = '0.038';
 const MIN_GAS_PER_TX = 0.038;
 const MIN_GAS_BUFFER = 0.01;
+const BATCH_SIZE = 4;
+const BATCH_MAX_WAIT_MINUTES = 20;
 
 /**
  * Builds a minimal-gas TEP-74 Jetton transfer body (no forward_ton_amount / comment cell).
@@ -413,27 +415,43 @@ async function processPendingDogsWithdrawals() {
     );
 
     const pendingRes = await pool.query(`
-      SELECT dw.id, dw.telegram_id, dw.dogs_amount, dw.wallet_address, dw.is_flagged, dw.flag_reason
+      SELECT dw.id, dw.telegram_id, dw.dogs_amount, dw.wallet_address, dw.is_flagged, dw.flag_reason, dw.requested_at
       FROM dogs_withdrawals dw
       LEFT JOIN users u ON u.telegram_id = dw.telegram_id
       WHERE dw.status = 'pending'
         AND (dw.is_flagged = FALSE OR dw.is_flagged IS NULL)
         AND COALESCE(u.is_banned, FALSE) = FALSE
       ORDER BY dw.id ASC
-      LIMIT 4
-    `);
+      LIMIT $1
+    `, [BATCH_SIZE]);
 
     if (pendingRes.rows.length === 0) return;
 
-    // Validate addresses & lock up to 4 legitimate rows into a single WalletV4 batch TX
-    const lockedRows = [];
+    // Smart flush rule:
+    //  - Flush immediately if 4 legitimate pending withdrawals are queued
+    //  - Otherwise wait until the oldest legitimate withdrawal is >= 20 min old
+    const validCandidates = [];
     for (const row of pendingRes.rows) {
       try {
         Address.parse(String(row.wallet_address || '').trim());
+        validCandidates.push(row);
       } catch (_) {
         console.warn(`[DogsAutoPayout] Skipping #${row.id}: invalid TON address`);
-        continue;
       }
+    }
+    if (validCandidates.length === 0) return;
+
+    const oldestReqMs = new Date(validCandidates[0].requested_at).getTime();
+    const oldestAgeMin = Number.isFinite(oldestReqMs) ? (Date.now() - oldestReqMs) / 60000 : BATCH_MAX_WAIT_MINUTES;
+    if (validCandidates.length < BATCH_SIZE && oldestAgeMin < BATCH_MAX_WAIT_MINUTES) {
+      const waitLeft = Math.max(1, Math.ceil(BATCH_MAX_WAIT_MINUTES - oldestAgeMin));
+      console.log(`[DogsAutoPayout] Holding ${validCandidates.length}/${BATCH_SIZE} pending payout(s) for batching (oldest ${oldestAgeMin.toFixed(1)}m old, flushes in ~${waitLeft}m or when ${BATCH_SIZE} queued).`);
+      return;
+    }
+
+    // Lock the valid batch rows atomically
+    const lockedRows = [];
+    for (const row of validCandidates) {
       const lockRes = await pool.query(
         `UPDATE dogs_withdrawals SET status = 'processing' WHERE id = $1 AND status = 'pending' RETURNING *`,
         [row.id]

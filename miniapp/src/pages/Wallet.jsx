@@ -120,7 +120,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
     if (activeTab !== 'withdraw' || !dogsInfo?.has_pending_withdrawal) return;
     const iv = setInterval(() => {
       fetchDogsData();
-    }, 4000);
+    }, 15000);
     return () => clearInterval(iv);
   }, [activeTab, dogsInfo?.has_pending_withdrawal]);
 
@@ -219,7 +219,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
       if (error) {
         showToast(error, 'error');
       } else if (data?.success) {
-        showToast(data.message || `Sending ${amt} DOGS to your TON wallet!`, 'success');
+        showToast(data.message || `Queued! ${amt} DOGS will be auto-paid within 30 minutes.`, 'success');
         triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
         setWithdrawDogsAmount('');
         await fetchDogsData();
@@ -614,7 +614,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                         {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
                       </strong>
                     </span>
-                    <span className="text-success font-semibold">{t('wallet.autoOnChainTx')}</span>
+                    <span className="text-success font-semibold">Auto-paid under 30m</span>
                   </div>
 
                   {(() => {
@@ -665,7 +665,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       </>
                     ) : dogsInfo?.has_pending_withdrawal ? (
                       <>
-                        <Clock size={15} /> DOGS Payout In Progress
+                        <Clock size={15} /> Queued · Auto-paid within 30m
                       </>
                     ) : dogsInfo?.has_reached_daily_limit ? (
                       <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
