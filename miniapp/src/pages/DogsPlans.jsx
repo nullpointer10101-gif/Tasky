@@ -524,7 +524,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         </div>
 
         {/* DOGS Balance Summary */}
-        <Card padding="p-4" className="bg-gradient-to-br from-warning/10 via-surface to-surface border-warning/25">
+        <Card padding="p-4" className="bg-gradient-to-br from-warning/15 via-surface to-surface border-warning/35">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center text-xl">
@@ -541,9 +541,14 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               </div>
             </div>
             <div className="text-right">
-              <span className="font-mono text-[10px] text-ink-faint block">Plan Claims Go To</span>
-              <span className="font-mono text-[11px] font-bold text-success">DOGS Balance</span>
+              <span className="font-mono text-[10px] text-ink-faint block">Max Pack Payout</span>
+              <span className="font-mono text-[11px] font-bold text-success">Up to 50,000 DOGS 🔥</span>
             </div>
+          </div>
+          <div className="mt-3 pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-soft">
+            <span>⚡ Instant On-Chain Activation</span>
+            <span>🦴 Direct to DOGS Balance</span>
+            <span>♻️ Renewable Every Cycle</span>
           </div>
         </Card>
 
@@ -715,11 +720,16 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     </div>
 
                     {!isComingSoon ? (
-                      <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[10px] font-mono text-ink-soft">
-                        <span className="text-ink font-semibold">
-                          +{Number(plan.daily_dogs || 0).toLocaleString()}/day
-                        </span>
-                        <span className="text-ink-faint">{plan.validity_days}d</span>
+                      <div className="pt-2 border-t border-border/70 space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-ink-soft">
+                          <span className="text-ink font-semibold">
+                            +{Number(plan.daily_dogs || 0).toLocaleString()}/day
+                          </span>
+                          <span className="text-ink-faint">{plan.validity_days}d</span>
+                        </div>
+                        <div className="px-2 py-1 rounded-lg bg-success-soft/70 border border-success/25 text-center font-mono text-[10px] font-bold text-success">
+                          🎁 {Number(plan.total_dogs || 0).toLocaleString()} DOGS Total
+                        </div>
                       </div>
                     ) : (
                       <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[10px] font-mono text-ink-faint">
@@ -934,10 +944,34 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
                 {selectedPlan.payment_type === 'wallet_gram' && (
                   <div className="space-y-3 pt-1">
+                    <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-warning/10 to-purple-500/15 border border-success/30 text-center">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-success block">
+                        Guaranteed Cycle Reward
+                      </span>
+                      <span className="font-display text-lg font-extrabold text-ink">
+                        +{Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS 🦴
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border space-y-1.5 text-[11px] text-ink-soft">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={13} className="text-success shrink-0" />
+                        <span>Instant auto-activation after TON wallet transfer</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={13} className="text-success shrink-0" />
+                        <span>Credits straight to your withdrawable DOGS balance</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={13} className="text-success shrink-0" />
+                        <span>Re-purchase again once your {selectedPlan.validity_days}-day cycle completes</span>
+                      </div>
+                    </div>
+
                     <div className="p-3 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2 text-[11px] text-ink-soft">
                       <AlertCircle size={14} className="text-warning shrink-0 mt-0.5" />
                       <span>
-                        External TON wallet payment only (<strong className="text-ink">{selectedPlan.price_gram} GRAM</strong>). In-game GRAM balance cannot be used. Daily claims credit to your DOGS balance.
+                        External TON wallet payment only (<strong className="text-ink">{selectedPlan.price_gram} GRAM</strong>). In-game GRAM balance cannot be used.
                       </span>
                     </div>
 
@@ -957,7 +991,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                         </>
                       ) : (
                         <>
-                          <Wallet size={15} /> Buy {selectedPlan.name} · {selectedPlan.price_gram} GRAM
+                          <Wallet size={15} /> Unlock +{Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS · {selectedPlan.price_gram} GRAM
                         </>
                       )}
                     </Button>
