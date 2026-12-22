@@ -690,15 +690,17 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   onClick={() => setSelectedPlan(plan)}
                   className={`text-left rounded-3xl bg-gradient-to-b ${accent.glow} bg-surface border ${accent.border} p-3.5 flex flex-col justify-between gap-3 transition-all shadow-sm relative overflow-hidden`}
                 >
-                  {/* Clean Square Image + Single Corner Badge */}
+                  {/* Clean Square Image + Single Corner Badge (Fast Eager Load) */}
                   <div className="relative w-full aspect-square rounded-2xl overflow-hidden border border-border bg-surface-soft">
                     <img
                       src={plan.image || '/plans/hound-boost.jpg'}
                       alt={plan.name}
+                      loading="eager"
+                      decoding="async"
                       className={`w-full h-full object-cover ${isComingSoon ? 'opacity-65 grayscale-[30%]' : ''}`}
                     />
                     <span
-                      className={`absolute top-2 left-2 px-2 py-0.5 rounded-full border backdrop-blur-md font-mono text-[8.5px] font-bold uppercase tracking-wider bg-surface/90 ${accent.pill}`}
+                      className={`absolute top-2 left-2 px-2 py-0.5 rounded-full border backdrop-blur-md font-mono text-[8.5px] font-bold uppercase tracking-wider bg-surface/95 shadow-sm ${accent.pill}`}
                     >
                       {getPlanTag(plan)}
                     </span>
@@ -714,33 +716,53 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     )}
                   </div>
 
-                  {/* Clean Pack Summary */}
-                  <div className="space-y-1.5 w-full">
-                    <div className="flex items-baseline justify-between gap-1.5">
-                      <h3 className="font-display text-sm font-bold text-ink leading-tight truncate">
-                        {getPlanName(plan)}
-                      </h3>
-                      <span className="font-mono text-[10px] text-ink-faint shrink-0">
-                        {isComingSoon ? '' : `${plan.validity_days}${t('plans.daysShort')}`}
-                      </span>
-                    </div>
-
-                    <p className="font-mono text-xs font-bold text-warning">
-                      {isComingSoon
-                        ? t('plans.comingSoon')
-                        : isFree
-                          ? t('plans.free10Refs')
-                          : `${plan.price_gram} GRAM`}
-                    </p>
+                  {/* Dominant Dopamine Reward + Bold Price */}
+                  <div className="space-y-2 w-full">
+                    <h3 className="font-display text-sm font-extrabold text-ink leading-tight truncate">
+                      {getPlanName(plan)}
+                    </h3>
 
                     {!isComingSoon ? (
-                      <div className="px-2 py-1 rounded-lg bg-success-soft/80 border border-success/20 text-center font-mono text-[10.5px] font-bold text-success">
-                        +{Number(plan.total_dogs || 0).toLocaleString()} DOGS
-                      </div>
+                      <>
+                        {/* Dominant Total Reward Hero Pill */}
+                        <div className="rounded-xl bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-teal-500/15 border border-success/35 px-2.5 py-2 text-center">
+                          <span className="font-display text-base sm:text-lg font-black text-success leading-none block tabular-nums">
+                            {Number(plan.total_dogs || 0).toLocaleString()} DOGS
+                          </span>
+                          <span className="font-mono text-[9.5px] font-semibold text-ink-soft block mt-0.5 tabular-nums">
+                            +{Number(plan.daily_dogs || 0).toLocaleString()}/d × {plan.validity_days}{t('plans.daysShort')}
+                          </span>
+                        </div>
+
+                        {/* Dominant Price + CTA Row */}
+                        <div
+                          className={`w-full py-2 px-2.5 rounded-xl font-mono text-xs font-extrabold text-center shadow-sm ${
+                            plan.plan_key === 'alpha_2500'
+                              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white'
+                              : plan.plan_key === 'top_dog_5000'
+                              ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black'
+                              : isFree
+                              ? 'bg-success text-white'
+                              : 'bg-brand text-white'
+                          }`}
+                        >
+                          {isFree ? t('plans.free10Refs') : `${plan.price_gram} GRAM →`}
+                        </div>
+                      </>
                     ) : (
-                      <div className="px-2 py-1 rounded-lg bg-surface-soft border border-border text-center font-mono text-[10px] text-ink-faint">
-                        {t('plans.tba')}
-                      </div>
+                      <>
+                        <div className="rounded-xl bg-surface-soft border border-border px-2.5 py-2 text-center">
+                          <span className="font-display text-sm font-bold text-ink-faint block">
+                            ??? DOGS
+                          </span>
+                          <span className="font-mono text-[9.5px] text-ink-faint block mt-0.5">
+                            {t('plans.newVipTier')}
+                          </span>
+                        </div>
+                        <div className="w-full py-2 px-2.5 rounded-xl bg-surface-soft border border-border font-mono text-[11px] font-bold text-ink-faint text-center">
+                          {t('plans.comingSoon')}
+                        </div>
+                      </>
                     )}
                   </div>
                 </motion.button>
