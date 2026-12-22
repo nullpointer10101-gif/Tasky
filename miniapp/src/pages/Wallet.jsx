@@ -489,7 +489,6 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const tabs = [
     { id: 'withdraw', label: t('wallet.tabWithdraw'), icon: WalletIcon },
     { id: 'swap', label: t('wallet.tabSwap'), icon: ArrowRightLeft },
-    { id: 'history', label: t('wallet.tabLedger'), icon: History },
   ];
 
   const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
@@ -497,20 +496,14 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const dogsHistory = dogsInfo?.withdrawals || [];
 
   return (
-    <div className="p-4 md:p-6 space-y-5 pb-24 md:pb-10">
-      {/* Treasury Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
-            {t('wallet.eyebrow')}
-          </span>
-          <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-            {t('wallet.title')}
-          </h1>
-        </div>
+    <div className="p-4 md:p-6 space-y-4 pb-24 md:pb-10">
+      {/* Clean Header & Switcher */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold text-ink tracking-tight">
+          {t('wallet.title')}
+        </h1>
 
-        {/* Segmented Switcher */}
-        <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
+        <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border shrink-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -518,13 +511,13 @@ export default function Wallet({ user, refreshUser, navigate }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeTab === tab.id
                     ? 'bg-surface text-ink shadow-sm border border-border'
                     : 'text-ink-soft hover:text-ink border border-transparent'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={13} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -532,38 +525,37 @@ export default function Wallet({ user, refreshUser, navigate }) {
         </div>
       </div>
 
-      {/* Treasury Multi-Asset Summary Strip */}
-      <div className="hero-mesh-card rounded-3xl p-4 sm:p-5 grid grid-cols-3 gap-3">
-        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-brand-ink block">
-            {t('wallet.taskyVault')}
+      {/* Compact Balance Strip */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="bg-surface border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-warning block">
+            {t('wallet.dogsBalance')}
           </span>
-          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
-            {Math.floor(Number(balance || 0)).toLocaleString()}
+          <span className="font-mono text-base font-bold text-ink tabular-nums mt-0.5 block truncate">
+            {dogsAvail.toFixed(0)} 🦴
           </span>
         </div>
-        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-success block">
+        <div className="bg-surface border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-success block">
             {t('wallet.gramBalance')}
           </span>
-          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
+          <span className="font-mono text-base font-bold text-ink tabular-nums mt-0.5 block truncate">
             {parseFloat(gramInfo?.gram_balance || 0).toFixed(4)}
           </span>
         </div>
-        <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-warning block">
-            {t('wallet.dogsBalance')}
+        <div className="bg-surface border border-border rounded-2xl p-3">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-brand-ink block">
+            {t('wallet.taskyVault')}
           </span>
-          <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
-            {dogsAvail.toFixed(0)} 🦴
+          <span className="font-mono text-base font-bold text-ink tabular-nums mt-0.5 block truncate">
+            {Math.floor(Number(balance || 0)).toLocaleString()}
           </span>
         </div>
       </div>
 
       {/* Main Views */}
       {activeTab === 'withdraw' ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* 1. DOGS CURRENCY CASHOUT CARD (Min 100 DOGS) */}
             <Card padding="p-5" className="flex flex-col justify-between gap-4">
               <div>
@@ -878,50 +870,6 @@ export default function Wallet({ user, refreshUser, navigate }) {
                 </div>
               )}
             </Card>
-          </div>
-
-          {/* 3. TASKY ON-CHAIN ROADMAP */}
-          <Card padding="p-5" className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div className="space-y-3 flex-1">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-sm text-ink">TASKY Token Launch Roadmap</h3>
-                  <p className="text-xs text-ink-soft">On-Chain TON Deployment · Stage 2/4</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {[
-                  { label: 'Community Growth', state: 'done' },
-                  { label: 'Smart Contract', state: 'active' },
-                  { label: 'Liquidity Pool', state: 'locked' },
-                  { label: 'Token Unlock', state: 'locked' },
-                ].map((stage, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-xl px-3 py-2 border text-xs flex items-center gap-2 ${
-                      stage.state === 'done'
-                        ? 'bg-success-soft border-success/25 text-success font-semibold'
-                        : stage.state === 'active'
-                        ? 'bg-brand-soft border-brand/25 text-brand-ink font-semibold'
-                        : 'bg-surface-soft border-border text-ink-faint'
-                    }`}
-                  >
-                    {stage.state === 'done' ? (
-                      <CheckCircle2 size={13} />
-                    ) : stage.state === 'active' ? (
-                      <span className="w-2 h-2 rounded-full bg-brand shrink-0" />
-                    ) : (
-                      <Lock size={12} />
-                    )}
-                    <span className="truncate">{stage.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <Button variant="secondary" onClick={() => setActiveTab('swap')} className="shrink-0">
-              Open Swap Terminal <ArrowUpRight size={14} />
-            </Button>
-          </Card>
         </div>
       ) : activeTab === 'swap' ? (
         <div className="max-w-xl mx-auto space-y-4">
@@ -1081,59 +1029,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
             </Button>
           )}
         </div>
-      ) : history.length === 0 ? (
-        <EmptyState title="No swap transactions" message="Your completed swaps will appear in this ledger." />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {history.map((item, idx) => (
-            <Card key={idx} className="space-y-3">
-              <div className="flex justify-between items-start gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-brand-soft text-brand-ink flex items-center justify-center shrink-0">
-                    <ArrowRightLeft size={16} />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-ink">Swap to USDT</h3>
-                    <p className="text-[11px] font-mono text-ink-soft">
-                      {new Date(item.requested_at).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right tabular-nums">
-                  <p className="font-mono font-bold text-sm text-ink">-{item.tasky_amount} TASKY</p>
-                  {item.receive_amount && (
-                    <p className="font-mono text-xs text-success font-bold">
-                      +{Number(item.receive_amount).toFixed(4)} USDT
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-2.5 border-t border-border">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-[10.5px] px-2.5 py-0.5 rounded-full font-semibold capitalize ${
-                    item.status === 'done'
-                      ? 'bg-success-soft text-success'
-                      : 'bg-warning-soft text-warning'
-                  }`}
-                >
-                  {item.status === 'done' ? <CheckCircle2 size={11} /> : <Clock size={11} />}
-                  {item.status}
-                </span>
-                {item.tx_hash && (
-                  <a
-                    href={`https://bscscan.com/tx/${item.tx_hash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
-                  >
-                    View TX <ExternalLink size={11} />
-                  </a>
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+      ) : null}
 
       {/* USDT Teaser Modal */}
       {isUsdtTeaserOpen
