@@ -233,51 +233,150 @@ async function broadcastPayoutProof(bot, {
     // Auto-detect NFT payout
     const isNftPayout = is_nft || /nft|miner/i.test(type) || !!nft_name;
 
-    // 2. Format User Display (Ultra clean, no clutter)
+    // 2. Fetch live user stats (VIP plan, valid referrals, withdrawal attempts, last withdrawal time)
+    let validReferrals = 0;
+    let activePlanNames = [];
+    let withdrawalAttempt = 1;
+    let lastWithdrawTs = null;
+    let resolvedUsername = username;
+    let resolvedFirstName = first_name;
+
+    if (telegram_id) {
+      const tidStr = String(telegram_id);
+      try {
+        const [uRes, plansRes, wdRes] = await Promise.all([
+          pool.query(
+            'SELECT username, first_name, valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1',
+            [tidStr]
+          ),
+          pool.query(
+            `SELECT plan_name, plan_key
+             FROM user_dogs_plans
+             WHERE telegram_id::text = $1
+               AND status = 'active'
+               AND expires_at > NOW()
+               AND claims_made < max_claims
+             ORDER BY paid_gram DESC NULLS LAST, activated_at DESC`,
+            [tidStr]
+          ),
+          pool.query(
+            `SELECT COALESCE(processed_at, requested_at) AS ts
+             FROM (
+               SELECT processed_at, requested_at FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               UNION ALL
+               SELECT processed_at, requested_at FROM gram_withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               UNION ALL
+               SELECT processed_at, requested_at FROM gram_claims WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               UNION ALL
+               SELECT processed_at, requested_at FROM withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+             ) all_wd
+             WHERE COALESCE(processed_at, requested_at) IS NOT NULL
+             ORDER BY ts DESC`,
+            [tidStr]
+          ),
+        ]);
+
+        if (uRes.rows[0]) {
+          validReferrals = parseInt(uRes.rows[0].valid_referrals || 0, 10) || 0;
+          if (!resolvedUsername && uRes.rows[0].username) resolvedUsername = uRes.rows[0].username;
+          if (!resolvedFirstName && uRes.rows[0].first_name) resolvedFirstName = uRes.rows[0].first_name;
+        }
+
+        if (plansRes.rows.length > 0) {
+          activePlanNames = plansRes.rows
+            .map((p) => (p.plan_name || p.plan_key || '').replace(/[<>]/g, '').trim())
+            .filter(Boolean);
+        }
+
+        const wdRows = wdRes.rows || [];
+        withdrawalAttempt = Math.max(1, wdRows.length);
+        const nowMs = Date.now();
+        const prior = wdRows.find((r) => nowMs - new Date(r.ts).getTime() > 60 * 1000);
+        if (prior && prior.ts) {
+          lastWithdrawTs = new Date(prior.ts);
+        }
+      } catch (statsErr) {
+        console.warn('[PayoutChannel] User stats fetch warning:', statsErr.message);
+      }
+    }
+
+    // Format User Display (Ultra clean, no clutter)
     let userHandle = '';
-    if (username) {
-      userHandle = `@${username.replace(/^@/, '')}`;
-    } else if (first_name) {
-      userHandle = (first_name || '').replace(/[<>]/g, '').trim();
+    if (resolvedUsername) {
+      userHandle = `@${String(resolvedUsername).replace(/^@/, '').replace(/[<>]/g, '')}`;
+    } else if (resolvedFirstName) {
+      userHandle = String(resolvedFirstName).replace(/[<>]/g, '').trim();
     } else {
       userHandle = 'Active Member';
     }
+
+    const formatUtcShort = (d) => {
+      try {
+        return d.toLocaleString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+          timeZone: 'UTC',
+        }) + ' UTC';
+      } catch {
+        return d.toUTCString().replace('GMT', 'UTC');
+      }
+    };
+
+    const formatRelativeAgo = (d) => {
+      const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+      if (diffSec < 60) return 'just now';
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      return `${days}d ago`;
+    };
+
+    const isVip = activePlanNames.length > 0 || isNftPayout;
+    const vipStatusText = isNftPayout
+      ? `<b>VIP · ${nft_name || 'NFT Miner'}</b>`
+      : activePlanNames.length > 0
+        ? `<b>VIP · ${activePlanNames[0]}</b>${activePlanNames.length > 1 ? ` (+${activePlanNames.length - 1})` : ''}`
+        : 'Standard Member';
+    const vipIcon = isVip ? '👑' : '👤';
+
+    const nowDate = new Date();
+    const dateStr = formatUtcShort(nowDate);
+    const lastPayoutText = lastWithdrawTs
+      ? `${formatRelativeAgo(lastWithdrawTs)} (${formatUtcShort(lastWithdrawTs)})`
+      : 'First Withdrawal 🎉';
 
     // 3. Format Transaction Explorer Link & Fetch OG Image Card
     const explorerLink = getExplorerLink(tx_hash);
     const ogImageUrl = await fetchTonviewerOgImage(explorerLink);
     console.log('[PayoutChannel] Explorer link:', explorerLink, '| OG Image URL:', ogImageUrl ? 'Found' : 'Not Found');
 
-    const dateStr = new Date().toUTCString().replace('GMT', 'UTC');
-
     // 4. Construct Clean, High-Dopamine Message HTML
-    let messageHtml = '';
+    const headerTitle = isVip
+      ? `✨ <b>${amount} ${token} VIP PAYOUT SENT!</b> 🚀`
+      : `💎 <b>${amount} ${token} PAYOUT SENT!</b> 🚀`;
 
-    if (isNftPayout) {
-      // 🌟 NFT VIP PAYOUT THEME 🚀
-      messageHtml = 
-`✨ <b>${amount} ${token} VIP PAYOUT SENT!</b> 🚀
-━━━━━━━━━━━━━━━━━━━━
-
-👤 <b>VIP Holder:</b> ${userHandle}
-💎 <b>NFT Miner:</b> <b>${nft_name || 'NFT Digital Miner'}</b>
-🏦 <b>Wallet:</b> <code>${maskWallet(wallet)}</code>
-⚡️ <b>Status:</b> <b>Confirmed & Paid on TON Blockchain</b> ✅
-
-${explorerLink ? `🔗 <a href="${explorerLink}"><b>View Transaction on Tonviewer</b></a>` : ''}`;
-    } else {
-      // 💎 STANDARD VERIFIED PAYOUT THEME 🚀
-      messageHtml = 
-`💎 <b>${amount} ${token} SENT SUCCESSFULLY!</b> 🚀
+    const messageHtml =
+`${headerTitle}
 ━━━━━━━━━━━━━━━━━━━━
 
 👤 <b>User:</b> ${userHandle}
+💰 <b>Amount:</b> <b>${amount} ${token}</b>
 🏷 <b>Reward:</b> ${type}
+${vipIcon} <b>Status:</b> ${vipStatusText}
+👥 <b>Valid Refs:</b> <b>${validReferrals}</b>
+🔢 <b>Withdrawal #:</b> <b>#${withdrawalAttempt}</b>
+🕒 <b>Time:</b> ${dateStr}
+⏮ <b>Last Payout:</b> ${lastPayoutText}
 🏦 <b>Wallet:</b> <code>${maskWallet(wallet)}</code>
-⚡️ <b>Status:</b> <b>Confirmed & Paid on TON Blockchain</b> ✅
+✅ <b>Network:</b> <b>Confirmed on TON Blockchain</b>
 
 ${explorerLink ? `🔗 <a href="${explorerLink}"><b>View Transaction on Tonviewer</b></a>` : ''}`;
-    }
 
     // 5. Build Inline Keyboard (Uses official startapp link that works across all Telegram clients)
     const inline_keyboard = [
