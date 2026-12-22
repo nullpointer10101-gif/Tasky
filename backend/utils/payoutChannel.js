@@ -283,7 +283,7 @@ async function broadcastPayoutProof(bot, {
           );
         }
 
-        const [uRes, plansRes, wdRes] = await Promise.all([
+        const [uRes, plansRes, wdRes, refRes] = await Promise.all([
           pool.query(
             'SELECT username, first_name, valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1',
             [tidStr]
@@ -299,10 +299,19 @@ async function broadcastPayoutProof(bot, {
             [tidStr]
           ),
           wdQuery,
+          pool.query(
+            `SELECT GREATEST(
+               (SELECT COUNT(DISTINCT dr.referred_telegram_id)::int FROM dogs_referral_rewards dr WHERE dr.referrer_telegram_id::text = $1),
+               (SELECT COUNT(DISTINCT r.referred_telegram_id)::int FROM referrals r WHERE r.referrer_telegram_id::text = $1 AND COALESCE(r.reward_paid, FALSE) = TRUE)
+             ) AS cnt`,
+            [tidStr]
+          ),
         ]);
 
         if (uRes.rows[0]) {
-          validReferrals = parseInt(uRes.rows[0].valid_referrals || 0, 10) || 0;
+          const userValid = parseInt(uRes.rows[0].valid_referrals || 0, 10) || 0;
+          const actualValid = parseInt(refRes.rows[0]?.cnt || 0, 10) || 0;
+          validReferrals = Math.max(userValid, actualValid);
           if (!resolvedUsername && uRes.rows[0].username) resolvedUsername = uRes.rows[0].username;
           if (!resolvedFirstName && uRes.rows[0].first_name) resolvedFirstName = uRes.rows[0].first_name;
         }
