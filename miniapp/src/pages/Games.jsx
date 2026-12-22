@@ -13,6 +13,12 @@ import {
   CheckCircle2,
   Zap,
   Gift,
+  Heart,
+  Volume2,
+  VolumeX,
+  Flame,
+  Star,
+  Snowflake,
 } from 'lucide-react';
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -22,7 +28,75 @@ import { getGamesOverview, startGameSession, claimGameReward } from '../api';
 import { showRewardedAd } from '../adUtils';
 import triggerConfetti from '../confetti';
 
-const MEMORY_ICONS = ['🦴', '🐶', '💎', '🚀', '🪙', '👑'];
+/* ── LIGHTWEIGHT WEB AUDIO SFX SYNTH (NO EXTERNAL FILES) ── */
+function createSfxPlayer() {
+  let ctx = null;
+  const getCtx = () => {
+    if (!ctx && typeof window !== 'undefined') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  };
+
+  const tone = (freq, dur = 0.09, type = 'sine', vol = 0.09, slideTo = null) => {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(c.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  };
+
+  return {
+    catch: () => tone(520, 0.09, 'triangle', 0.1, 780),
+    coin: () => {
+      tone(740, 0.07, 'sine', 0.1);
+      setTimeout(() => tone(1040, 0.12, 'sine', 0.1), 55);
+    },
+    combo: () => {
+      tone(660, 0.07, 'triangle', 0.1);
+      setTimeout(() => tone(880, 0.08, 'triangle', 0.1), 50);
+      setTimeout(() => tone(1180, 0.14, 'triangle', 0.1), 100);
+    },
+    freeze: () => tone(1200, 0.25, 'sine', 0.09, 420),
+    bomb: () => tone(140, 0.24, 'sawtooth', 0.12, 48),
+    flip: () => tone(420, 0.05, 'sine', 0.06, 520),
+    match: () => {
+      tone(587, 0.08, 'triangle', 0.1);
+      setTimeout(() => tone(880, 0.16, 'triangle', 0.1), 70);
+    },
+    miss: () => tone(210, 0.12, 'sine', 0.07, 160),
+    win: () => {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => tone(f, 0.16, 'triangle', 0.11), i * 85);
+      });
+    },
+    tick: () => tone(600, 0.05, 'square', 0.04),
+  };
+}
+
+const sfxEngine = createSfxPlayer();
+
+const MEMORY_CARDS = [
+  { id: 'bone', emoji: '🦴', bg: 'from-amber-400/25 to-orange-400/15 border-amber-500/40' },
+  { id: 'dog', emoji: '🐶', bg: 'from-yellow-400/25 to-amber-400/15 border-yellow-500/40' },
+  { id: 'gem', emoji: '💎', bg: 'from-cyan-400/25 to-blue-400/15 border-cyan-500/40' },
+  { id: 'rocket', emoji: '🚀', bg: 'from-purple-400/25 to-fuchsia-400/15 border-purple-500/40' },
+  { id: 'coin', emoji: '🪙', bg: 'from-emerald-400/25 to-teal-400/15 border-emerald-500/40' },
+  { id: 'crown', emoji: '👑', bg: 'from-rose-400/25 to-pink-400/15 border-rose-500/40' },
+];
 
 function shuffleArray(arr) {
   const copy = [...arr];
@@ -42,136 +116,381 @@ function formatResetCountdown(resetsAtIso) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/* ── GAME 1: CATCH THE BONE (18s Reflex) ── */
-function BoneCatchGame({ targetScore = 8, onWin, onExit, t }) {
-  const DURATION = 18;
+/* ── GAME 1: CATCH THE BONE (ARCADE 60FPS + COMBOS + HEARTS + FREEZE) ── */
+function BoneCatchGame({ targetScore = 8, onWin, onExit, muted, t }) {
+  const DURATION = 22;
+  const ARENA_H = 390;
+
+  const [phase, setPhase] = useState('countdown'); // countdown | playing | ended
+  const [countdown, setCountdown] = useState(3);
   const [timeLeft, setTimeLeft] = useState(DURATION);
   const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [frozenUntil, setFrozenUntil] = useState(0);
+  const [shake, setShake] = useState(false);
+  const [flashRed, setFlashRed] = useState(false);
   const [items, setItems] = useState([]);
-  const [finished, setFinished] = useState(false);
+  const [popups, setPopups] = useState([]);
+
+  const itemsRef = useRef([]);
   const idRef = useRef(0);
   const scoreRef = useRef(0);
+  const comboRef = useRef(0);
+  const livesRef = useRef(3);
+  const frozenRef = useRef(0);
+  const lastFrameRef = useRef(0);
+  const spawnAccRef = useRef(0);
 
+  const play = (fn) => {
+    if (!muted) sfxEngine[fn]?.();
+  };
+
+  // 3-2-1-GO countdown
   useEffect(() => {
-    if (finished) return;
-    const timer = setInterval(() => {
+    if (phase !== 'countdown') return;
+    if (countdown > 0) play('tick');
+    const id = setTimeout(() => {
+      if (countdown <= 1) {
+        setPhase('playing');
+      } else {
+        setCountdown((c) => c - 1);
+      }
+    }, 650);
+    return () => clearTimeout(id);
+  }, [phase, countdown]);
+
+  // Round timer
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const iv = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(timer);
-          setFinished(true);
+          setPhase('ended');
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(timer);
-  }, [finished]);
+    return () => clearInterval(iv);
+  }, [phase]);
 
+  // 60fps physics loop
   useEffect(() => {
-    if (finished) return;
-    const spawner = setInterval(() => {
-      idRef.current += 1;
-      const roll = Math.random();
-      const type = roll < 0.22 ? 'bomb' : roll < 0.42 ? 'gold' : 'bone';
-      const newItem = {
-        id: idRef.current,
-        type,
-        emoji: type === 'bomb' ? '💣' : type === 'gold' ? '🪙' : '🦴',
-        points: type === 'bomb' ? -2 : type === 'gold' ? 2 : 1,
-        x: 8 + Math.random() * 82,
-        duration: 2.1 + Math.random() * 1.1,
-      };
-      setItems((prev) => [...prev.slice(-10), newItem]);
-    }, 520);
-    return () => clearInterval(spawner);
-  }, [finished]);
+    if (phase !== 'playing') return;
+    lastFrameRef.current = performance.now();
+    let rafId;
 
-  const handleTap = (item) => {
-    if (finished) return;
-    try {
-      if (item.type === 'bomb') {
-        window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');
-      } else {
-        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('light');
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - lastFrameRef.current) / 1000);
+      lastFrameRef.current = now;
+
+      const isFrozen = now < frozenRef.current;
+      const speedMult = isFrozen ? 0.38 : 1 + Math.min(0.65, scoreRef.current * 0.03);
+
+      // Spawn items
+      spawnAccRef.current += dt * (isFrozen ? 0.65 : 1);
+      if (spawnAccRef.current >= 0.46) {
+        spawnAccRef.current = 0;
+        idRef.current += 1;
+        const r = Math.random();
+        let type = 'bone';
+        if (r < 0.20) type = 'bomb';
+        else if (r < 0.27) type = 'freeze';
+        else if (r < 0.46) type = 'gold';
+
+        itemsRef.current.push({
+          id: idRef.current,
+          type,
+          emoji:
+            type === 'bomb' ? '💣' : type === 'freeze' ? '❄️' : type === 'gold' ? '🪙' : '🦴',
+          x: 10 + Math.random() * 80,
+          y: -48,
+          vy: (125 + Math.random() * 55) * (type === 'gold' ? 1.12 : 1),
+          rot: (Math.random() - 0.5) * 24,
+          vrot: (Math.random() - 0.5) * 90,
+          tapped: false,
+        });
       }
-    } catch (_) {}
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
-    setScore((prev) => {
-      const next = Math.max(0, prev + item.points);
-      scoreRef.current = next;
-      return next;
-    });
+
+      // Advance positions
+      const nextItems = [];
+      for (const it of itemsRef.current) {
+        if (it.tapped) continue;
+        it.y += it.vy * speedMult * dt;
+        it.rot += it.vrot * speedMult * dt;
+        if (it.y < ARENA_H + 56) nextItems.push(it);
+      }
+      itemsRef.current = nextItems;
+      setItems([...nextItems]);
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [phase]);
+
+  // Victory sound once ended
+  useEffect(() => {
+    if (phase === 'ended' && scoreRef.current >= targetScore) {
+      play('win');
+      triggerConfetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
+    }
+  }, [phase, targetScore]);
+
+  const spawnPopup = (x, y, text, color) => {
+    const pid = ++idRef.current;
+    setPopups((prev) => [...prev.slice(-8), { id: pid, x, y, text, color }]);
+    setTimeout(() => {
+      setPopups((prev) => prev.filter((p) => p.id !== pid));
+    }, 680);
   };
 
+  const handleTap = (e, item) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (phase !== 'playing' || item.tapped) return;
+    item.tapped = true;
+    itemsRef.current = itemsRef.current.filter((i) => i.id !== item.id);
+    setItems([...itemsRef.current]);
+
+    if (item.type === 'bomb') {
+      play('bomb');
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');
+      } catch (_) {}
+      comboRef.current = 0;
+      setCombo(0);
+      livesRef.current = Math.max(0, livesRef.current - 1);
+      setLives(livesRef.current);
+      setShake(true);
+      setFlashRed(true);
+      setTimeout(() => setShake(false), 320);
+      setTimeout(() => setFlashRed(false), 260);
+      spawnPopup(item.x, Math.max(30, item.y), 'BOOM! -❤️', 'text-rose-500');
+      if (livesRef.current <= 0) {
+        setPhase('ended');
+      }
+      return;
+    }
+
+    if (item.type === 'freeze') {
+      play('freeze');
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('medium');
+      } catch (_) {}
+      const until = performance.now() + 3500;
+      frozenRef.current = until;
+      setFrozenUntil(until);
+      spawnPopup(item.x, Math.max(30, item.y), 'FREEZE! ❄️', 'text-cyan-500');
+      return;
+    }
+
+    const nextCombo = comboRef.current + 1;
+    comboRef.current = nextCombo;
+    setCombo(nextCombo);
+    setBestCombo((b) => Math.max(b, nextCombo));
+
+    const mult = nextCombo >= 3 ? 2 : 1;
+    const basePts = item.type === 'gold' ? 2 : 1;
+    const gained = basePts * mult;
+    scoreRef.current += gained;
+    setScore(scoreRef.current);
+
+    if (nextCombo >= 3) {
+      play('combo');
+      spawnPopup(item.x, Math.max(30, item.y), `+${gained} 🔥 x2`, 'text-amber-500');
+    } else if (item.type === 'gold') {
+      play('coin');
+      spawnPopup(item.x, Math.max(30, item.y), `+${gained} 🪙`, 'text-amber-500');
+    } else {
+      play('catch');
+      spawnPopup(item.x, Math.max(30, item.y), `+${gained}`, 'text-emerald-500');
+    }
+    try {
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('light');
+    } catch (_) {}
+  };
+
+  const isFrozenNow = phase === 'playing' && performance.now() < frozenUntil;
+  const isFever = phase === 'playing' && combo >= 3;
   const won = score >= targetScore;
+  const stars = score >= targetScore * 2.5 ? 3 : score >= targetScore * 1.5 ? 2 : 1;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
+      {/* Top HUD */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink px-3 py-1.5 rounded-xl bg-surface border border-border"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink px-3 py-2 rounded-xl bg-surface border border-border shadow-sm"
         >
           <ArrowLeft size={14} /> {t('games.back')}
         </button>
+
+        <div className="flex items-center gap-1.5">
+          {[0, 1, 2].map((idx) => (
+            <Heart
+              key={idx}
+              size={17}
+              className={`transition-all ${
+                idx < lives ? 'text-rose-500 fill-rose-500 scale-100' : 'text-ink-faint/30 scale-75'
+              }`}
+            />
+          ))}
+        </div>
+
         <div className="flex items-center gap-2 font-mono text-xs font-bold">
-          <span className="px-3 py-1.5 rounded-xl bg-warning-soft text-warning border border-warning/30">
-            🦴 {score} / {targetScore}
+          <span className={`px-3 py-1.5 rounded-xl border shadow-sm ${won ? 'bg-success-soft text-success border-success/40' : 'bg-warning-soft text-warning border-warning/35'}`}>
+            🦴 {score}/{targetScore}
           </span>
-          <span className={`px-3 py-1.5 rounded-xl border ${timeLeft <= 5 ? 'bg-danger-soft text-danger border-danger/30' : 'bg-surface text-ink border-border'}`}>
-            <Clock size={12} className="inline mr-1" />
+          <span className={`px-2.5 py-1.5 rounded-xl border shadow-sm ${timeLeft <= 5 && phase === 'playing' ? 'bg-danger-soft text-danger border-danger/40 animate-pulse' : 'bg-surface text-ink border-border'}`}>
             {timeLeft}s
           </span>
         </div>
       </div>
 
-      <div className="relative w-full h-[360px] rounded-3xl bg-gradient-to-b from-amber-500/15 via-surface-soft to-surface border-2 border-warning/30 overflow-hidden select-none shadow-soft">
-        {!finished ? (
-          <>
-            <p className="absolute top-3 left-0 right-0 text-center text-[11px] font-mono text-ink-soft pointer-events-none">
-              {t('games.boneHint')}
+      {/* Live Progress + Combo Strip */}
+      <div className="space-y-1.5">
+        <div className="h-2 rounded-full bg-surface-soft border border-border overflow-hidden">
+          <motion.div
+            className={`h-full rounded-full ${won ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-amber-500 to-orange-400'}`}
+            animate={{ width: `${Math.min(100, (score / targetScore) * 100)}%` }}
+            transition={{ duration: 0.18 }}
+          />
+        </div>
+        <div className="flex items-center justify-between text-[10.5px] font-mono">
+          <span className="text-ink-soft">
+            {isFrozenNow ? (
+              <span className="text-cyan-600 dark:text-cyan-300 font-bold flex items-center gap-1">
+                <Snowflake size={12} /> FREEZE ACTIVE
+              </span>
+            ) : isFever ? (
+              <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1 animate-pulse">
+                <Flame size={12} /> {combo}x COMBO · DOUBLE POINTS!
+              </span>
+            ) : (
+              <span>{t('games.boneHint')}</span>
+            )}
+          </span>
+          {won && <span className="text-success font-bold">TARGET HIT ✓</span>}
+        </div>
+      </div>
+
+      {/* Arena */}
+      <motion.div
+        animate={shake ? { x: [-8, 8, -6, 6, -2, 2, 0] } : { x: 0 }}
+        transition={{ duration: 0.3 }}
+        style={{ height: ARENA_H }}
+        className={`relative w-full rounded-[28px] overflow-hidden select-none touch-none border-2 shadow-lg transition-colors duration-300 ${
+          flashRed
+            ? 'border-rose-500 bg-rose-500/15'
+            : isFrozenNow
+            ? 'border-cyan-400 bg-gradient-to-b from-cyan-200/70 via-sky-100/80 to-white dark:from-cyan-950/90 dark:via-slate-900 dark:to-slate-950'
+            : isFever
+            ? 'border-amber-400 bg-gradient-to-b from-amber-200/70 via-orange-100/60 to-amber-50/70 dark:from-amber-950/60 dark:via-slate-900 dark:to-slate-950 shadow-[0_0_28px_rgba(245,158,11,0.35)]'
+            : 'border-sky-300/60 bg-gradient-to-b from-sky-200/65 via-blue-50/75 to-emerald-50/70 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950'
+        }`}
+      >
+        {/* Decorative background clouds & ground */}
+        <div className="absolute top-6 left-8 w-20 h-6 rounded-full bg-white/60 dark:bg-white/5 blur-[2px] pointer-events-none" />
+        <div className="absolute top-14 right-10 w-24 h-7 rounded-full bg-white/55 dark:bg-white/5 blur-[2px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-emerald-400/25 via-emerald-300/10 to-transparent dark:from-emerald-900/25 pointer-events-none" />
+
+        {phase === 'countdown' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/15 backdrop-blur-[2px] z-20">
+            <motion.div
+              key={countdown}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1.15, opacity: 1 }}
+              exit={{ scale: 1.5, opacity: 0 }}
+              className="w-24 h-24 rounded-full bg-surface border-4 border-warning shadow-2xl flex items-center justify-center font-display text-5xl font-extrabold text-warning"
+            >
+              {countdown}
+            </motion.div>
+            <p className="mt-4 font-display text-sm font-bold text-ink bg-surface/90 px-4 py-1 rounded-full shadow">
+              Get Ready!
             </p>
+          </div>
+        )}
+
+        {phase === 'playing' && (
+          <>
             {items.map((item) => (
-              <motion.button
+              <button
                 key={item.id}
                 type="button"
-                initial={{ y: -50, opacity: 0.9, scale: 0.9 }}
-                animate={{ y: 390, opacity: 1, scale: 1 }}
-                transition={{ duration: item.duration, ease: 'linear' }}
-                onAnimationComplete={() => {
-                  setItems((prev) => prev.filter((i) => i.id !== item.id));
+                onPointerDown={(e) => handleTap(e, item)}
+                style={{
+                  left: `${item.x}%`,
+                  top: `${item.y}px`,
+                  transform: `translate(-50%, 0) rotate(${item.rot}deg)`,
                 }}
-                onPointerDown={() => handleTap(item)}
-                style={{ left: `${item.x}%` }}
-                className={`absolute -translate-x-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-md border active:scale-75 transition-transform ${
+                className={`absolute w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-lg border-2 active:scale-75 transition-transform cursor-pointer ${
                   item.type === 'bomb'
-                    ? 'bg-danger-soft border-danger/40'
+                    ? 'bg-gradient-to-br from-rose-500/25 to-red-600/20 border-rose-500/60'
+                    : item.type === 'freeze'
+                    ? 'bg-gradient-to-br from-cyan-400/30 to-sky-400/20 border-cyan-400/80 shadow-cyan-400/30'
                     : item.type === 'gold'
-                    ? 'bg-warning-soft border-warning/50'
-                    : 'bg-surface border-border-strong'
+                    ? 'bg-gradient-to-br from-amber-300/45 to-yellow-400/30 border-amber-400 shadow-amber-400/40'
+                    : 'bg-white/95 dark:bg-slate-800/95 border-white shadow-md'
                 }`}
               >
                 {item.emoji}
-              </motion.button>
+              </button>
+            ))}
+
+            {/* Floating Score Popups */}
+            {popups.map((p) => (
+              <motion.div
+                key={p.id}
+                initial={{ opacity: 1, y: 0, scale: 0.9 }}
+                animate={{ opacity: 0, y: -42, scale: 1.25 }}
+                transition={{ duration: 0.65, ease: 'easeOut' }}
+                style={{ left: `${p.x}%`, top: `${p.y}px` }}
+                className={`absolute -translate-x-1/2 font-display text-base font-extrabold pointer-events-none drop-shadow ${p.color}`}
+              >
+                {p.text}
+              </motion.div>
             ))}
           </>
-        ) : (
-          <div className="h-full flex flex-col items-center justify-center p-6 text-center space-y-4">
-            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl border ${won ? 'bg-success-soft border-success/30' : 'bg-surface-soft border-border'}`}>
-              {won ? '🎉' : '😅'}
+        )}
+
+        {phase === 'ended' && (
+          <div className="absolute inset-0 bg-surface/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4 z-20">
+            <div className="flex items-center gap-1.5">
+              {won ? (
+                [1, 2, 3].map((s) => (
+                  <Star
+                    key={s}
+                    size={28}
+                    className={s <= stars ? 'text-amber-400 fill-amber-400 drop-shadow' : 'text-ink-faint/30'}
+                  />
+                ))
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-3xl">
+                  😅
+                </div>
+              )}
             </div>
             <div>
-              <h3 className="font-display text-xl font-bold text-ink">
-                {won ? t('games.youWon') : t('games.tryAgainTitle')}
+              <h3 className="font-display text-2xl font-extrabold text-ink">
+                {won ? t('games.youWon') : lives <= 0 ? 'Out of Lives!' : t('games.tryAgainTitle')}
               </h3>
               <p className="text-xs text-ink-soft mt-1 font-mono">
-                {t('games.scoreSummary', { score, target: targetScore })}
+                {t('games.scoreSummary', { score, target: targetScore })} · Best Combo: {bestCombo}x
               </p>
             </div>
             {won ? (
-              <Button variant="emerald" className="w-full max-w-xs py-3.5" onClick={() => onWin(scoreRef.current)}>
-                <Sparkles size={15} /> {t('games.claim10DogsAd')}
+              <Button
+                variant="emerald"
+                className="w-full max-w-xs py-3.5 text-sm shadow-lg"
+                onClick={() => onWin(scoreRef.current)}
+              >
+                <Sparkles size={16} /> {t('games.claim10DogsAd')}
               </Button>
             ) : (
               <Button variant="primary" className="w-full max-w-xs py-3" onClick={onExit}>
@@ -180,39 +499,63 @@ function BoneCatchGame({ targetScore = 8, onWin, onExit, t }) {
             )}
           </div>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }
 
-/* ── GAME 2: MEMORY MATCH (4x3 Flip Pairs) ── */
-function MemoryMatchGame({ onWin, onExit, t }) {
+/* ── GAME 2: MEMORY MATCH (3D CARD FLIP + PEEK + STREAK + STARS) ── */
+function MemoryMatchGame({ onWin, onExit, muted, t }) {
   const DURATION = 45;
-  const [cards, setCards] = useState(() =>
-    shuffleArray([...MEMORY_ICONS, ...MEMORY_ICONS]).map((emoji, idx) => ({
-      id: idx,
-      emoji,
-      matched: false,
+  const [deck] = useState(() =>
+    shuffleArray([...MEMORY_CARDS, ...MEMORY_CARDS]).map((card, idx) => ({
+      ...card,
+      uid: idx,
     }))
   );
+  const [phase, setPhase] = useState('peek'); // peek | playing | ended
+  const [matchedIds, setMatchedIds] = useState([]);
   const [flipped, setFlipped] = useState([]);
+  const [moves, setMoves] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [timeLeft, setTimeLeft] = useState(DURATION);
   const [locked, setLocked] = useState(false);
 
-  const matchedPairs = cards.filter((c) => c.matched).length / 2;
-  const won = matchedPairs === MEMORY_ICONS.length;
+  const play = (fn) => {
+    if (!muted) sfxEngine[fn]?.();
+  };
+
+  // Initial 1.4s memorize peek!
+  useEffect(() => {
+    if (phase !== 'peek') return;
+    const id = setTimeout(() => setPhase('playing'), 1400);
+    return () => clearTimeout(id);
+  }, [phase]);
+
+  const won = matchedIds.length === MEMORY_CARDS.length;
   const lost = !won && timeLeft <= 0;
 
   useEffect(() => {
-    if (won || lost) return;
+    if (won || lost) {
+      setPhase('ended');
+      if (won) {
+        play('win');
+        triggerConfetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+      }
+    }
+  }, [won, lost]);
+
+  useEffect(() => {
+    if (phase !== 'playing') return;
     const iv = setInterval(() => {
       setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(iv);
-  }, [won, lost]);
+  }, [phase]);
 
   const handleFlip = (idx) => {
-    if (locked || won || lost || cards[idx].matched || flipped.includes(idx)) return;
+    if (phase !== 'playing' || locked || matchedIds.includes(deck[idx].id) || flipped.includes(idx)) return;
+    play('flip');
     try {
       window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
     } catch (_) {}
@@ -221,18 +564,21 @@ function MemoryMatchGame({ onWin, onExit, t }) {
     setFlipped(next);
 
     if (next.length === 2) {
+      setMoves((m) => m + 1);
       setLocked(true);
       const [a, b] = next;
-      if (cards[a].emoji === cards[b].emoji) {
+      if (deck[a].id === deck[b].id) {
         setTimeout(() => {
-          setCards((prev) =>
-            prev.map((c, i) => (i === a || i === b ? { ...c, matched: true } : c))
-          );
+          play('match');
+          setMatchedIds((prev) => [...prev, deck[a].id]);
+          setStreak((s) => s + 1);
           setFlipped([]);
           setLocked(false);
-        }, 320);
+        }, 300);
       } else {
         setTimeout(() => {
+          play('miss');
+          setStreak(0);
           setFlipped([]);
           setLocked(false);
         }, 620);
@@ -240,43 +586,86 @@ function MemoryMatchGame({ onWin, onExit, t }) {
     }
   };
 
+  const stars = moves <= 9 ? 3 : moves <= 13 ? 2 : 1;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
+      {/* Top HUD */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink px-3 py-1.5 rounded-xl bg-surface border border-border"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft hover:text-ink px-3 py-2 rounded-xl bg-surface border border-border shadow-sm"
         >
           <ArrowLeft size={14} /> {t('games.back')}
         </button>
         <div className="flex items-center gap-2 font-mono text-xs font-bold">
-          <span className="px-3 py-1.5 rounded-xl bg-brand-soft text-brand-ink border border-brand/30">
-            {matchedPairs} / {MEMORY_ICONS.length}
+          <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-border text-ink-soft shadow-sm">
+            Moves: <strong className="text-ink">{moves}</strong>
           </span>
-          <span className={`px-3 py-1.5 rounded-xl border ${timeLeft <= 10 ? 'bg-danger-soft text-danger border-danger/30' : 'bg-surface text-ink border-border'}`}>
-            <Clock size={12} className="inline mr-1" />
+          <span className="px-3 py-1.5 rounded-xl bg-brand-soft text-brand-ink border border-brand/30 shadow-sm">
+            {matchedIds.length}/{MEMORY_CARDS.length}
+          </span>
+          <span className={`px-2.5 py-1.5 rounded-xl border shadow-sm ${timeLeft <= 10 && phase === 'playing' ? 'bg-danger-soft text-danger border-danger/40 animate-pulse' : 'bg-surface text-ink border-border'}`}>
             {timeLeft}s
           </span>
         </div>
       </div>
 
-      {won || lost ? (
-        <Card padding="p-6" className="text-center space-y-4 rounded-3xl">
-          <div className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl border ${won ? 'bg-success-soft border-success/30' : 'bg-surface-soft border-border'}`}>
-            {won ? '🏆' : '⏰'}
+      {/* Timer Bar + Peek/Streak Indicator */}
+      <div className="space-y-1.5">
+        <div className="h-2 rounded-full bg-surface-soft border border-border overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${timeLeft <= 10 ? 'bg-rose-500' : 'bg-gradient-to-r from-brand to-purple-500'}`}
+            style={{ width: `${(timeLeft / DURATION) * 100}%` }}
+          />
+        </div>
+        <div className="flex justify-between text-[10.5px] font-mono text-ink-soft">
+          <span>
+            {phase === 'peek' ? (
+              <strong className="text-brand-ink animate-pulse">👀 Memorize the pairs!</strong>
+            ) : streak >= 2 ? (
+              <strong className="text-amber-600 dark:text-amber-400">🔥 {streak} Match Streak!</strong>
+            ) : (
+              'Flip 2 matching cards'
+            )}
+          </span>
+          <span>Target: 6 Pairs</span>
+        </div>
+      </div>
+
+      {phase === 'ended' ? (
+        <Card padding="p-6" className="text-center space-y-4 rounded-3xl shadow-lg">
+          <div className="flex items-center justify-center gap-1.5">
+            {won ? (
+              [1, 2, 3].map((s) => (
+                <Star
+                  key={s}
+                  size={30}
+                  className={s <= stars ? 'text-amber-400 fill-amber-400 drop-shadow' : 'text-ink-faint/30'}
+                />
+              ))
+            ) : (
+              <div className="w-16 h-16 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-3xl">
+                ⏰
+              </div>
+            )}
           </div>
           <div>
-            <h3 className="font-display text-xl font-bold text-ink">
+            <h3 className="font-display text-2xl font-extrabold text-ink">
               {won ? t('games.youWon') : t('games.timeUp')}
             </h3>
             <p className="text-xs text-ink-soft mt-1 font-mono">
-              {t('games.pairsMatched', { count: matchedPairs, total: MEMORY_ICONS.length })}
+              {t('games.pairsMatched', { count: matchedIds.length, total: MEMORY_CARDS.length })} · {moves} Moves
             </p>
           </div>
           {won ? (
-            <Button variant="emerald" className="w-full max-w-xs mx-auto py-3.5" onClick={() => onWin(MEMORY_ICONS.length)}>
-              <Sparkles size={15} /> {t('games.claim10DogsAd')}
+            <Button
+              variant="emerald"
+              className="w-full max-w-xs mx-auto py-3.5 text-sm shadow-lg"
+              onClick={() => onWin(MEMORY_CARDS.length)}
+            >
+              <Sparkles size={16} /> {t('games.claim10DogsAd')}
             </Button>
           ) : (
             <Button variant="primary" className="w-full max-w-xs mx-auto py-3" onClick={onExit}>
@@ -285,25 +674,49 @@ function MemoryMatchGame({ onWin, onExit, t }) {
           )}
         </Card>
       ) : (
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          {cards.map((card, idx) => {
-            const isOpen = card.matched || flipped.includes(idx);
+        <div className="grid grid-cols-3 gap-3" style={{ perspective: '900px' }}>
+          {deck.map((card, idx) => {
+            const isMatched = matchedIds.includes(card.id);
+            const isRevealed = phase === 'peek' || isMatched || flipped.includes(idx);
             return (
-              <motion.button
-                key={card.id}
-                type="button"
-                whileTap={{ scale: 0.94 }}
+              <div
+                key={card.uid}
                 onClick={() => handleFlip(idx)}
-                className={`aspect-square rounded-2xl border-2 flex items-center justify-center text-3xl sm:text-4xl font-bold transition-all shadow-sm ${
-                  card.matched
-                    ? 'bg-success-soft border-success/40 scale-95'
-                    : isOpen
-                    ? 'bg-brand-soft border-brand/50'
-                    : 'bg-surface hover:bg-surface-soft border-border-strong'
-                }`}
+                className="aspect-square cursor-pointer select-none"
+                style={{ perspective: '700px' }}
               >
-                {isOpen ? card.emoji : '❓'}
-              </motion.button>
+                <div
+                  className="relative w-full h-full transition-transform duration-300"
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    transform: isRevealed ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                  }}
+                >
+                  {/* Card Back (Branded glossy Tasky card) */}
+                  <div
+                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-600 via-brand to-cyan-500 border-2 border-white/50 shadow-md flex flex-col items-center justify-center text-white"
+                    style={{ backfaceVisibility: 'hidden' }}
+                  >
+                    <span className="text-2xl opacity-95 drop-shadow">🐾</span>
+                    <span className="font-mono text-[9px] font-bold tracking-widest uppercase mt-1 opacity-80">
+                      TASKY
+                    </span>
+                  </div>
+
+                  {/* Card Front */}
+                  <div
+                    className={`absolute inset-0 rounded-2xl border-2 bg-gradient-to-br ${card.bg} bg-surface shadow-md flex items-center justify-center text-4xl ${
+                      isMatched ? 'ring-2 ring-success/70 scale-[0.96]' : ''
+                    }`}
+                    style={{
+                      backfaceVisibility: 'hidden',
+                      transform: 'rotateY(180deg)',
+                    }}
+                  >
+                    <span className="drop-shadow-sm">{card.emoji}</span>
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -320,9 +733,10 @@ export default function Games({ user, refreshUser }) {
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeGame, setActiveGame] = useState(null); // { key, token, targetScore }
+  const [activeGame, setActiveGame] = useState(null);
   const [startingKey, setStartingKey] = useState(null);
   const [claiming, setClaiming] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [, setTick] = useState(0);
 
   const loadOverview = useCallback(
@@ -388,7 +802,7 @@ export default function Games({ user, refreshUser }) {
         return;
       }
 
-      triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+      triggerConfetti({ particleCount: 120, spread: 85, origin: { y: 0.6 } });
       showToast(data.message || '+10 DOGS!', 'success');
       setActiveGame(null);
       await loadOverview(true);
@@ -411,6 +825,7 @@ export default function Games({ user, refreshUser }) {
       daily_cap: 30,
       earned_today: 0,
       remaining_today: 30,
+      wins_today: 0,
       can_play: true,
       resets_at: null,
     };
@@ -418,13 +833,26 @@ export default function Games({ user, refreshUser }) {
   const boneGame = findGame('bone_catch');
   const memoryGame = findGame('memory_match');
 
+  const renderPips = (wins) => (
+    <div className="flex items-center gap-1">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={`w-2.5 h-2.5 rounded-full transition-colors ${
+            i < wins ? 'bg-success' : 'bg-surface-soft border border-border-strong'
+          }`}
+        />
+      ))}
+    </div>
+  );
+
   if (loading && !overview) {
     return (
       <div className="p-4 md:p-6 space-y-4">
-        <div className="h-24 bg-surface border border-border rounded-3xl skeleton-pulse" />
+        <div className="h-28 bg-surface border border-border rounded-3xl skeleton-pulse" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="h-48 bg-surface border border-border rounded-3xl skeleton-pulse" />
-          <div className="h-48 bg-surface border border-border rounded-3xl skeleton-pulse" />
+          <div className="h-64 bg-surface border border-border rounded-3xl skeleton-pulse" />
+          <div className="h-64 bg-surface border border-border rounded-3xl skeleton-pulse" />
         </div>
       </div>
     );
@@ -433,7 +861,7 @@ export default function Games({ user, refreshUser }) {
   return (
     <div className="p-4 md:p-6 space-y-5 pb-24 md:pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
             {t('games.eyebrow')}
@@ -444,38 +872,51 @@ export default function Games({ user, refreshUser }) {
           </h1>
           <p className="text-xs text-ink-soft mt-0.5">{t('games.subtitle')}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => loadOverview(false)}
-          className="self-start sm:self-auto p-2.5 rounded-xl bg-surface border border-border text-ink-soft hover:text-ink transition-colors"
-          title="Refresh"
-        >
-          <RefreshCw size={15} />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            className="p-2.5 rounded-xl bg-surface border border-border text-ink-soft hover:text-ink transition-colors shadow-sm"
+            title={muted ? 'Unmute Sound' : 'Mute Sound'}
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => loadOverview(false)}
+            className="p-2.5 rounded-xl bg-surface border border-border text-ink-soft hover:text-ink transition-colors shadow-sm"
+            title="Refresh"
+          >
+            <RefreshCw size={15} />
+          </button>
+        </div>
       </div>
 
-      {/* Daily Arcade Progress */}
-      <Card padding="p-4 sm:p-5" className="bg-gradient-to-r from-brand/10 via-surface to-warning/10 border-brand/25 space-y-2.5">
+      {/* Daily Arcade Progress Banner */}
+      <Card padding="p-4 sm:p-5" className="bg-gradient-to-r from-amber-500/15 via-surface to-brand/15 border-warning/30 space-y-2.5 rounded-3xl shadow-soft">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Trophy size={18} className="text-warning" />
-            <span className="text-xs font-bold text-ink uppercase tracking-wider">
-              {t('games.dailyProgress')}
-            </span>
+            <div className="w-9 h-9 rounded-xl bg-warning-soft border border-warning/30 flex items-center justify-center text-warning">
+              <Trophy size={18} />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-ink block">{t('games.dailyProgress')}</span>
+              <span className="text-[10.5px] font-mono text-ink-soft">Up to 6 rewarded rounds / day</span>
+            </div>
           </div>
-          <span className="font-mono text-sm font-bold text-ink tabular-nums">
-            {totalEarned} / {totalCap} <span className="text-warning">DOGS</span>
+          <span className="font-mono text-base font-extrabold text-ink tabular-nums">
+            {totalEarned}/{totalCap} <span className="text-xs text-warning">DOGS</span>
           </span>
         </div>
-        <div className="h-2 rounded-full bg-surface-soft border border-border overflow-hidden">
+        <div className="h-2.5 rounded-full bg-surface-soft border border-border overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-brand to-warning transition-all duration-500"
+            className="h-full bg-gradient-to-r from-warning via-brand to-success transition-all duration-500 rounded-full"
             style={{ width: `${totalPct}%` }}
           />
         </div>
       </Card>
 
-      {/* Active Game Screen OR Games Grid */}
+      {/* Active Game Screen OR Rich Arcade Hub Grid */}
       <AnimatePresence mode="wait">
         {claiming ? (
           <motion.div
@@ -484,7 +925,7 @@ export default function Games({ user, refreshUser }) {
             animate={{ opacity: 1 }}
             className="py-14 flex flex-col items-center justify-center gap-3 text-center"
           >
-            <Loader2 size={28} className="animate-spin text-brand-ink" />
+            <Loader2 size={30} className="animate-spin text-brand-ink" />
             <p className="text-sm font-semibold text-ink">{t('games.verifyingReward')}</p>
           </motion.div>
         ) : activeGame?.key === 'bone_catch' ? (
@@ -493,6 +934,7 @@ export default function Games({ user, refreshUser }) {
               targetScore={activeGame.targetScore}
               onWin={handleWinAndClaim}
               onExit={() => setActiveGame(null)}
+              muted={muted}
               t={t}
             />
           </motion.div>
@@ -501,6 +943,7 @@ export default function Games({ user, refreshUser }) {
             <MemoryMatchGame
               onWin={handleWinAndClaim}
               onExit={() => setActiveGame(null)}
+              muted={muted}
               t={t}
             />
           </motion.div>
@@ -511,117 +954,121 @@ export default function Games({ user, refreshUser }) {
             animate={{ opacity: 1 }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-4"
           >
-            {/* Game 1: Catch the Bone */}
-            <Card padding="p-5" className="border-warning/35 space-y-4 flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center text-2xl shrink-0">
-                    🦴
-                  </div>
-                  <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning-soft text-warning border border-warning/30">
-                    +10 DOGS / win
-                  </span>
+            {/* Game 1 Card: Catch the Bone */}
+            <div className="rounded-3xl bg-surface border border-warning/40 overflow-hidden shadow-soft flex flex-col justify-between">
+              <div className="relative h-40 w-full bg-gradient-to-br from-sky-200 to-amber-100 overflow-hidden">
+                <img
+                  src="/games/bone-catch.jpg"
+                  alt="Catch the Bone"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white font-mono text-[10px] font-bold">
+                  +10 DOGS / win
                 </div>
+                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-warning text-black font-mono text-[10px] font-extrabold">
+                  30/DAY
+                </div>
+              </div>
+              <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="font-display text-lg font-bold text-ink">{t('games.boneTitle')}</h3>
-                  <p className="text-xs text-ink-soft mt-1">{t('games.boneDesc')}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-lg font-bold text-ink">{t('games.boneTitle')}</h3>
+                    {renderPips(boneGame.wins_today)}
+                  </div>
+                  <p className="text-xs text-ink-soft mt-1 leading-relaxed">{t('games.boneDesc')}</p>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex justify-between text-[11px] font-mono text-ink-soft">
                     <span>{t('games.todayCap')}</span>
                     <span className="font-bold text-ink">
-                      {boneGame.earned_today} / {boneGame.daily_cap} DOGS
+                      {boneGame.earned_today}/{boneGame.daily_cap} DOGS
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-surface-soft border border-border overflow-hidden">
-                    <div
-                      className="h-full bg-warning rounded-full"
-                      style={{ width: `${Math.min(100, (boneGame.earned_today / boneGame.daily_cap) * 100)}%` }}
-                    />
-                  </div>
+                  {boneGame.can_play ? (
+                    <Button
+                      variant="primary"
+                      className="w-full py-3 font-bold shadow-md"
+                      onClick={() => handleStart('bone_catch')}
+                      disabled={startingKey === 'bone_catch'}
+                    >
+                      {startingKey === 'bone_catch' ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <>
+                          <Play size={15} className="fill-current" /> {t('games.playNow')}
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <div className="w-full py-2.5 px-3 rounded-xl bg-surface-soft border border-border text-center font-mono text-xs text-ink-soft">
+                      <CheckCircle2 size={13} className="inline mr-1 text-success" />
+                      {boneGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(boneGame.resets_at) }) : t('games.dailyDone')}
+                    </div>
+                  )}
                 </div>
               </div>
-              {boneGame.can_play ? (
-                <Button
-                  variant="primary"
-                  className="w-full py-3"
-                  onClick={() => handleStart('bone_catch')}
-                  disabled={startingKey === 'bone_catch'}
-                >
-                  {startingKey === 'bone_catch' ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <>
-                      <Play size={15} /> {t('games.playNow')}
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <div className="w-full py-2.5 px-3 rounded-xl bg-surface-soft border border-border text-center font-mono text-xs text-ink-soft">
-                  <CheckCircle2 size={13} className="inline mr-1 text-success" />
-                  {boneGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(boneGame.resets_at) }) : t('games.dailyDone')}
-                </div>
-              )}
-            </Card>
+            </div>
 
-            {/* Game 2: Memory Match */}
-            <Card padding="p-5" className="border-brand/35 space-y-4 flex flex-col justify-between">
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-brand-soft border border-brand/30 flex items-center justify-center text-2xl shrink-0">
-                    🃏
-                  </div>
-                  <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-brand-soft text-brand-ink border border-brand/30">
-                    +10 DOGS / win
-                  </span>
+            {/* Game 2 Card: Memory Match */}
+            <div className="rounded-3xl bg-surface border border-brand/40 overflow-hidden shadow-soft flex flex-col justify-between">
+              <div className="relative h-40 w-full bg-gradient-to-br from-purple-200 to-sky-100 overflow-hidden">
+                <img
+                  src="/games/memory-match.jpg"
+                  alt="Memory Match"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white font-mono text-[10px] font-bold">
+                  +10 DOGS / win
                 </div>
+                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-brand text-white font-mono text-[10px] font-extrabold">
+                  30/DAY
+                </div>
+              </div>
+              <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="font-display text-lg font-bold text-ink">{t('games.memoryTitle')}</h3>
-                  <p className="text-xs text-ink-soft mt-1">{t('games.memoryDesc')}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-lg font-bold text-ink">{t('games.memoryTitle')}</h3>
+                    {renderPips(memoryGame.wins_today)}
+                  </div>
+                  <p className="text-xs text-ink-soft mt-1 leading-relaxed">{t('games.memoryDesc')}</p>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex justify-between text-[11px] font-mono text-ink-soft">
                     <span>{t('games.todayCap')}</span>
                     <span className="font-bold text-ink">
-                      {memoryGame.earned_today} / {memoryGame.daily_cap} DOGS
+                      {memoryGame.earned_today}/{memoryGame.daily_cap} DOGS
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-surface-soft border border-border overflow-hidden">
-                    <div
-                      className="h-full bg-brand rounded-full"
-                      style={{ width: `${Math.min(100, (memoryGame.earned_today / memoryGame.daily_cap) * 100)}%` }}
-                    />
-                  </div>
+                  {memoryGame.can_play ? (
+                    <Button
+                      variant="emerald"
+                      className="w-full py-3 font-bold shadow-md"
+                      onClick={() => handleStart('memory_match')}
+                      disabled={startingKey === 'memory_match'}
+                    >
+                      {startingKey === 'memory_match' ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <>
+                          <Play size={15} className="fill-current" /> {t('games.playNow')}
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <div className="w-full py-2.5 px-3 rounded-xl bg-surface-soft border border-border text-center font-mono text-xs text-ink-soft">
+                      <CheckCircle2 size={13} className="inline mr-1 text-success" />
+                      {memoryGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(memoryGame.resets_at) }) : t('games.dailyDone')}
+                    </div>
+                  )}
                 </div>
               </div>
-              {memoryGame.can_play ? (
-                <Button
-                  variant="emerald"
-                  className="w-full py-3"
-                  onClick={() => handleStart('memory_match')}
-                  disabled={startingKey === 'memory_match'}
-                >
-                  {startingKey === 'memory_match' ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <>
-                      <Play size={15} /> {t('games.playNow')}
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <div className="w-full py-2.5 px-3 rounded-xl bg-surface-soft border border-border text-center font-mono text-xs text-ink-soft">
-                  <CheckCircle2 size={13} className="inline mr-1 text-success" />
-                  {memoryGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(memoryGame.resets_at) }) : t('games.dailyDone')}
-                </div>
-              )}
-            </Card>
+            </div>
 
-            {/* Coming Soon 1: Speed Quiz */}
-            <Card padding="p-5" className="opacity-75 space-y-3 flex flex-col justify-between border-dashed">
+            {/* Coming Soon Cards */}
+            <Card padding="p-5" className="opacity-75 space-y-3 flex flex-col justify-between border-dashed rounded-3xl">
               <div className="flex items-start justify-between gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
-                  <Zap size={22} />
+                <div className="w-11 h-11 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft">
+                  <Zap size={20} />
                 </div>
                 <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-surface-soft text-ink-soft border border-border">
                   <Lock size={10} className="inline mr-1" /> {t('plans.comingSoon')}
@@ -631,16 +1078,12 @@ export default function Games({ user, refreshUser }) {
                 <h3 className="font-display text-base font-bold text-ink">{t('games.quizTitle')}</h3>
                 <p className="text-xs text-ink-soft mt-1">{t('games.quizDesc')}</p>
               </div>
-              <Button variant="secondary" className="w-full py-2.5" disabled>
-                <Lock size={13} /> {t('plans.comingSoon')}
-              </Button>
             </Card>
 
-            {/* Coming Soon 2: Mystery Vault */}
-            <Card padding="p-5" className="opacity-75 space-y-3 flex flex-col justify-between border-dashed">
+            <Card padding="p-5" className="opacity-75 space-y-3 flex flex-col justify-between border-dashed rounded-3xl">
               <div className="flex items-start justify-between gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft shrink-0">
-                  <Gift size={22} />
+                <div className="w-11 h-11 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft">
+                  <Gift size={20} />
                 </div>
                 <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-surface-soft text-ink-soft border border-border">
                   <Lock size={10} className="inline mr-1" /> {t('plans.comingSoon')}
@@ -650,9 +1093,6 @@ export default function Games({ user, refreshUser }) {
                 <h3 className="font-display text-base font-bold text-ink">{t('games.vaultTitle')}</h3>
                 <p className="text-xs text-ink-soft mt-1">{t('games.vaultDesc')}</p>
               </div>
-              <Button variant="secondary" className="w-full py-2.5" disabled>
-                <Lock size={13} /> {t('plans.comingSoon')}
-              </Button>
             </Card>
           </motion.div>
         )}
