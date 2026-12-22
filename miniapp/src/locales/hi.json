@@ -31,7 +31,9 @@
     "darkTheme": "डार्क थीम",
     "support": "सपोर्ट @Bonkcs99",
     "newBadge": "नया",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "गेम्स",
+    "gamesBadge": "60/दिन"
   },
   "header": {
     "workspace": "वर्कस्पेस",
@@ -42,7 +44,8 @@
     "treasury": "वॉलेट",
     "account": "अकाउंट",
     "back": "वापस",
-    "member": "सदस्य"
+    "member": "सदस्य",
+    "games": "DOGS आर्केड"
   },
   "home": {
     "goodMorning": "सुप्रभात",
@@ -371,5 +374,38 @@
     "unlockBadges": "बैज अनलॉक करने के लिए टास्क पूरे करें!",
     "achievements": "उपलब्धियां",
     "id": "ID:"
+  },
+  "games": {
+    "eyebrow": "खेलें और DOGS कमाएं",
+    "title": "DOGS आर्केड",
+    "subtitle": "रोज़ 2 मज़ेदार मिनी-गेम खेलें और 60 DOGS तक कमाएं (प्रति गेम 30)।",
+    "newBadge": "नए गेम्स",
+    "homeEarnBadge": "60 DOGS/दिन",
+    "homeDesc": "हड्डी पकड़ो (30 DOGS) और मेमोरी मैच (30 DOGS) रोज़ खेलें!",
+    "playShort": "खेलें",
+    "dailyProgress": "दैनिक गेम प्रगति",
+    "boneTitle": "हड्डी पकड़ो",
+    "boneDesc": "गिरती हड्डियों (+1) और गोल्डन कॉइन (+2) पर टैप करें, बम (-2) से बचें। 8 अंक बनाएं!",
+    "memoryTitle": "मेमोरी मैच",
+    "memoryDesc": "समय समाप्त होने से पहले सभी 6 DOGS और TON जोड़ियाँ मिलाएं!",
+    "quizTitle": "स्पीड क्विज़",
+    "quizDesc": "10 सेकंड में 3 आसान सवालों के जवाब दें और तुरंत DOGS जीतें।",
+    "vaultTitle": "मिस्ट्री वॉल्ट",
+    "vaultDesc": "सरप्राइज़ बोनस के लिए 3 में से 1 DOGS बॉक्स चुनें।",
+    "todayCap": "आज की कमाई",
+    "playNow": "अभी खेलें",
+    "back": "बाहर",
+    "boneHint": "टैप करें 🦴 (+1) & 🪙 (+2) · बचें 💣 (-2)",
+    "youWon": "आप जीत गए!",
+    "tryAgainTitle": "बहुत करीब!",
+    "timeUp": "समय समाप्त!",
+    "scoreSummary": "स्कोर: {{score}} / लक्ष्य {{target}}",
+    "pairsMatched": "मिलाई गई जोड़ियाँ: {{count}} / {{total}}",
+    "claim10DogsAd": "विज्ञापन देखें और +10 DOGS लें",
+    "playAgain": "फिर खेलें",
+    "adRequired": "+10 DOGS इनाम पाने के लिए छोटा विज्ञापन देखें।",
+    "verifyingReward": "सत्यापन हो रहा है और +10 DOGS जुड़ रहे हैं...",
+    "resetsIn": "रीसेट {{time}} में",
+    "dailyDone": "दैनिक सीमा पूरी"
   }
 }

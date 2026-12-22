@@ -26,6 +26,7 @@ const PAGE_LABEL_KEYS = {
   tasks: 'header.missions',
   plans: 'header.dogsPlans',
   rig: 'header.dogsPlans',
+  games: 'header.games',
   gram: 'header.adQuest',
   referral: 'header.partnerSquad',
   wallet: 'header.treasury',

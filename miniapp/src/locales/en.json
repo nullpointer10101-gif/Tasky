@@ -31,7 +31,9 @@
     "darkTheme": "Dark Theme",
     "support": "Support @Bonkcs99",
     "newBadge": "NEW",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "Games",
+    "gamesBadge": "60/day"
   },
   "header": {
     "workspace": "Workspace",
@@ -42,7 +44,8 @@
     "treasury": "Treasury",
     "account": "Account",
     "back": "Back",
-    "member": "Member"
+    "member": "Member",
+    "games": "DOGS Arcade"
   },
   "home": {
     "goodMorning": "Good morning",
@@ -371,5 +374,38 @@
     "unlockBadges": "Complete tasks to unlock badges!",
     "achievements": "Achievements",
     "id": "ID:"
+  },
+  "games": {
+    "eyebrow": "Play & Earn DOGS",
+    "title": "DOGS Arcade",
+    "subtitle": "Play 2 fast mini-games daily to earn up to 60 DOGS (30 per game).",
+    "newBadge": "NEW GAMES",
+    "homeEarnBadge": "60 DOGS/day",
+    "homeDesc": "Catch the Bone (30 DOGS) & Memory Match (30 DOGS) daily!",
+    "playShort": "Play",
+    "dailyProgress": "Daily Arcade Progress",
+    "boneTitle": "Catch the Bone",
+    "boneDesc": "Tap falling bones (+1) and golden coins (+2), dodge bombs (-2). Hit 8 pts to win!",
+    "memoryTitle": "Memory Match",
+    "memoryDesc": "Flip cards and match all 6 DOGS & TON pairs before time runs out!",
+    "quizTitle": "Speed Quiz",
+    "quizDesc": "Answer 3 rapid-fire questions in 10 seconds to win instant DOGS.",
+    "vaultTitle": "Mystery Vault",
+    "vaultDesc": "Pick 1 of 3 glowing DOGS boxes to reveal a surprise bonus.",
+    "todayCap": "Earned today",
+    "playNow": "Play Now",
+    "back": "Exit",
+    "boneHint": "Tap 🦴 (+1) & 🪙 (+2) · Dodge 💣 (-2)",
+    "youWon": "You Won!",
+    "tryAgainTitle": "So Close!",
+    "timeUp": "Time's Up!",
+    "scoreSummary": "Score: {{score}} / {{target}} needed",
+    "pairsMatched": "Matched {{count}} / {{total}} pairs",
+    "claim10DogsAd": "Watch Ad & Claim +10 DOGS",
+    "playAgain": "Try Again",
+    "adRequired": "Watch the short ad to claim your +10 DOGS reward.",
+    "verifyingReward": "Verifying round & crediting +10 DOGS...",
+    "resetsIn": "Resets in {{time}}",
+    "dailyDone": "Daily limit complete"
   }
 }

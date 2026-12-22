@@ -13,6 +13,7 @@ import {
   ArrowRightLeft,
   ListChecks,
   ArrowUpRight,
+  Gamepad2,
 } from 'lucide-react';
 import DopamineBalanceTicker from '../components/DopamineBalanceTicker';
 import StreakFlameBadge from '../components/StreakFlameBadge';
@@ -272,6 +273,39 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
 
       {/* 7-Day Continuous DOGS Check-In Stepper */}
       <DailyCheckin user={user} refreshUser={refreshUser} />
+
+      {/* DOGS Arcade Games Entry Card */}
+      <button
+        type="button"
+        onClick={() => navigate && navigate('games')}
+        className="w-full text-left rounded-3xl p-4 sm:p-5 bg-surface hover:bg-surface-soft/70 border border-brand/30 hover:border-brand/60 shadow-soft transition-all flex items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-soft border border-brand/25 flex items-center justify-center text-brand-ink shrink-0">
+            <Gamepad2 size={22} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full bg-brand text-white font-mono text-[9px] font-bold uppercase tracking-wider">
+                {t('games.newBadge')}
+              </span>
+              <span className="font-mono text-[10px] font-bold text-success">
+                {t('games.homeEarnBadge')}
+              </span>
+            </div>
+            <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-1 truncate">
+              {t('games.title')}
+            </h3>
+            <p className="text-[11px] text-ink-soft truncate">
+              {t('games.homeDesc')}
+            </p>
+          </div>
+        </div>
+        <div className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-2xl bg-brand text-white font-bold text-xs shadow-sm">
+          <span>{t('games.playShort')}</span>
+          <ChevronRight size={14} />
+        </div>
+      </button>
 
       {/* Active Programs Grid — Distinct Visual Treatments */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">

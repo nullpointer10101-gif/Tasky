@@ -31,7 +31,9 @@
     "darkTheme": "Tema Gelap",
     "support": "Bantuan @Bonkcs99",
     "newBadge": "BARU",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "Game",
+    "gamesBadge": "60/hari"
   },
   "header": {
     "workspace": "Beranda",
@@ -42,7 +44,8 @@
     "treasury": "Dompet",
     "account": "Akun",
     "back": "Kembali",
-    "member": "Anggota"
+    "member": "Anggota",
+    "games": "Arcade DOGS"
   },
   "home": {
     "goodMorning": "Selamat pagi",
@@ -371,5 +374,38 @@
     "unlockBadges": "Selesaikan tugas untuk membuka lencana!",
     "achievements": "Pencapaian",
     "id": "ID:"
+  },
+  "games": {
+    "eyebrow": "Main & Dapatkan DOGS",
+    "title": "Arcade DOGS",
+    "subtitle": "Mainkan 2 mini-game cepat setiap hari dan dapatkan hingga 60 DOGS (30 per game).",
+    "newBadge": "GAME BARU",
+    "homeEarnBadge": "60 DOGS/hari",
+    "homeDesc": "Tangkap Tulang (30 DOGS) & Cocok Memori (30 DOGS) tiap hari!",
+    "playShort": "Main",
+    "dailyProgress": "Progres Game Harian",
+    "boneTitle": "Tangkap Tulang",
+    "boneDesc": "Ketuk tulang (+1) & koin emas (+2), hindari bom (-2). Capai 8 poin!",
+    "memoryTitle": "Cocok Memori",
+    "memoryDesc": "Balik kartu & cocokkan semua 6 pasang DOGS & TON sebelum waktu habis!",
+    "quizTitle": "Kuis Cepat",
+    "quizDesc": "Jawab 3 pertanyaan cepat dalam 10 detik untuk dapat DOGS.",
+    "vaultTitle": "Brankas Misteri",
+    "vaultDesc": "Pilih 1 dari 3 kotak DOGS untuk bonus kejutan.",
+    "todayCap": "Didapat hari ini",
+    "playNow": "Main Sekarang",
+    "back": "Keluar",
+    "boneHint": "Ketuk 🦴 (+1) & 🪙 (+2) · Hindari 💣 (-2)",
+    "youWon": "Kamu Menang!",
+    "tryAgainTitle": "Hampir Berhasil!",
+    "timeUp": "Waktu Habis!",
+    "scoreSummary": "Skor: {{score}} / target {{target}}",
+    "pairsMatched": "Pasangan cocok: {{count}} / {{total}}",
+    "claim10DogsAd": "Tonton Iklan & Klaim +10 DOGS",
+    "playAgain": "Coba Lagi",
+    "adRequired": "Tonton iklan singkat untuk mengklaim +10 DOGS.",
+    "verifyingReward": "Memverifikasi & menambah +10 DOGS...",
+    "resetsIn": "Reset dalam {{time}}",
+    "dailyDone": "Batas harian selesai"
   }
 }

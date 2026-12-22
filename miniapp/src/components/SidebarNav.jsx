@@ -7,6 +7,7 @@ import {
   Users,
   Wallet,
   UserCircle2,
+  Gamepad2,
   Headphones,
   Sun,
   Moon,
@@ -30,6 +31,7 @@ const SIDEBAR_GROUPS = [
     titleKey: 'sidebar.yield',
     items: [
       { id: 'plans', labelKey: 'sidebar.dogsPlans', icon: Crown, badgeKey: 'sidebar.newBadge' },
+      { id: 'games', labelKey: 'sidebar.games', icon: Gamepad2, badgeKey: 'sidebar.gamesBadge' },
       { id: 'gram', labelKey: 'sidebar.adQuest', icon: Sparkles },
     ],
   },

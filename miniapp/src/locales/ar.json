@@ -31,7 +31,9 @@
     "darkTheme": "الوضع الداكن",
     "support": "الدعم @Bonkcs99",
     "newBadge": "جديد",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "الألعاب",
+    "gamesBadge": "60/يوم"
   },
   "header": {
     "workspace": "مساحة العمل",
@@ -42,7 +44,8 @@
     "treasury": "المحفظة",
     "account": "الحساب",
     "back": "رجوع",
-    "member": "عضو"
+    "member": "عضو",
+    "games": "ألعاب DOGS"
   },
   "home": {
     "goodMorning": "صباح الخير",
@@ -371,5 +374,38 @@
     "unlockBadges": "أكمل المهام لفتح الشارات!",
     "achievements": "الإنجازات",
     "id": "المعرف:"
+  },
+  "games": {
+    "eyebrow": "العب واربح DOGS",
+    "title": "ألعاب DOGS",
+    "subtitle": "العب لعبتين يومياً واربح حتى 60 DOGS (30 لكل لعبة).",
+    "newBadge": "ألعاب جديدة",
+    "homeEarnBadge": "60 DOGS/يوم",
+    "homeDesc": "التقط العظمة (30 DOGS) وتطابق الذاكرة (30 DOGS) يومياً!",
+    "playShort": "العب",
+    "dailyProgress": "التقدم اليومي للألعاب",
+    "boneTitle": "التقط العظمة",
+    "boneDesc": "اضغط على العظام (+1) والعملات الذهبية (+2) وتجنب القنابل (-2). اجمع 8 نقاط!",
+    "memoryTitle": "تطابق الذاكرة",
+    "memoryDesc": "اقلب البطاقات وطابق جميع أزواج DOGS و TON الستة قبل انتهاء الوقت!",
+    "quizTitle": "اختبار السرعة",
+    "quizDesc": "أجب على 3 أسئلة سريعة في 10 ثوانٍ لتربح DOGS فوراً.",
+    "vaultTitle": "صندوق الغموض",
+    "vaultDesc": "اختر صندوقاً واحداً من 3 صناديق DOGS لمكافأة مفاجئة.",
+    "todayCap": "مكاسب اليوم",
+    "playNow": "العب الآن",
+    "back": "خروج",
+    "boneHint": "اضغط 🦴 (+1) و 🪙 (+2) · تجنب 💣 (-2)",
+    "youWon": "لقد فزت!",
+    "tryAgainTitle": "قريب جداً!",
+    "timeUp": "انتهى الوقت!",
+    "scoreSummary": "النتيجة: {{score}} / المطلوب {{target}}",
+    "pairsMatched": "الأزواج المتطابقة: {{count}} / {{total}}",
+    "claim10DogsAd": "شاهد إعلان واستلم +10 DOGS",
+    "playAgain": "حاول مجدداً",
+    "adRequired": "شاهد الإعلان القصير لاستلام مكافأة +10 DOGS.",
+    "verifyingReward": "جاري التحقق وإضافة +10 DOGS...",
+    "resetsIn": "يتجدد خلال {{time}}",
+    "dailyDone": "اكتمل الحد اليومي"
   }
 }

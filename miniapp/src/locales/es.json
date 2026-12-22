@@ -31,7 +31,9 @@
     "darkTheme": "Tema Oscuro",
     "support": "Soporte @Bonkcs99",
     "newBadge": "NUEVO",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "Juegos",
+    "gamesBadge": "60/día"
   },
   "header": {
     "workspace": "Inicio",
@@ -42,7 +44,8 @@
     "treasury": "Billetera",
     "account": "Cuenta",
     "back": "Atrás",
-    "member": "Miembro"
+    "member": "Miembro",
+    "games": "Arcade DOGS"
   },
   "home": {
     "goodMorning": "Buenos días",
@@ -371,5 +374,38 @@
     "unlockBadges": "¡Completa tareas para desbloquear insignias!",
     "achievements": "Logros",
     "id": "ID:"
+  },
+  "games": {
+    "eyebrow": "Juega y Gana DOGS",
+    "title": "Arcade DOGS",
+    "subtitle": "Juega 2 minijuegos rápidos al día y gana hasta 60 DOGS (30 por juego).",
+    "newBadge": "NUEVOS JUEGOS",
+    "homeEarnBadge": "60 DOGS/día",
+    "homeDesc": "¡Atrapa el Hueso (30 DOGS) y Memoria (30 DOGS) cada día!",
+    "playShort": "Jugar",
+    "dailyProgress": "Progreso Diario de Juegos",
+    "boneTitle": "Atrapa el Hueso",
+    "boneDesc": "Toca huesos (+1) y monedas (+2), esquiva bombas (-2). ¡Llega a 8 puntos!",
+    "memoryTitle": "Memoria DOGS",
+    "memoryDesc": "Voltea cartas y empareja los 6 pares de DOGS y TON antes de que se acabe el tiempo.",
+    "quizTitle": "Quiz Rápido",
+    "quizDesc": "Responde 3 preguntas rápidas en 10 segundos y gana DOGS.",
+    "vaultTitle": "Cofre Misterioso",
+    "vaultDesc": "Elige 1 de 3 cajas DOGS para descubrir un bono sorpresa.",
+    "todayCap": "Ganado hoy",
+    "playNow": "Jugar Ahora",
+    "back": "Salir",
+    "boneHint": "Toca 🦴 (+1) y 🪙 (+2) · Esquiva 💣 (-2)",
+    "youWon": "¡Ganaste!",
+    "tryAgainTitle": "¡Casi!",
+    "timeUp": "¡Se acabó el tiempo!",
+    "scoreSummary": "Puntos: {{score}} / meta {{target}}",
+    "pairsMatched": "Emparejados: {{count}} / {{total}}",
+    "claim10DogsAd": "Ver Anuncio y Reclamar +10 DOGS",
+    "playAgain": "Intentar de Nuevo",
+    "adRequired": "Mira el anuncio corto para reclamar +10 DOGS.",
+    "verifyingReward": "Verificando partida y acreditando +10 DOGS...",
+    "resetsIn": "Reinicio en {{time}}",
+    "dailyDone": "Límite diario completado"
   }
 }

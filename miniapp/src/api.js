@@ -546,3 +546,29 @@ export const redeemPromoCode = withMock(
   (telegram_id, code) => () => api.post('/api/promo/redeem', { telegram_id, code })
 )
 
+// --- DOGS ARCADE GAMES ---
+export const getGamesOverview = withMock(
+  {
+    success: true,
+    dogs_balance: 0,
+    total_earned_today: 0,
+    total_daily_cap: 60,
+    games: [
+      { game_key: 'bone_catch', name: 'Catch the Bone', reward_per_win: 10, daily_cap: 30, target_score: 8, earned_today: 0, remaining_today: 30, wins_today: 0, can_play: true, resets_at: null },
+      { game_key: 'memory_match', name: 'Memory Match', reward_per_win: 10, daily_cap: 30, target_score: 6, earned_today: 0, remaining_today: 30, wins_today: 0, can_play: true, resets_at: null },
+    ],
+  },
+  (telegram_id) => () => api.get(`/api/games/overview/${telegram_id}?_t=${Date.now()}`)
+)
+
+export const startGameSession = withMock(
+  { success: true, session_token: 'mock_session', reward_per_win: 10, target_score: 8 },
+  (telegram_id, game_key) => () => api.post('/api/games/start', { telegram_id, game_key })
+)
+
+export const claimGameReward = withMock(
+  { success: true, awarded_dogs: 10, message: '+10 DOGS added!' },
+  (telegram_id, session_token, score) => () => api.post('/api/games/claim', { telegram_id, session_token, score })
+)
+
+

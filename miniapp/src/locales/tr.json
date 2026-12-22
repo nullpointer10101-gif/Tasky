@@ -31,7 +31,9 @@
     "darkTheme": "Koyu Tema",
     "support": "Destek @Bonkcs99",
     "newBadge": "YENİ",
-    "tasksBadge": "+10 DOGS"
+    "tasksBadge": "+10 DOGS",
+    "games": "Oyunlar",
+    "gamesBadge": "60/gün"
   },
   "header": {
     "workspace": "Ana Sayfa",
@@ -42,7 +44,8 @@
     "treasury": "Cüzdan",
     "account": "Hesap",
     "back": "Geri",
-    "member": "Üye"
+    "member": "Üye",
+    "games": "DOGS Oyunlar"
   },
   "home": {
     "goodMorning": "Günaydın",
@@ -371,5 +374,38 @@
     "unlockBadges": "Rozet açmak için görevleri tamamlayın!",
     "achievements": "Başarılar",
     "id": "ID:"
+  },
+  "games": {
+    "eyebrow": "Oyna ve DOGS Kazan",
+    "title": "DOGS Oyunlar",
+    "subtitle": "Her gün 2 hızlı mini oyun oynayarak 60 DOGS’a kadar kazanın (oyun başı 30).",
+    "newBadge": "YENİ OYUNLAR",
+    "homeEarnBadge": "Günde 60 DOGS",
+    "homeDesc": "Kemik Yakala (30 DOGS) ve Hafıza Eşleştirme (30 DOGS)!",
+    "playShort": "Oyna",
+    "dailyProgress": "Günlük Oyun İlerlemesi",
+    "boneTitle": "Kemik Yakala",
+    "boneDesc": "Düşen kemiklere (+1) ve altınlara (+2) dokun, bombalardan (-2) kaç! 8 puana ulaş!",
+    "memoryTitle": "Hafıza Eşleştirme",
+    "memoryDesc": "Süre bitmeden 6 DOGS ve TON çiftinin tamamını eşleştir!",
+    "quizTitle": "Hızlı Test",
+    "quizDesc": "10 saniyede 3 hızlı soruyu yanıtla ve anında DOGS kazan.",
+    "vaultTitle": "Gizemli Kasa",
+    "vaultDesc": "Sürpriz ödül için 3 DOGS kutusundan birini seç.",
+    "todayCap": "Bugün kazanılan",
+    "playNow": "Şimdi Oyna",
+    "back": "Çıkış",
+    "boneHint": "Dokun 🦴 (+1) & 🪙 (+2) · Kaç 💣 (-2)",
+    "youWon": "Kazandın!",
+    "tryAgainTitle": "Çok Yaklaştı!",
+    "timeUp": "Süre Doldu!",
+    "scoreSummary": "Skor: {{score}} / hedef {{target}}",
+    "pairsMatched": "Eşleşen: {{count}} / {{total}} çift",
+    "claim10DogsAd": "Reklam İzle ve +10 DOGS Al",
+    "playAgain": "Tekrar Dene",
+    "adRequired": "+10 DOGS ödülünü almak için kısa reklamı izleyin.",
+    "verifyingReward": "Oyun doğrulanıyor ve +10 DOGS ekleniyor...",
+    "resetsIn": "Sıfırlanma: {{time}}",
+    "dailyDone": "Günlük limit tamamlandı"
   }
 }

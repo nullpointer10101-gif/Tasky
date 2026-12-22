@@ -11,6 +11,7 @@ import Wallet from './pages/Wallet'
 import Profile from './pages/Profile'
 import DogsPlans from './pages/DogsPlans'
 import Gram from './pages/Gram'
+import Games from './pages/Games'
 import Toast from './components/Toast'
 import WalletManager from './components/WalletManager'
 import WithdrawalPopup from './components/WithdrawalPopup'
@@ -44,7 +45,7 @@ const getTelegramUser = () => {
   return { id: 123456, first_name: 'Test', username: 'testuser' }
 }
 
-const PAGES = { home: Home, tasks: Tasks, referral: Referral, plans: DogsPlans, rig: DogsPlans, wallet: Wallet, profile: Profile, gram: Gram }
+const PAGES = { home: Home, tasks: Tasks, referral: Referral, plans: DogsPlans, rig: DogsPlans, games: Games, wallet: Wallet, profile: Profile, gram: Gram }
 
 export default function App() {
   const [activePage, setActivePage] = useState('home')

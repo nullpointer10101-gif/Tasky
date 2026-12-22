@@ -273,6 +273,7 @@ app.use('/api/campaign', require('./routes/campaign'));
 app.use('/api/admin/campaign', require('./routes/campaign'));
 app.use('/api/partner', require('./routes/partner'));
 app.use('/api/dogs/plans', require('./routes/dogsPlans'));
+app.use('/api/games', require('./routes/games'));
 const dogsRoutes = require('./routes/dogs');
 app.use('/api/dogs', dogsRoutes.publicRouter);
 app.use('/api/admin/dogs', dogsRoutes.adminRouter);
