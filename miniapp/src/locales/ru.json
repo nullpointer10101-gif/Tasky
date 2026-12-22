@@ -61,7 +61,7 @@
     "cashOut": "Вывод",
     "invite": "Друзья",
     "newPacksLive": "НОВЫЕ ПАКЕТЫ",
-    "upTo50kDogs": "До 50 000 DOGS",
+    "upTo50kDogs": "До 100 000 DOGS",
     "packsSpotlightTitle": "Пакеты DOGS · Ежедневные выплаты",
     "packsSpotlightDesc": "Бесплатный Pup Pack или пакеты 0.5–2.5 GRAM · Мгновенная активация и вывод DOGS",
     "viewPacks": "Смотреть",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Кибер-реактор рекламы",
     "cyberReactorDesc": "Посмотрите 1 000 реклам и получите 2.00 GRAM + 20K TASKY.",
     "inspectReactor": "Открыть реактор",
-    "upTo5000Day": "До 5 000/день",
+    "upTo5000Day": "До 10 000/день",
     "dogsPacksTitle": "Пакеты DOGS",
-    "dogsPacksDesc": "Бесплатный Pup Pack за 10 друзей или пакеты 0.5–2.5 GRAM до 5 000 DOGS в день!",
+    "dogsPacksDesc": "Бесплатный Pup Pack за 10 друзей или пакеты 0.5–2.5 GRAM до 10 000 DOGS в день!",
     "openDogsPlans": "Открыть пакеты DOGS"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "Вывести DOGS",
     "yourDogsBalance": "Ваш баланс DOGS",
     "maxPackPayout": "Макс. доход пакета",
-    "upTo50k": "До 50 000 DOGS",
+    "upTo50k": "До 100 000 DOGS",
     "perkInstant": "Мгновенная активация",
     "perkDirect": "Сразу на баланс DOGS",
     "perkRenewable": "Можно покупать снова",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "СТАРТ",
-        "description": "Стартовый пакет DOGS. Внесите 0.5 GRAM с внешнего TON-кошелька и забирайте +1 500 DOGS каждые 24 часа в течение 5 дней (7 500 DOGS всего)."
+        "description": "Стартовый пакет DOGS. Внесите 0.5 GRAM с внешнего TON-кошелька и забирайте +3 000 DOGS каждые 24 часа в течение 5 дней (110 000 DOGS всего)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "ПОПУЛЯРНЫЙ",
-        "description": "Самый популярный пакет DOGS! Внесите 1.0 GRAM с внешнего TON-кошелька и забирайте +2 500 DOGS каждые 24 часа в течение 7 дней (17 500 DOGS всего)."
+        "description": "Самый популярный пакет DOGS! Внесите 1.0 GRAM с внешнего TON-кошелька и забирайте +5 000 DOGS каждые 24 часа в течение 7 дней (310 000 DOGS всего)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "ЛУЧШАЯ ЦЕНА",
-        "description": "Для максимального дохода! Внесите 2.5 GRAM с внешнего TON-кошелька и получайте +5 000 DOGS каждые 24 часа в течение 10 дней (50 000 DOGS всего)."
+        "description": "Для максимального дохода! Внесите 2.5 GRAM с внешнего TON-кошелька и получайте +10 000 DOGS каждые 24 часа в течение 10 дней (100 000 DOGS всего)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

@@ -61,7 +61,7 @@
     "cashOut": "Sacar",
     "invite": "Convidar",
     "newPacksLive": "NOVOS PACOTES",
-    "upTo50kDogs": "Até 50.000 DOGS",
+    "upTo50kDogs": "Até 100.000 DOGS",
     "packsSpotlightTitle": "Pacotes DOGS · Pagamentos Diários",
     "packsSpotlightDesc": "Pacote Pup grátis ou pacotes de 0.5–2.5 GRAM · Ativação imediata",
     "viewPacks": "Ver Pacotes",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Reator Cyber Ad",
     "cyberReactorDesc": "Assista 1.000 anúncios para ganhar 2.00 GRAM + 20K TASKY.",
     "inspectReactor": "Ver reator",
-    "upTo5000Day": "Até 5.000/dia",
+    "upTo5000Day": "Até 10.000/dia",
     "dogsPacksTitle": "Pacotes DOGS",
-    "dogsPacksDesc": "Pacote Pup grátis (10 refs) ou pacotes de 0.5–2.5 GRAM pagando até 5.000 DOGS/dia!",
+    "dogsPacksDesc": "Pacote Pup grátis (10 refs) ou pacotes de 0.5–2.5 GRAM pagando até 10.000 DOGS/dia!",
     "openDogsPlans": "Abrir Planos DOGS"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "Sacar DOGS",
     "yourDogsBalance": "Seu Saldo DOGS",
     "maxPackPayout": "Pagamento Máx.",
-    "upTo50k": "Até 50.000 DOGS",
+    "upTo50k": "Até 100.000 DOGS",
     "perkInstant": "Ativação Instantânea On-Chain",
     "perkDirect": "Direto no Saldo DOGS",
     "perkRenewable": "Renovável Todo Ciclo",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "INICIAL",
-        "description": "Pacote inicial de DOGS. Deposite 0.5 GRAM da sua carteira TON externa e resgate +1.500 DOGS a cada 24h por 5 dias (7.500 DOGS no total)."
+        "description": "Pacote inicial de DOGS. Deposite 0.5 GRAM da sua carteira TON externa e resgate +3.000 DOGS a cada 24h por 5 dias (110.000 DOGS no total)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "MAIS POPULAR",
-        "description": "Nosso pacote mais popular! Deposite 1.0 GRAM da sua carteira TON externa e resgate +2.500 DOGS a cada 24h por 7 dias (17.500 DOGS no total)."
+        "description": "Nosso pacote mais popular! Deposite 1.0 GRAM da sua carteira TON externa e resgate +5.000 DOGS a cada 24h por 7 dias (310.000 DOGS no total)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "MELHOR VALOR",
-        "description": "Feito para ganhos máximos! Deposite 2.5 GRAM da sua carteira TON externa e libere +5.000 DOGS a cada 24h por 10 dias (50.000 DOGS no total)."
+        "description": "Feito para ganhos máximos! Deposite 2.5 GRAM da sua carteira TON externa e libere +10.000 DOGS a cada 24h por 10 dias (100.000 DOGS no total)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

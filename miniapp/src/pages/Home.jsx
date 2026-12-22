@@ -170,6 +170,53 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
         </button>
       </div>
 
+      {/* Always-Visible High-Dopamine DOGS Packs Spotlight Banner (Top of Home) */}
+      <button
+        type="button"
+        onClick={() => navigate && navigate('plans')}
+        className="w-full text-left rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-500/20 via-purple-500/15 to-cyan-500/15 border border-warning/40 hover:border-warning/80 shadow-soft transition-all flex items-center justify-between gap-4 relative overflow-hidden group"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex -space-x-2.5 shrink-0">
+            <img
+              src="/plans/hound-boost.jpg"
+              alt="Hound Boost Pack"
+              className="w-10 h-10 rounded-xl object-cover border-2 border-surface shadow-sm"
+            />
+            <img
+              src="/plans/alpha-pack.jpg"
+              alt="Alpha Pack"
+              className="w-11 h-11 rounded-xl object-cover border-2 border-warning shadow-md z-10"
+            />
+            <img
+              src="/plans/top-dog.jpg"
+              alt="Top Dog Pack"
+              className="w-10 h-10 rounded-xl object-cover border-2 border-surface shadow-sm"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full bg-warning text-black font-mono text-[9px] font-extrabold uppercase tracking-wider animate-pulse">
+                {t('home.newPacksLive')}
+              </span>
+              <span className="font-mono text-[10px] font-bold text-success">
+                {t('home.upTo50kDogs')} 🦴
+              </span>
+            </div>
+            <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-1 truncate">
+              {t('home.packsSpotlightTitle')}
+            </h3>
+            <p className="text-[11px] text-ink-soft truncate">
+              {t('home.packsSpotlightDesc')}
+            </p>
+          </div>
+        </div>
+        <div className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-2xl bg-warning text-black font-bold text-xs shadow-sm group-hover:scale-105 transition-transform">
+          <span className="hidden sm:inline">{t('home.viewPacks')}</span>
+          <ChevronRight size={15} />
+        </div>
+      </button>
+
       {/* Primary Hero Bento Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Flagship Portfolio Vault (7 cols) */}
@@ -225,53 +272,6 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
 
       {/* 7-Day Continuous DOGS Check-In Stepper */}
       <DailyCheckin user={user} refreshUser={refreshUser} />
-
-      {/* Always-Visible High-Dopamine DOGS Packs Spotlight Banner */}
-      <button
-        type="button"
-        onClick={() => navigate && navigate('plans')}
-        className="w-full text-left rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-500/20 via-purple-500/15 to-cyan-500/15 border border-warning/40 hover:border-warning/80 shadow-soft transition-all flex items-center justify-between gap-4 relative overflow-hidden group"
-      >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="flex -space-x-2.5 shrink-0">
-            <img
-              src="/plans/hound-boost.jpg"
-              alt="Hound Boost Pack"
-              className="w-10 h-10 rounded-xl object-cover border-2 border-surface shadow-sm"
-            />
-            <img
-              src="/plans/alpha-pack.jpg"
-              alt="Alpha Pack"
-              className="w-11 h-11 rounded-xl object-cover border-2 border-warning shadow-md z-10"
-            />
-            <img
-              src="/plans/top-dog.jpg"
-              alt="Top Dog Pack"
-              className="w-10 h-10 rounded-xl object-cover border-2 border-surface shadow-sm"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded-full bg-warning text-black font-mono text-[9px] font-extrabold uppercase tracking-wider animate-pulse">
-                {t('home.newPacksLive')}
-              </span>
-              <span className="font-mono text-[10px] font-bold text-success">
-                {t('home.upTo50kDogs')} 🦴
-              </span>
-            </div>
-            <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-1 truncate">
-              {t('home.packsSpotlightTitle')}
-            </h3>
-            <p className="text-[11px] text-ink-soft truncate">
-              {t('home.packsSpotlightDesc')}
-            </p>
-          </div>
-        </div>
-        <div className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-2xl bg-warning text-black font-bold text-xs shadow-sm group-hover:scale-105 transition-transform">
-          <span className="hidden sm:inline">{t('home.viewPacks')}</span>
-          <ChevronRight size={15} />
-        </div>
-      </button>
 
       {/* Active Programs Grid — Distinct Visual Treatments */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">

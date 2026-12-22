@@ -61,7 +61,7 @@
     "cashOut": "Tarik",
     "invite": "Undang",
     "newPacksLive": "PAKET BARU",
-    "upTo50kDogs": "Hingga 50.000 DOGS",
+    "upTo50kDogs": "Hingga 100.000 DOGS",
     "packsSpotlightTitle": "Paket DOGS · Bayaran Harian",
     "packsSpotlightDesc": "Paket Pup Gratis atau paket 0.5–2.5 GRAM · Aktivasi instan",
     "viewPacks": "Lihat Paket",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Reaktor Iklan Cyber",
     "cyberReactorDesc": "Tonton 1.000 iklan untuk jackpot 2.00 GRAM + 20K TASKY.",
     "inspectReactor": "Lihat reaktor",
-    "upTo5000Day": "Hingga 5.000/hari",
+    "upTo5000Day": "Hingga 10.000/hari",
     "dogsPacksTitle": "Paket DOGS",
-    "dogsPacksDesc": "Paket Pup gratis (10 ref) atau paket 0.5–2.5 GRAM hingga 5.000 DOGS/hari!",
+    "dogsPacksDesc": "Paket Pup gratis (10 ref) atau paket 0.5–2.5 GRAM hingga 10.000 DOGS/hari!",
     "openDogsPlans": "Buka Paket DOGS"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "Tarik DOGS",
     "yourDogsBalance": "Saldo DOGS Anda",
     "maxPackPayout": "Hasil Maks. Paket",
-    "upTo50k": "Hingga 50.000 DOGS",
+    "upTo50k": "Hingga 100.000 DOGS",
     "perkInstant": "Aktivasi On-Chain Instan",
     "perkDirect": "Langsung ke Saldo DOGS",
     "perkRenewable": "Dapat Dibeli Ulang",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "PEMULA",
-        "description": "Paket DOGS pemula. Deposit 0.5 GRAM dari dompet TON eksternal dan klaim +1.500 DOGS tiap 24 jam selama 5 hari (total 7.500 DOGS)."
+        "description": "Paket DOGS pemula. Deposit 0.5 GRAM dari dompet TON eksternal dan klaim +3.000 DOGS tiap 24 jam selama 5 hari (total 110.000 DOGS)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "TERPOPULER",
-        "description": "Paket terpopuler kami! Deposit 1.0 GRAM dari dompet TON eksternal dan klaim +2.500 DOGS tiap 24 jam selama 7 hari (total 17.500 DOGS)."
+        "description": "Paket terpopuler kami! Deposit 1.0 GRAM dari dompet TON eksternal dan klaim +5.000 DOGS tiap 24 jam selama 7 hari (total 310.000 DOGS)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "NILAI TERBAIK",
-        "description": "Untuk penghasilan maksimal! Deposit 2.5 GRAM dari dompet TON eksternal untuk +5.000 DOGS tiap 24 jam selama 10 hari (total 50.000 DOGS)."
+        "description": "Untuk penghasilan maksimal! Deposit 2.5 GRAM dari dompet TON eksternal untuk +10.000 DOGS tiap 24 jam selama 10 hari (total 100.000 DOGS)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

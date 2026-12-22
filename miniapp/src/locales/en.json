@@ -61,7 +61,7 @@
     "cashOut": "Cash Out",
     "invite": "Invite",
     "newPacksLive": "NEW PACKS LIVE",
-    "upTo50kDogs": "Up to 50,000 DOGS",
+    "upTo50kDogs": "Up to 100,000 DOGS",
     "packsSpotlightTitle": "DOGS Earning Packs · Daily Payouts",
     "packsSpotlightDesc": "Free Pup Pack or 0.5–2.5 GRAM packs · Instant activation & withdrawable DOGS",
     "viewPacks": "View Packs",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Cyber Ad Reactor",
     "cyberReactorDesc": "Complete 1,000 ad views for 2.00 GRAM + 20K TASKY jackpot.",
     "inspectReactor": "Inspect reactor",
-    "upTo5000Day": "Up to 5,000/day",
+    "upTo5000Day": "Up to 10,000/day",
     "dogsPacksTitle": "DOGS Packs",
-    "dogsPacksDesc": "Free 10-ref Pup Pack or 0.5–2.5 GRAM packs paying up to 5,000 DOGS/day!",
+    "dogsPacksDesc": "Free 10-ref Pup Pack or 0.5–2.5 GRAM packs paying up to 10,000 DOGS/day!",
     "openDogsPlans": "Open DOGS Plans"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "Withdraw DOGS",
     "yourDogsBalance": "Your DOGS Balance",
     "maxPackPayout": "Max Pack Payout",
-    "upTo50k": "Up to 50,000 DOGS",
+    "upTo50k": "Up to 100,000 DOGS",
     "perkInstant": "Instant On-Chain Activation",
     "perkDirect": "Direct to DOGS Balance",
     "perkRenewable": "Renewable Every Cycle",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "STARTER",
-        "description": "Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +1,500 DOGS every 24h for 5 days (7,500 DOGS total)."
+        "description": "Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (110,000 DOGS total)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "MOST POPULAR",
-        "description": "Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +2,500 DOGS every 24h for 7 days (17,500 DOGS total)."
+        "description": "Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +5,000 DOGS every 24h for 7 days (310,000 DOGS total)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "BEST VALUE",
-        "description": "Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +5,000 DOGS every 24h for 10 days (50,000 DOGS total)."
+        "description": "Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +10,000 DOGS every 24h for 10 days (100,000 DOGS total)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

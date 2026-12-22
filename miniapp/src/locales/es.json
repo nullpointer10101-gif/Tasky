@@ -61,7 +61,7 @@
     "cashOut": "Retirar",
     "invite": "Invitar",
     "newPacksLive": "NUEVOS PACKS",
-    "upTo50kDogs": "Hasta 50,000 DOGS",
+    "upTo50kDogs": "Hasta 100,000 DOGS",
     "packsSpotlightTitle": "Packs DOGS · Pagos Diarios",
     "packsSpotlightDesc": "Pack Pup gratis o packs de 0.5–2.5 GRAM · Activación al instante",
     "viewPacks": "Ver Packs",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Reactor Cyber Ad",
     "cyberReactorDesc": "Completa 1,000 anuncios para ganar 2.00 GRAM + 20K TASKY.",
     "inspectReactor": "Ver reactor",
-    "upTo5000Day": "Hasta 5,000/día",
+    "upTo5000Day": "Hasta 10,000/día",
     "dogsPacksTitle": "Packs DOGS",
-    "dogsPacksDesc": "Pack Pup gratis (10 refs) o packs de 0.5–2.5 GRAM ¡pagando hasta 5,000 DOGS/día!",
+    "dogsPacksDesc": "Pack Pup gratis (10 refs) o packs de 0.5–2.5 GRAM ¡pagando hasta 10,000 DOGS/día!",
     "openDogsPlans": "Abrir Planes DOGS"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "Retirar DOGS",
     "yourDogsBalance": "Tu Saldo DOGS",
     "maxPackPayout": "Pago Máx. por Pack",
-    "upTo50k": "Hasta 50,000 DOGS",
+    "upTo50k": "Hasta 100,000 DOGS",
     "perkInstant": "Activación Instantánea On-Chain",
     "perkDirect": "Directo a tu Saldo DOGS",
     "perkRenewable": "Renovable Cada Ciclo",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "INICIAL",
-        "description": "Pack inicial de DOGS. Deposita 0.5 GRAM desde tu billetera TON externa y reclama +1,500 DOGS cada 24h por 5 días (7,500 DOGS en total)."
+        "description": "Pack inicial de DOGS. Deposita 0.5 GRAM desde tu billetera TON externa y reclama +3,000 DOGS cada 24h por 5 días (110,000 DOGS en total)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "MÁS POPULAR",
-        "description": "¡Nuestro pack más popular! Deposita 1.0 GRAM desde tu billetera TON externa y reclama +2,500 DOGS cada 24h por 7 días (17,500 DOGS en total)."
+        "description": "¡Nuestro pack más popular! Deposita 1.0 GRAM desde tu billetera TON externa y reclama +5,000 DOGS cada 24h por 7 días (310,000 DOGS en total)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "MEJOR VALOR",
-        "description": "¡Para máximos ingresos! Deposita 2.5 GRAM desde tu billetera TON externa y desbloquea +5,000 DOGS cada 24h por 10 días (50,000 DOGS en total)."
+        "description": "¡Para máximos ingresos! Deposita 2.5 GRAM desde tu billetera TON externa y desbloquea +10,000 DOGS cada 24h por 10 días (100,000 DOGS en total)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

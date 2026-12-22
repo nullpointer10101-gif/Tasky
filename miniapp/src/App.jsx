@@ -302,22 +302,21 @@ export default function App() {
             transition={{ duration: 0.35 }}
             className="max-w-xs w-full bg-surface border border-border rounded-3xl p-8 shadow-soft flex flex-col items-center"
           >
-            <div className="w-16 h-16 rounded-2xl bg-brand text-white flex items-center justify-center shadow-lg mb-5">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 7.5L12 3L20 7.5V16.5L12 21L4 16.5V7.5Z" stroke="currentColor" strokeWidth="2.1" strokeLinejoin="round" />
-                <path d="M9 12L11 14L15.5 9.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
+            <img
+              src="/tasky-logo.jpg"
+              alt="Tasky"
+              className="w-16 h-16 rounded-2xl object-cover shadow-lg mb-5 border border-border"
+            />
 
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-ink bg-brand-soft px-2.5 py-1 rounded-full mb-3">
-              Tasky Financial OS
+              DOGS &amp; TON Rewards
             </span>
 
             <h1 className="font-display text-2xl font-bold text-ink tracking-tight mb-1.5">
               TASKY
             </h1>
             <p className="text-xs text-ink-soft leading-relaxed mb-6">
-              Multi-asset missions, instant TON payouts &amp; compute mining.
+              Complete missions, earn DOGS &amp; GRAM, and withdraw directly to TON.
             </p>
 
             <div className="w-full space-y-2">

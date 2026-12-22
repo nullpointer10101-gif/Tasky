@@ -61,7 +61,7 @@
     "cashOut": "निकालें",
     "invite": "आमंत्रित करें",
     "newPacksLive": "नए पैक्स लाइव",
-    "upTo50kDogs": "50,000 DOGS तक",
+    "upTo50kDogs": "100,000 DOGS तक",
     "packsSpotlightTitle": "DOGS अर्निंग पैक्स · रोज़ाना पेआउट",
     "packsSpotlightDesc": "फ्री Pup पैक या 0.5–2.5 GRAM पैक · तुरंत एक्टिवेशन और निकासी योग्य DOGS",
     "viewPacks": "पैक्स देखें",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "साइबर एड रिएक्टर",
     "cyberReactorDesc": "2.00 GRAM + 20K TASKY जैकपॉट के लिए 1,000 विज्ञापन देखें।",
     "inspectReactor": "रिएक्टर देखें",
-    "upTo5000Day": "5,000/दिन तक",
+    "upTo5000Day": "10,000/दिन तक",
     "dogsPacksTitle": "DOGS पैक्स",
-    "dogsPacksDesc": "फ्री 10-रेफरल Pup पैक या 0.5–2.5 GRAM पैक्स से रोज़ 5,000 DOGS तक कमाएं!",
+    "dogsPacksDesc": "फ्री 10-रेफरल Pup पैक या 0.5–2.5 GRAM पैक्स से रोज़ 10,000 DOGS तक कमाएं!",
     "openDogsPlans": "DOGS प्लान्स खोलें"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "DOGS निकालें",
     "yourDogsBalance": "आपका DOGS बैलेंस",
     "maxPackPayout": "अधिकतम पैक पेआउट",
-    "upTo50k": "50,000 DOGS तक",
+    "upTo50k": "100,000 DOGS तक",
     "perkInstant": "तुरंत ऑन-चेन एक्टिवेशन",
     "perkDirect": "सीधे DOGS बैलेंस में",
     "perkRenewable": "चक्र के बाद फिर खरीदें",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "स्टार्टर",
-        "description": "एंट्री-लेवल DOGS पैक। अपने बाहरी TON वॉलेट से 0.5 GRAM जमा करें और 5 दिनों तक हर 24 घंटे में +1,500 DOGS क्लेम करें (कुल 7,500 DOGS)।"
+        "description": "एंट्री-लेवल DOGS पैक। अपने बाहरी TON वॉलेट से 0.5 GRAM जमा करें और 5 दिनों तक हर 24 घंटे में +3,000 DOGS क्लेम करें (कुल 110,000 DOGS)।"
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "सबसे लोकप्रिय",
-        "description": "हमारा सबसे लोकप्रिय DOGS पैक! बाहरी TON वॉलेट से 1.0 GRAM जमा करें और 7 दिनों तक हर 24 घंटे में +2,500 DOGS क्लेम करें (कुल 17,500 DOGS)।"
+        "description": "हमारा सबसे लोकप्रिय DOGS पैक! बाहरी TON वॉलेट से 1.0 GRAM जमा करें और 7 दिनों तक हर 24 घंटे में +5,000 DOGS क्लेम करें (कुल 310,000 DOGS)।"
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "सर्वश्रेष्ठ वैल्यू",
-        "description": "शीर्ष कमाने वालों के लिए! बाहरी TON वॉलेट से 2.5 GRAM जमा करें और 10 दिनों तक हर 24 घंटे में +5,000 DOGS अनलॉक करें (कुल 50,000 DOGS)।"
+        "description": "शीर्ष कमाने वालों के लिए! बाहरी TON वॉलेट से 2.5 GRAM जमा करें और 10 दिनों तक हर 24 घंटे में +10,000 DOGS अनलॉक करें (कुल 100,000 DOGS)।"
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

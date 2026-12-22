@@ -61,7 +61,7 @@
     "cashOut": "سحب",
     "invite": "دعوة",
     "newPacksLive": "باقات جديدة متاحة",
-    "upTo50kDogs": "حتى 50,000 DOGS",
+    "upTo50kDogs": "حتى 100,000 DOGS",
     "packsSpotlightTitle": "باقات ربح DOGS · دفعات يومية",
     "packsSpotlightDesc": "باقة Pup مجانية أو باقات 0.5–2.5 GRAM · تفعيل فوري وسحب DOGS",
     "viewPacks": "عرض الباقات",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "مفاعل الإعلانات السيبراني",
     "cyberReactorDesc": "أكمل 1,000 مشاهدة إعلان للحصول على 2.00 GRAM + 20K TASKY.",
     "inspectReactor": "فحص المفاعل",
-    "upTo5000Day": "حتى 5,000/يوم",
+    "upTo5000Day": "حتى 10,000/يوم",
     "dogsPacksTitle": "باقات DOGS",
-    "dogsPacksDesc": "باقة Pup المجانية لـ 10 إحالات أو باقات 0.5–2.5 GRAM بعائد يصل إلى 5,000 DOGS يومياً!",
+    "dogsPacksDesc": "باقة Pup المجانية لـ 10 إحالات أو باقات 0.5–2.5 GRAM بعائد يصل إلى 10,000 DOGS يومياً!",
     "openDogsPlans": "فتح باقات DOGS"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "سحب DOGS",
     "yourDogsBalance": "رصيدك من DOGS",
     "maxPackPayout": "أقصى عائد للباقة",
-    "upTo50k": "حتى 50,000 DOGS",
+    "upTo50k": "حتى 100,000 DOGS",
     "perkInstant": "تفعيل فوري على الشبكة",
     "perkDirect": "مباشرة إلى رصيد DOGS",
     "perkRenewable": "قابلة للتجديد بعد كل دورة",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "باقة Hound Boost",
         "tierTag": "البداية",
-        "description": "باقة البداية لربح DOGS. أودع 0.5 GRAM من محفظة TON الخارجية واستلم +1,500 DOGS كل 24 ساعة لمدة 5 أيام (7,500 DOGS إجمالاً)."
+        "description": "باقة البداية لربح DOGS. أودع 0.5 GRAM من محفظة TON الخارجية واستلم +3,000 DOGS كل 24 ساعة لمدة 5 أيام (110,000 DOGS إجمالاً)."
       },
       "alpha_2500": {
         "name": "باقة Alpha",
         "tierTag": "الأكثر شعبية",
-        "description": "باقتنا الأكثر طلباً! أودع 1.0 GRAM من محفظة TON الخارجية واستلم +2,500 DOGS كل 24 ساعة لمدة 7 أيام (17,500 DOGS إجمالاً)."
+        "description": "باقتنا الأكثر طلباً! أودع 1.0 GRAM من محفظة TON الخارجية واستلم +5,000 DOGS كل 24 ساعة لمدة 7 أيام (310,000 DOGS إجمالاً)."
       },
       "top_dog_5000": {
         "name": "باقة Top Dog",
         "tierTag": "أفضل قيمة",
-        "description": "مصممة لأعلى الأرباح! أودع 2.5 GRAM من محفظة TON الخارجية واحصل على +5,000 DOGS كل 24 ساعة لمدة 10 أيام (50,000 DOGS إجمالاً)."
+        "description": "مصممة لأعلى الأرباح! أودع 2.5 GRAM من محفظة TON الخارجية واحصل على +10,000 DOGS كل 24 ساعة لمدة 10 أيام (100,000 DOGS إجمالاً)."
       },
       "apex_coming_soon": {
         "name": "باقة Apex",

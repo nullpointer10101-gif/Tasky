@@ -55,29 +55,17 @@ export default function SidebarNav({ active, onChange, collapsed = false, onTogg
       {/* Workspace Brand Header */}
       <div className="h-14 px-3.5 border-b border-border flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M4 7.5L12 3L20 7.5V16.5L12 21L4 16.5V7.5Z"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M9 12L11 14L15.5 9.5"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
+          <img
+            src="/tasky-logo.jpg"
+            alt="Tasky"
+            className="w-8 h-8 rounded-xl object-cover shrink-0 shadow-sm border border-border"
+          />
           {!collapsed && (
             <div className="min-w-0">
               <p className="font-display font-bold text-sm tracking-tight text-ink leading-none">
                 TASKY
               </p>
-              <p className="text-[10px] font-mono text-ink-soft mt-0.5 truncate">TON Rewards OS</p>
+              <p className="text-[10px] font-mono text-ink-soft mt-0.5 truncate">DOGS &amp; TON Rewards</p>
             </div>
           )}
         </div>

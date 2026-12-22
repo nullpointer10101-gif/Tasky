@@ -58,55 +58,55 @@ const FALLBACK_CATALOG = [
   {
     plan_key: 'hound_1500',
     name: 'Hound Boost Pack',
-    subtitle: 'Starter paid pack · 1,500 DOGS daily for 5 days via TON wallet',
+    subtitle: 'Starter paid pack · 3,000 DOGS daily for 5 days via TON wallet',
     description:
-      'Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +1,500 DOGS every 24h for 5 days (7,500 DOGS total).',
+      'Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (15,000 DOGS total).',
     badge: '0.5 GRAM · WALLET ONLY',
     tier_tag: 'STARTER',
     image: '/plans/hound-boost.jpg',
     payment_type: 'wallet_gram',
     price_gram: 0.5,
     required_valid_referrals: 0,
-    daily_dogs: 1500,
+    daily_dogs: 3000,
     validity_days: 5,
     max_claims: 5,
-    total_dogs: 7500,
+    total_dogs: 15000,
     is_purchasable: true,
   },
   {
     plan_key: 'alpha_2500',
     name: 'Alpha Pack',
-    subtitle: 'Most popular pack · 2,500 DOGS daily for 7 days via TON wallet',
+    subtitle: 'Most popular pack · 5,000 DOGS daily for 7 days via TON wallet',
     description:
-      'Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +2,500 DOGS every 24h for 7 days (17,500 DOGS total).',
+      'Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +5,000 DOGS every 24h for 7 days (35,000 DOGS total).',
     badge: '1.0 GRAM · MOST POPULAR',
     tier_tag: 'MOST POPULAR',
     image: '/plans/alpha-pack.jpg',
     payment_type: 'wallet_gram',
     price_gram: 1.0,
     required_valid_referrals: 0,
-    daily_dogs: 2500,
+    daily_dogs: 5000,
     validity_days: 7,
     max_claims: 7,
-    total_dogs: 17500,
+    total_dogs: 35000,
     is_purchasable: true,
   },
   {
     plan_key: 'top_dog_5000',
     name: 'Top Dog Pack',
-    subtitle: 'Maximum yield pack · 5,000 DOGS daily for 10 days via TON wallet',
+    subtitle: 'Maximum yield pack · 10,000 DOGS daily for 10 days via TON wallet',
     description:
-      'Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +5,000 DOGS every 24h for 10 days (50,000 DOGS total).',
+      'Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +10,000 DOGS every 24h for 10 days (100,000 DOGS total).',
     badge: '2.5 GRAM · BEST VALUE',
     tier_tag: 'BEST VALUE',
     image: '/plans/top-dog.jpg',
     payment_type: 'wallet_gram',
     price_gram: 2.5,
     required_valid_referrals: 0,
-    daily_dogs: 5000,
+    daily_dogs: 10000,
     validity_days: 10,
     max_claims: 10,
-    total_dogs: 50000,
+    total_dogs: 100000,
     is_purchasable: true,
   },
   {
@@ -157,15 +157,15 @@ function getTierAccent(planKey) {
       };
     case 'hound_1500':
       return {
-        border: 'border-cyan-500/30 hover:border-cyan-400/60',
-        pill: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
-        glow: 'from-cyan-500/15 to-blue-500/5',
+        border: 'border-sky/35 hover:border-sky/70',
+        pill: 'bg-sky/10 text-sky-700 dark:text-cyan-300 border-sky/30',
+        glow: 'from-cyan-500/10 to-blue-500/5',
       };
     case 'alpha_2500':
       return {
-        border: 'border-purple-500/45 hover:border-purple-400/80',
-        pill: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
-        glow: 'from-purple-500/20 to-fuchsia-500/5',
+        border: 'border-purple-500/40 hover:border-purple-500/80',
+        pill: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/35',
+        glow: 'from-purple-500/10 to-fuchsia-500/5',
       };
     case 'top_dog_5000':
       return {

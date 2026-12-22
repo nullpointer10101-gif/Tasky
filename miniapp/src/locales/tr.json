@@ -61,7 +61,7 @@
     "cashOut": "Çekim",
     "invite": "Davet Et",
     "newPacksLive": "YENİ PAKETLER",
-    "upTo50kDogs": "50.000 DOGS'a Kadar",
+    "upTo50kDogs": "100.000 DOGS'a Kadar",
     "packsSpotlightTitle": "DOGS Kazanç Paketleri · Günlük Ödeme",
     "packsSpotlightDesc": "Ücretsiz Pup Paketi veya 0.5–2.5 GRAM paketleri · Anında aktivasyon",
     "viewPacks": "Paketleri Gör",
@@ -76,9 +76,9 @@
     "cyberReactorTitle": "Siber Reklam Reaktörü",
     "cyberReactorDesc": "2.00 GRAM + 20K TASKY için 1.000 reklam izleyin.",
     "inspectReactor": "Reaktörü aç",
-    "upTo5000Day": "Günde 5.000'e kadar",
+    "upTo5000Day": "Günde 10.000'e kadar",
     "dogsPacksTitle": "DOGS Paketleri",
-    "dogsPacksDesc": "10 davetlik ücretsiz Pup Paketi veya günde 5.000 DOGS'a kadar ödeyen 0.5–2.5 GRAM paketleri!",
+    "dogsPacksDesc": "10 davetlik ücretsiz Pup Paketi veya günde 10.000 DOGS'a kadar ödeyen 0.5–2.5 GRAM paketleri!",
     "openDogsPlans": "DOGS Paketlerini Aç"
   },
   "ticker": {
@@ -123,7 +123,7 @@
     "withdrawDogs": "DOGS Çek",
     "yourDogsBalance": "DOGS Bakiyeniz",
     "maxPackPayout": "Maks. Paket Ödemesi",
-    "upTo50k": "50.000 DOGS'a Kadar",
+    "upTo50k": "100.000 DOGS'a Kadar",
     "perkInstant": "Anında On-Chain Aktivasyon",
     "perkDirect": "Doğrudan DOGS Bakiyesine",
     "perkRenewable": "Döngü Sonrası Tekrar Alınabilir",
@@ -192,17 +192,17 @@
       "hound_1500": {
         "name": "Hound Boost Pack",
         "tierTag": "BAŞLANGIÇ",
-        "description": "Giriş seviyesi DOGS paketi. Harici TON cüzdanınızdan 0.5 GRAM yatırın ve 5 gün boyunca her 24 saatte +1.500 DOGS alın (7.500 DOGS toplam)."
+        "description": "Giriş seviyesi DOGS paketi. Harici TON cüzdanınızdan 0.5 GRAM yatırın ve 5 gün boyunca her 24 saatte +3.000 DOGS alın (110.000 DOGS toplam)."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
         "tierTag": "EN POPÜLER",
-        "description": "En popüler DOGS paketimiz! Harici TON cüzdanınızdan 1.0 GRAM yatırın ve 7 gün boyunca her 24 saatte +2.500 DOGS alın (17.500 DOGS toplam)."
+        "description": "En popüler DOGS paketimiz! Harici TON cüzdanınızdan 1.0 GRAM yatırın ve 7 gün boyunca her 24 saatte +5.000 DOGS alın (310.000 DOGS toplam)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
         "tierTag": "EN İYİ DEĞER",
-        "description": "En yüksek kazanç için! Harici TON cüzdanınızdan 2.5 GRAM yatırın ve 10 gün boyunca her 24 saatte +5.000 DOGS alın (50.000 DOGS toplam)."
+        "description": "En yüksek kazanç için! Harici TON cüzdanınızdan 2.5 GRAM yatırın ve 10 gün boyunca her 24 saatte +10.000 DOGS alın (100.000 DOGS toplam)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",
