@@ -532,7 +532,7 @@ async function processPendingDogsWithdrawals() {
         }
       }
 
-      broadcastPayoutProof(bot, {
+      await broadcastPayoutProof(bot, {
         type: 'DOGS Referral Campaign',
         amount: String(amt),
         token: 'DOGS',
@@ -542,6 +542,7 @@ async function processPendingDogsWithdrawals() {
         username: u.username,
         first_name: u.first_name
       }).catch(() => {});
+      if (lockedRows.length > 1) await sleep(1200);
     }
   } catch (err) {
     console.error('[DogsAutoPayout] queue error:', err.message);

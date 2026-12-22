@@ -214,11 +214,16 @@ async function broadcastPayoutProof(bot, {
       channelId = '@TaskyPayouts';
     }
 
-    // Deduplication check: Prevent duplicate posts for the same transaction hash
+    // Deduplication check: Prevent duplicate posts for the SAME payout (tx_hash + recipient + amount).
+    // Allows batched WalletV4 transactions (sharing 1 tx_hash) to post a SEPARATE proof for every paid user.
     global.broadcastedTxHashes = global.broadcastedTxHashes || new Set();
-    const cleanHashKey = tx_hash ? String(tx_hash).trim().toLowerCase() : null;
+    const cleanHash = tx_hash ? String(tx_hash).trim().toLowerCase() : null;
+    const recipientPart = String(telegram_id || '').trim() || String(wallet || '').trim().toLowerCase();
+    const cleanHashKey = cleanHash
+      ? `${cleanHash}:${recipientPart}:${String(amount || '').trim()}`
+      : null;
     if (cleanHashKey && global.broadcastedTxHashes.has(cleanHashKey)) {
-      console.log(`[PayoutChannel] 🛑 Skipping duplicate broadcast for tx: ${cleanHashKey}`);
+      console.log(`[PayoutChannel] 🛑 Skipping duplicate broadcast for payout: ${cleanHashKey}`);
       return { skipped: true, reason: 'duplicate_tx' };
     }
     if (cleanHashKey) {
