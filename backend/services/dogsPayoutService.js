@@ -166,22 +166,59 @@ function withTreasuryTxLock(fn) {
   return global._sharedTreasuryTxQueue;
 }
 
+const ATTACHED_JETTON_TON = '0.038';
+const MIN_GAS_PER_TX = 0.038;
+const MIN_GAS_BUFFER = 0.01;
+
 /**
- * Sends DOGS Jettons on-chain from TREASURY_MNEMONIC via TEP-74 transfer.
+ * Builds a minimal-gas TEP-74 Jetton transfer body (no forward_ton_amount / comment cell).
+ * Skips the extra jetton_notify hop to minimize on-chain gas cost.
  */
-async function sendDogsJetton(toAddress, amountDogs, comment = '🐶 TASKY DOGS Campaign Payout') {
+function buildMinimalDogsTransferBody(jettonAmount, destAddress, responseAddress) {
+  return beginCell()
+    .storeUint(0x0f8a7ea5, 32)
+    .storeUint(0, 64)
+    .storeCoins(jettonAmount)
+    .storeAddress(destAddress)
+    .storeAddress(responseAddress)
+    .storeBit(0)    // no custom_payload
+    .storeCoins(0n) // forward_ton_amount = 0 (skip jetton_notify hop)
+    .storeBit(0)    // empty inline forward_payload (no comment ref cell)
+    .endCell();
+}
+
+/**
+ * Sends DOGS Jettons on-chain from TREASURY_MNEMONIC via minimal-gas TEP-74 transfer.
+ */
+async function sendDogsJetton(toAddress, amountDogs) {
+  const res = await sendDogsJettonBatch([{ toAddress, amountDogs }]);
+  return res;
+}
+
+/**
+ * Sends up to 4 DOGS Jetton transfers in a SINGLE WalletV4 transaction to share the outer wallet fee.
+ * Each item: { toAddress, amountDogs }
+ */
+async function sendDogsJettonBatch(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { success: false, error: 'Empty payout batch' };
+  }
+  if (items.length > 4) {
+    return { success: false, error: 'WalletV4 supports at most 4 messages per transaction' };
+  }
+
   return withTreasuryTxLock(async () => {
     try {
       if (!TREASURY_MNEMONIC) {
         return { success: false, error: 'TREASURY_MNEMONIC not configured on server' };
       }
 
-      const parsedDest = Address.parse(String(toAddress).trim());
       const mnemonic = TREASURY_MNEMONIC.trim().split(/\s+/);
       const key = await mnemonicToWalletKey(mnemonic);
       const wallet = WalletContractV4.create({ publicKey: key.publicKey, workchain: 0 });
       const treasuryFriendly = wallet.address.toString({ bounceable: false, urlSafe: true });
 
+      const totalDogs = items.reduce((sum, it) => sum + Number(it.amountDogs || 0), 0);
       const treasuryInfo = await getTreasuryDogsBalance(treasuryFriendly);
       if (!treasuryInfo.jettonWalletAddress) {
         return {
@@ -189,37 +226,36 @@ async function sendDogsJetton(toAddress, amountDogs, comment = '🐶 TASKY DOGS 
           error: `No DOGS found in Treasury wallet (${treasuryFriendly}). Load DOGS into ${treasuryFriendly} first.`
         };
       }
-      if (treasuryInfo.balance < Number(amountDogs)) {
+      if (treasuryInfo.balance < totalDogs) {
         return {
           success: false,
-          error: `Insufficient DOGS in treasury (${treasuryInfo.balance.toFixed(2)} DOGS in ${treasuryFriendly}, need ${amountDogs} DOGS)`
+          error: `Insufficient DOGS in treasury (${treasuryInfo.balance.toFixed(2)} DOGS in ${treasuryFriendly}, need ${totalDogs} DOGS)`
         };
       }
 
+      const requiredTon = (MIN_GAS_PER_TX * items.length) + MIN_GAS_BUFFER;
       const client = getClient();
       const contract = client.open(wallet);
       const tonBal = parseFloat(fromNano(await withRetry(() => contract.getBalance())));
-      if (tonBal < 0.065) {
-        return { success: false, error: `Treasury TON gas too low (${tonBal.toFixed(4)} TON in ${treasuryFriendly}, need >= 0.065 TON)` };
+      if (tonBal < requiredTon) {
+        return {
+          success: false,
+          error: `Treasury TON gas too low (${tonBal.toFixed(4)} TON in ${treasuryFriendly}, need >= ${requiredTon.toFixed(3)} TON for ${items.length} tx)`
+        };
       }
 
-      const jettonAmount = BigInt(Math.round(Number(amountDogs) * Math.pow(10, DOGS_DECIMALS)));
-      const forwardPayload = beginCell()
-        .storeUint(0, 32)
-        .storeStringTail(comment)
-        .endCell();
-
-      const body = beginCell()
-        .storeUint(0x0f8a7ea5, 32)
-        .storeUint(0, 64)
-        .storeCoins(jettonAmount)
-        .storeAddress(parsedDest)
-        .storeAddress(wallet.address)
-        .storeBit(0)
-        .storeCoins(toNano('0.000000001'))
-        .storeBit(1)
-        .storeRef(forwardPayload)
-        .endCell();
+      const jettonWalletParsed = Address.parse(treasuryInfo.jettonWalletAddress);
+      const messages = items.map((it) => {
+        const parsedDest = Address.parse(String(it.toAddress).trim());
+        const jettonAmount = BigInt(Math.round(Number(it.amountDogs) * Math.pow(10, DOGS_DECIMALS)));
+        const body = buildMinimalDogsTransferBody(jettonAmount, parsedDest, wallet.address);
+        return internal({
+          to: jettonWalletParsed,
+          value: toNano(ATTACHED_JETTON_TON),
+          bounce: true,
+          body,
+        });
+      });
 
       await sleep(800);
       const seqno = await withRetry(() => contract.getSeqno());
@@ -227,14 +263,7 @@ async function sendDogsJetton(toAddress, amountDogs, comment = '🐶 TASKY DOGS 
         secretKey: key.secretKey,
         seqno,
         sendMode: SendMode.PAY_GAS_SEPARATELY | SendMode.IGNORE_ERRORS,
-        messages: [
-          internal({
-            to: Address.parse(treasuryInfo.jettonWalletAddress),
-            value: toNano('0.055'),
-            bounce: true,
-            body,
-          })
-        ]
+        messages,
       }));
 
       let confirmed = false;
@@ -261,10 +290,11 @@ async function sendDogsJetton(toAddress, amountDogs, comment = '🐶 TASKY DOGS 
       return {
         success: true,
         txHash: realTxHash || `dogs_seq_${seqno}_${Date.now()}`,
-        confirmed
+        confirmed,
+        batchSize: items.length,
       };
     } catch (err) {
-      console.error('[DogsPayout] sendDogsJetton error:', err.message);
+      console.error('[DogsPayout] sendDogsJettonBatch error:', err.message);
       return { success: false, error: err.message };
     }
   });
@@ -390,20 +420,110 @@ async function processPendingDogsWithdrawals() {
         AND (dw.is_flagged = FALSE OR dw.is_flagged IS NULL)
         AND COALESCE(u.is_banned, FALSE) = FALSE
       ORDER BY dw.id ASC
-      LIMIT 3
+      LIMIT 4
     `);
 
+    if (pendingRes.rows.length === 0) return;
+
+    // Validate addresses & lock up to 4 legitimate rows into a single WalletV4 batch TX
+    const lockedRows = [];
     for (const row of pendingRes.rows) {
-      const res = await tryAutoPayoutDogs(row.id, parseFloat(row.dogs_amount), row.wallet_address, row.telegram_id, false, null);
-      if (!res.success && !res.skipped) {
-        const errMsg = String(res.error || '').toLowerCase();
-        // Only stop the whole queue if treasury has zero DOGS or insufficient TON gas.
-        // If one withdrawal simply exceeds remaining DOGS balance (or has a bad address),
-        // continue so smaller legitimate pending withdrawals can still be paid.
-        const isGlobalShortage = errMsg.includes('no dogs found') || errMsg.includes('gas too low') || errMsg.includes('mnemonic');
-        if (isGlobalShortage) break;
+      try {
+        Address.parse(String(row.wallet_address || '').trim());
+      } catch (_) {
+        console.warn(`[DogsAutoPayout] Skipping #${row.id}: invalid TON address`);
+        continue;
       }
-      await sleep(2500);
+      const lockRes = await pool.query(
+        `UPDATE dogs_withdrawals SET status = 'processing' WHERE id = $1 AND status = 'pending' RETURNING *`,
+        [row.id]
+      );
+      if (lockRes.rows.length > 0) {
+        lockedRows.push(row);
+      }
+    }
+
+    if (lockedRows.length === 0) return;
+
+    const batchItems = lockedRows.map(r => ({
+      toAddress: r.wallet_address,
+      amountDogs: parseFloat(r.dogs_amount),
+    }));
+
+    const batchRes = await sendDogsJettonBatch(batchItems);
+    if (!batchRes.success) {
+      // Revert all locked rows back to pending
+      const ids = lockedRows.map(r => r.id);
+      await pool.query(
+        `UPDATE dogs_withdrawals SET status = 'pending' WHERE id = ANY($1::int[]) AND status = 'processing'`,
+        [ids]
+      );
+      const errMsg = String(batchRes.error || '').toLowerCase();
+      // If a multi-item batch failed due to insufficient DOGS for the combined total,
+      // retry individually so smaller legitimate payouts can still go through.
+      if (lockedRows.length > 1 && errMsg.includes('insufficient dogs')) {
+        for (const row of lockedRows) {
+          const singleRes = await tryAutoPayoutDogs(row.id, parseFloat(row.dogs_amount), row.wallet_address, row.telegram_id, false, null);
+          if (!singleRes.success && !singleRes.skipped) {
+            const sErr = String(singleRes.error || '').toLowerCase();
+            if (sErr.includes('no dogs found') || sErr.includes('gas too low') || sErr.includes('mnemonic')) break;
+          }
+          await sleep(2500);
+        }
+      } else {
+        notifyAdminLowDogsTreasury(
+          `⚠️ <b>DOGS Batch Auto-Payout Deferred (${lockedRows.length} tx):</b>\n<code>${batchRes.error}</code>\nRequests remain pending in Admin Panel.`
+        );
+      }
+      return;
+    }
+
+    const txHash = batchRes.txHash;
+    const txLink = txHash.startsWith('http') ? txHash : `https://tonviewer.com/transaction/${txHash}`;
+    const adminId = process.env.ADMIN_TELEGRAM_ID || '8823265955';
+
+    for (const row of lockedRows) {
+      await pool.query(
+        `UPDATE dogs_withdrawals SET status = 'approved', tx_hash = $1, processed_at = NOW() WHERE id = $2`,
+        [txHash, row.id]
+      );
+      const userRes = await pool.query('SELECT username, first_name FROM users WHERE telegram_id = $1', [row.telegram_id]);
+      const u = userRes.rows[0] || {};
+      const displayName = u.username ? `@${u.username}` : (u.first_name || String(row.telegram_id));
+      const amt = parseFloat(row.dogs_amount);
+
+      if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+        bot.sendMessage(
+          row.telegram_id,
+          `⚡ <b>DOGS Auto-Payout Sent!</b>\n\n` +
+          `🦴 <b>Amount:</b> <b>${amt} DOGS</b>\n` +
+          `🏦 <b>Wallet:</b> <code>${row.wallet_address}</code>\n` +
+          `🔗 <a href="${txLink}">View Transaction</a>`,
+          { parse_mode: 'HTML' }
+        ).catch(() => {});
+
+        if (adminId) {
+          bot.sendMessage(
+            adminId,
+            `⚡ <b>DOGS BATCH-PAID (#${row.id}, ${lockedRows.length} in 1 TX)</b>\n` +
+            `👤 ${displayName} (<code>${row.telegram_id}</code>)\n` +
+            `🦴 <b>${amt} DOGS</b> → <code>${row.wallet_address}</code>\n` +
+            `🔗 <a href="${txLink}">View TX</a>`,
+            { parse_mode: 'HTML' }
+          ).catch(() => {});
+        }
+      }
+
+      broadcastPayoutProof(bot, {
+        type: 'DOGS Referral Campaign',
+        amount: String(amt),
+        token: 'DOGS',
+        wallet: row.wallet_address,
+        tx_hash: txHash,
+        telegram_id: row.telegram_id,
+        username: u.username,
+        first_name: u.first_name
+      }).catch(() => {});
     }
   } catch (err) {
     console.error('[DogsAutoPayout] queue error:', err.message);
@@ -423,6 +543,7 @@ module.exports = {
   getTreasuryWalletAddress,
   getTreasuryDogsBalance,
   sendDogsJetton,
+  sendDogsJettonBatch,
   tryAutoPayoutDogs,
   processPendingDogsWithdrawals,
   startDogsAutoPayoutProcessor
