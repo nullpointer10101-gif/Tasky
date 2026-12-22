@@ -463,10 +463,13 @@ async function processPendingGramClaims() {
   try {
     isProcessingPending = true;
     const pendingRes = await pool.query(`
-      SELECT id, telegram_id, gram_wallet_address, amount, is_flagged, flag_reason
-      FROM gram_claims
-      WHERE status = 'pending' AND (is_flagged = FALSE OR is_flagged IS NULL)
-      ORDER BY id ASC
+      SELECT gc.id, gc.telegram_id, gc.gram_wallet_address, gc.amount, gc.is_flagged, gc.flag_reason
+      FROM gram_claims gc
+      LEFT JOIN users u ON u.telegram_id = gc.telegram_id
+      WHERE gc.status = 'pending'
+        AND (gc.is_flagged = FALSE OR gc.is_flagged IS NULL)
+        AND COALESCE(u.is_banned, FALSE) = FALSE
+      ORDER BY gc.id ASC
       LIMIT 3
     `);
 

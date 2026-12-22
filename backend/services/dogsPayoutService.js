@@ -383,16 +383,26 @@ async function processPendingDogsWithdrawals() {
     );
 
     const pendingRes = await pool.query(`
-      SELECT id, telegram_id, dogs_amount, wallet_address, is_flagged, flag_reason
-      FROM dogs_withdrawals
-      WHERE status = 'pending' AND (is_flagged = FALSE OR is_flagged IS NULL)
-      ORDER BY id ASC
+      SELECT dw.id, dw.telegram_id, dw.dogs_amount, dw.wallet_address, dw.is_flagged, dw.flag_reason
+      FROM dogs_withdrawals dw
+      LEFT JOIN users u ON u.telegram_id = dw.telegram_id
+      WHERE dw.status = 'pending'
+        AND (dw.is_flagged = FALSE OR dw.is_flagged IS NULL)
+        AND COALESCE(u.is_banned, FALSE) = FALSE
+      ORDER BY dw.id ASC
       LIMIT 3
     `);
 
     for (const row of pendingRes.rows) {
       const res = await tryAutoPayoutDogs(row.id, parseFloat(row.dogs_amount), row.wallet_address, row.telegram_id, false, null);
-      if (!res.success && !res.skipped) break;
+      if (!res.success && !res.skipped) {
+        const errMsg = String(res.error || '').toLowerCase();
+        // Only stop the whole queue if treasury has zero DOGS or insufficient TON gas.
+        // If one withdrawal simply exceeds remaining DOGS balance (or has a bad address),
+        // continue so smaller legitimate pending withdrawals can still be paid.
+        const isGlobalShortage = errMsg.includes('no dogs found') || errMsg.includes('gas too low') || errMsg.includes('mnemonic');
+        if (isGlobalShortage) break;
+      }
       await sleep(2500);
     }
   } catch (err) {
