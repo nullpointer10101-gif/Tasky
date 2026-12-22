@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { LayoutGrid, CheckSquare, Users, Wallet, Crown, Sparkles } from 'lucide-react';
+import { LayoutGrid, CheckSquare, Users, Wallet, Crown, Sparkles, Gamepad2 } from 'lucide-react';
 import { useTranslation } from '../i18n/I18nContext';
 import { getGramStatus } from '../api';
 
@@ -52,17 +52,13 @@ export default function BottomNav({ active, onChange, user }) {
               >
                 <motion.div
                   whileTap={{ scale: 0.9 }}
-                  className={`w-12 h-12 rounded-full p-0.5 shadow-lg transition-all flex items-center justify-center ${
+                  className={`w-12 h-12 rounded-full shadow-lg transition-all flex items-center justify-center text-white ${
                     isActive
-                      ? 'bg-gradient-to-br from-amber-400 via-brand to-emerald-400 ring-2 ring-brand/40'
-                      : 'bg-gradient-to-br from-brand to-cyan-400 border-2 border-surface'
+                      ? 'bg-gradient-to-br from-blue-600 via-indigo-500 to-purple-500 ring-2 ring-brand/45 border-2 border-white'
+                      : 'bg-gradient-to-br from-brand via-blue-500 to-indigo-500 border-2 border-surface'
                   }`}
                 >
-                  <img
-                    src="/plans/pup-starter.jpg"
-                    alt={label}
-                    className="w-full h-full rounded-full object-cover bg-white"
-                  />
+                  <Gamepad2 size={22} strokeWidth={2.2} className="drop-shadow-sm" />
                 </motion.div>
                 <span
                   className={`text-[9px] font-bold tracking-tight mt-0.5 truncate max-w-full ${

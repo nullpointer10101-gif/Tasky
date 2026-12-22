@@ -897,6 +897,7 @@ export default function Games({ user, refreshUser }) {
   const [activeGame, setActiveGame] = useState(null);
   const [startingKey, setStartingKey] = useState(null);
   const [claiming, setClaiming] = useState(false);
+  const [pendingClaim, setPendingClaim] = useState(null); // { token, score, gameKey } preserves won round if ad fails!
   const [muted, setMuted] = useState(false);
   const [, setTick] = useState(0);
   const claimLockRef = useRef(false);
@@ -947,25 +948,33 @@ export default function Games({ user, refreshUser }) {
     }
   };
 
-  const handleWinAndClaim = async (score) => {
-    if (!activeGame || claiming || claimLockRef.current) return;
+  const executeAdAndClaim = async (token, score, gameKey) => {
+    if (claimLockRef.current || claiming) return;
     claimLockRef.current = true;
+    setPendingClaim({ token, score, gameKey });
     setClaiming(true);
     try {
       const adResult = await showRewardedAd('main');
       if (!adResult || adResult.success !== true) {
         showToast(adResult?.error || t('games.adRequired'), 'error');
-        return;
+        return; // Keep pendingClaim so user can retry the ad without replaying the won round!
       }
 
-      const { data, error } = await claimGameReward(telegramId, activeGame.token, score, true);
+      const { data, error } = await claimGameReward(telegramId, token, score, true);
       if (error || !data?.success) {
         showToast(error || data?.error || 'Could not claim reward.', 'error');
+        // Clear pendingClaim only if backend says already claimed / expired / limit reached
+        if (error && /already claimed|expired|limit reached/i.test(error)) {
+          setPendingClaim(null);
+          setActiveGame(null);
+          await loadOverview(true);
+        }
         return;
       }
 
       triggerConfetti({ particleCount: 120, spread: 85, origin: { y: 0.6 } });
       showToast(data.message || '+10 DOGS!', 'success');
+      setPendingClaim(null);
       setActiveGame(null);
       await loadOverview(true);
       refreshUser?.();
@@ -975,6 +984,11 @@ export default function Games({ user, refreshUser }) {
       setClaiming(false);
       claimLockRef.current = false;
     }
+  };
+
+  const handleWinAndClaim = async (score) => {
+    if (!activeGame) return;
+    await executeAdAndClaim(activeGame.token, score, activeGame.key);
   };
 
   const totalEarned = Number(overview?.total_earned_today ?? 0);
@@ -1090,6 +1104,37 @@ export default function Games({ user, refreshUser }) {
           >
             <Loader2 size={30} className="animate-spin text-brand-ink" />
             <p className="text-sm font-semibold text-ink">{t('games.verifyingReward')}</p>
+          </motion.div>
+        ) : pendingClaim ? (
+          <motion.div key="retry-claim" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}>
+            <Card padding="p-6" className="text-center space-y-4 rounded-3xl border-success/40">
+              <div className="w-16 h-16 rounded-2xl bg-success-soft border border-success/30 flex items-center justify-center text-3xl mx-auto">
+                🎉
+              </div>
+              <div>
+                <h3 className="font-display text-xl font-bold text-ink">{t('games.youWon')}</h3>
+                <p className="text-xs text-ink-soft mt-1">{t('games.adRequired')}</p>
+              </div>
+              <div className="flex flex-col gap-2 max-w-xs mx-auto">
+                <Button
+                  variant="emerald"
+                  className="w-full py-3.5"
+                  onClick={() => executeAdAndClaim(pendingClaim.token, pendingClaim.score, pendingClaim.gameKey)}
+                >
+                  <Sparkles size={15} /> {t('games.claim10DogsAd')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setPendingClaim(null);
+                    setActiveGame(null);
+                  }}
+                >
+                  {t('games.back')}
+                </Button>
+              </div>
+            </Card>
           </motion.div>
         ) : activeGame?.key === 'bone_catch' ? (
           <motion.div key="bone" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>

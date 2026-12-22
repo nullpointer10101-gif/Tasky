@@ -1,27 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import {
   Copy,
   Share,
-  Trophy,
   Users,
   CheckCircle2,
   Clock,
-  Gift,
-  Lock,
-  Sparkles,
-  Flame,
   ArrowUpRight,
   Zap,
 } from 'lucide-react';
 import Card from '../components/Card';
 import Button from '../components/Button';
-import { getReferral, getReferralLeaderboard, claimReferralCommission, getDogsStatus } from '../api';
+import { getReferral, claimReferralCommission, getDogsStatus } from '../api';
 import { useToast } from '../App';
 import { useTranslation } from '../i18n/I18nContext';
 
 export default function Referral({ user, onOpenDogsCampaign }) {
-  const [activeTab, setActiveTab] = useState('stats');
   const [refData, setRefData] = useState(null);
   const [dogsData, setDogsData] = useState(null);
   const [claimingComm, setClaimingComm] = useState(false);
@@ -62,9 +55,8 @@ export default function Referral({ user, onOpenDogsCampaign }) {
     let isMounted = true;
     const fetchData = async () => {
       try {
-        const [refRes, , dogsRes] = await Promise.all([
+        const [refRes, dogsRes] = await Promise.all([
           getReferral(user?.telegram_id || '123456'),
-          getReferralLeaderboard(),
           getDogsStatus(user?.telegram_id || '123456'),
         ]);
         if (!isMounted) return;
@@ -73,7 +65,6 @@ export default function Referral({ user, onOpenDogsCampaign }) {
       } catch (err) {
         if (!isMounted) return;
         console.error('Referral fetchData error:', err);
-        showToast(err.message || 'Error loading referral data', 'error');
       }
     };
     fetchData();
@@ -93,7 +84,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
   const handleCopy = () => {
     if (referralLink) {
       navigator.clipboard.writeText(referralLink);
-      showToast('Referral link copied!');
+      showToast(t('common.copied'));
     }
   };
 
@@ -112,246 +103,136 @@ export default function Referral({ user, onOpenDogsCampaign }) {
   const dogsBalance = parseFloat(dogsData?.dogs_balance ?? user?.dogs_balance ?? 0);
   const minW = Number(dogsData?.min_withdrawal ?? 300);
   const perRef = Number(dogsData?.reward_per_referral ?? 100);
+  const tasksReq = Number(dogsData?.tasks_required ?? 3);
   const pct = Math.min(100, Math.round((dogsBalance / minW) * 100));
+  const totalInvites = refData?.total_referrals ?? user?.total_referrals ?? 0;
+  const validInvites = refData?.valid_referrals ?? user?.valid_referrals ?? 0;
+  const pendingInvites = refData?.pending_referrals ?? Math.max(0, totalInvites - validInvites);
 
   return (
-    <div className="p-4 md:p-6 space-y-5 pb-24 md:pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
-            {t('referral.eyebrow')}
-          </span>
-          <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-            {t('referral.title')}
-          </h1>
-          <p className="text-xs text-ink-soft mt-0.5">
-            {t('referral.subtitle')}
-          </p>
-        </div>
-
-        <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
-          {[
-            { id: 'stats', label: t('referral.squadOverview') },
-            { id: 'leaderboard', label: t('referral.season2Ranks') },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                if (tab.id === 'leaderboard' && showToast) {
-                  showToast(t('referral.leaderboardLockedToast'), 'info');
-                }
-              }}
-              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.id
-                  ? 'bg-surface text-ink shadow-sm border border-border'
-                  : 'text-ink-soft hover:text-ink border border-transparent'
-                }`}
-            >
-              {tab.id === 'leaderboard' && <Lock size={12} />}
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
+    <div className="p-4 md:p-6 space-y-4 pb-24 md:pb-10">
+      {/* Clean Header */}
+      <div>
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
+          {t('referral.eyebrow')}
+        </span>
+        <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
+          {t('referral.title')}
+        </h1>
+        <p className="text-xs text-ink-soft mt-0.5">
+          {t('referral.subtitle')}
+        </p>
       </div>
 
-      {/* Top Grid: Invite Link + DOGS Campaign */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="hero-mesh-card rounded-3xl p-5 flex flex-col justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-ink">
-              {t('referral.personalLink')}
-            </p>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">{t('referral.shareTrack')}</h2>
-            <p className="text-xs text-ink-soft mt-1">
-              {t('referral.shareTrackDesc')}
-            </p>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="flex bg-surface-soft border border-border rounded-xl p-1.5 gap-2">
-              <input
-                type="text"
-                readOnly
-                value={referralLink}
-                className="bg-transparent flex-1 px-2.5 font-mono text-xs text-ink focus:outline-none min-w-0"
-              />
-              <Button variant="secondary" size="sm" onClick={handleCopy}>
-                <Copy size={14} /> {t('common.copy')}
-              </Button>
-            </div>
-            <Button variant="primary" className="w-full" onClick={handleShare}>
-              <Share size={15} /> {t('referral.shareInviteLink')}
-            </Button>
-          </div>
+      {/* Invite Link Card */}
+      <Card padding="p-5" className="space-y-3.5 rounded-3xl">
+        <div>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-ink">
+            {t('referral.personalLink')}
+          </p>
+          <p className="text-xs text-ink-soft mt-0.5">{t('referral.shareTrackDesc')}</p>
         </div>
 
-        <div className="spotlight-card rounded-3xl p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-lg shrink-0">
-                🦴
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-ink">{t('referral.dogsCampaign')}</h3>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-success-soft text-success">
-                    {t('referral.autoClaim')}
-                  </span>
-                </div>
-                <p className="text-xs text-ink-soft mt-0.5">
-                  {t('referral.dogsCampaignSub', { perRef, tasks: Number(dogsData?.tasks_required ?? 3), minW })}
-                </p>
-              </div>
+        <div className="flex bg-surface-soft border border-border rounded-xl p-1.5 gap-2">
+          <input
+            type="text"
+            readOnly
+            value={referralLink}
+            className="bg-transparent flex-1 px-2.5 font-mono text-xs text-ink focus:outline-none min-w-0"
+          />
+          <Button variant="secondary" size="sm" onClick={handleCopy}>
+            <Copy size={14} /> {t('common.copy')}
+          </Button>
+        </div>
+
+        <Button variant="primary" className="w-full py-3" onClick={handleShare}>
+          <Share size={15} /> {t('referral.shareInviteLink')}
+        </Button>
+      </Card>
+
+      {/* Clean 3-Stat Strip */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <Card padding="p-3.5" className="text-center space-y-1">
+          <Users size={15} className="mx-auto text-brand-ink" />
+          <p className="font-mono text-lg font-bold text-ink tabular-nums">{totalInvites}</p>
+          <p className="text-[10px] text-ink-soft truncate">{t('referral.totalInvites')}</p>
+        </Card>
+        <Card padding="p-3.5" className="text-center space-y-1">
+          <CheckCircle2 size={15} className="mx-auto text-success" />
+          <p className="font-mono text-lg font-bold text-ink tabular-nums">{validInvites}</p>
+          <p className="text-[10px] text-ink-soft truncate">{t('referral.validInvites')}</p>
+        </Card>
+        <Card padding="p-3.5" className="text-center space-y-1">
+          <Clock size={15} className="mx-auto text-warning" />
+          <p className="font-mono text-lg font-bold text-ink tabular-nums">{pendingInvites}</p>
+          <p className="text-[10px] text-ink-soft truncate">{t('referral.pending')}</p>
+        </Card>
+      </div>
+
+      {/* DOGS Referral Campaign Card */}
+      <Card padding="p-5" className="border-warning/35 space-y-3.5 rounded-3xl">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-lg shrink-0">
+              🦴
             </div>
-            <div className="text-right shrink-0">
-              <p className="text-[10px] uppercase text-ink-soft font-medium">{t('referral.balance')}</p>
-              <p className="font-mono text-lg font-bold text-ink tabular-nums">
-                {dogsBalance.toFixed(0)} <span className="text-xs text-warning">DOGS</span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink truncate">{t('referral.dogsCampaign')}</h3>
+              <p className="text-[11px] text-ink-soft truncate">
+                {t('referral.dogsCampaignSub', { perRef, tasks: tasksReq, minW })}
               </p>
             </div>
           </div>
-
-          <div className="space-y-3">
-            <div className="w-full h-2 bg-surface-soft border border-border rounded-full overflow-hidden">
-              <div className="h-full bg-warning rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
-            </div>
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() => onOpenDogsCampaign && onOpenDogsCampaign()}
-            >
-              {t('referral.openDogsCampaign')} <ArrowUpRight size={14} />
-            </Button>
-          </div>
+          <span className="font-mono text-sm font-bold text-warning shrink-0 tabular-nums">
+            {dogsBalance.toFixed(0)}/{minW}
+          </span>
         </div>
-      </div>
 
-      {activeTab === 'stats' ? (
-        <div className="space-y-4">
-          {/* 4-Metric Squad Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              {
-                label: t('referral.totalInvites'),
-                value: refData?.total_referrals ?? user?.total_referrals ?? 0,
-                icon: Users,
-                tone: 'bg-brand-soft text-brand-ink border-brand/20',
-              },
-              {
-                label: t('referral.validInvites'),
-                value: refData?.valid_referrals ?? user?.valid_referrals ?? 0,
-                icon: CheckCircle2,
-                tone: 'bg-success-soft text-success border-success/20',
-              },
-              {
-                label: t('referral.pending'),
-                value: refData?.pending_referrals || 0,
-                icon: Clock,
-                tone: 'bg-warning-soft text-warning border-warning/20',
-              },
-              {
-                label: t('referral.rewardPerInvite'),
-                value: `+${refData?.reward_per_referral || 200} & ${refData?.spin_reward_per_referral || 1} ${t('referral.spin')}`,
-                icon: Gift,
-                tone: 'bg-sky/10 text-sky border-sky/20',
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Card key={item.label} className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${item.tone}`}>
-                    <Icon size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-mono text-base font-bold text-ink tabular-nums truncate">{item.value}</p>
-                    <p className="text-[11px] text-ink-soft truncate">{item.label}</p>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-
-          {/* Legacy Commission Vault (hidden unless user has unclaimed balance > 0) */}
-          {parseFloat(refData?.unclaimed_commission || 0) > 0 && (
-            <Card padding="p-5" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-warning-soft border border-warning/25 flex items-center justify-center text-warning shrink-0">
-                  <Zap size={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-ink">Unclaimed Referral Commission</h3>
-                  <p className="text-xs text-ink-soft mt-0.5">
-                    Min claim 1.0 GRAM · Instant transfer to your Vault balance
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between sm:justify-end gap-4">
-                <div className="text-left sm:text-right">
-                  <p className="text-[10px] uppercase text-ink-soft font-medium">Unclaimed</p>
-                  <p className="font-mono text-base font-bold text-ink tabular-nums">
-                    {parseFloat(refData?.unclaimed_commission || 0).toFixed(3)} GRAM
-                  </p>
-                </div>
-                <Button
-                  variant={parseFloat(refData?.unclaimed_commission || 0) >= 1.0 ? 'emerald' : 'secondary'}
-                  onClick={handleClaimCommission}
-                  disabled={parseFloat(refData?.unclaimed_commission || 0) < 1.0 || claimingComm}
-                >
-                  {claimingComm ? 'Claiming...' : 'Claim'}
-                </Button>
-              </div>
-            </Card>
-          )}
-
-          <Card padding="p-5" className="space-y-3">
-            <h3 className="text-sm font-bold text-ink">{t('referral.guidelinesTitle')}</h3>
-            <ul className="space-y-2 text-xs text-ink-soft leading-relaxed">
-              <li>• {t('referral.guide1')}</li>
-              <li>• {t('referral.guide2', { tasks: Number(dogsData?.tasks_required ?? 3), perRef })}</li>
-              <li>• {t('referral.guide3', { tasky: refData?.reward_per_referral || 300, spins: refData?.spin_reward_per_referral || 1 })}</li>
-            </ul>
-            <div className="p-3 bg-warning-soft text-warning rounded-xl text-xs font-medium border border-warning/20">
-              {t('referral.antiAbuse')}
-            </div>
-          </Card>
+        <div className="w-full h-2 bg-surface-soft border border-border rounded-full overflow-hidden">
+          <div className="h-full bg-warning rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
-      ) : (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <Card padding="p-8" className="text-center flex flex-col items-center justify-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-ink-soft">
-              <Lock size={24} />
+
+        <Button
+          variant="secondary"
+          className="w-full py-2.5"
+          onClick={() => onOpenDogsCampaign && onOpenDogsCampaign()}
+        >
+          {t('referral.openDogsCampaign')} <ArrowUpRight size={14} />
+        </Button>
+      </Card>
+
+      {/* Legacy Commission Vault (hidden unless balance > 0) */}
+      {parseFloat(refData?.unclaimed_commission || 0) > 0 && (
+        <Card padding="p-4" className="flex items-center justify-between gap-3 rounded-2xl">
+          <div className="flex items-center gap-3 min-w-0">
+            <Zap size={18} className="text-warning shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-ink truncate">
+                {parseFloat(refData.unclaimed_commission).toFixed(3)} GRAM
+              </p>
+              <p className="text-[10px] text-ink-soft">Min claim 1.0 GRAM</p>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft text-brand-ink text-[10.5px] font-mono font-semibold uppercase tracking-wider">
-              <Sparkles size={12} /> {t('referral.season2Soon')}
-            </span>
-            <h2 className="font-display text-xl font-bold text-ink">{t('referral.leaderboardLocked')}</h2>
-            <p className="text-xs text-ink-soft max-w-sm leading-relaxed">
-              {t('referral.leaderboardLockedDesc')}
-            </p>
-            <div className="grid grid-cols-2 gap-3 w-full max-w-xs">
-              <div className="p-3 bg-surface-soft rounded-xl border border-border">
-                <p className="text-[10px] font-mono uppercase text-ink-soft">{t('referral.nextEvent')}</p>
-                <p className="text-xs font-bold text-ink mt-0.5">{t('referral.season2')}</p>
-              </div>
-              <div className="p-3 bg-surface-soft rounded-xl border border-border">
-                <p className="text-[10px] font-mono uppercase text-ink-soft">{t('referral.prizePool')}</p>
-                <p className="text-xs font-bold text-success mt-0.5">1,000+ USDT</p>
-              </div>
-            </div>
-            <a
-              href="https://t.me/TaskyOfficialCommunity"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-brand-ink bg-brand-soft px-4 py-2.5 rounded-xl border border-brand/20"
-            >
-              <Trophy size={14} /> {t('referral.followAnnouncements')}
-            </a>
-          </Card>
-        </motion.div>
+          </div>
+          <Button
+            variant={parseFloat(refData.unclaimed_commission) >= 1.0 ? 'emerald' : 'secondary'}
+            size="sm"
+            onClick={handleClaimCommission}
+            disabled={parseFloat(refData.unclaimed_commission) < 1.0 || claimingComm}
+          >
+            {claimingComm ? '...' : 'Claim'}
+          </Button>
+        </Card>
       )}
+
+      {/* Simple Guidelines */}
+      <Card padding="p-4" className="space-y-2 rounded-2xl">
+        <h3 className="text-xs font-bold text-ink uppercase tracking-wider">{t('referral.guidelinesTitle')}</h3>
+        <ul className="space-y-1.5 text-xs text-ink-soft leading-relaxed">
+          <li>• {t('referral.guide1')}</li>
+          <li>• {t('referral.guide2', { tasks: tasksReq, perRef })}</li>
+          <li>• {t('referral.guide3', { tasky: refData?.reward_per_referral || 300, spins: refData?.spin_reward_per_referral || 1 })}</li>
+        </ul>
+      </Card>
     </div>
   );
 }
