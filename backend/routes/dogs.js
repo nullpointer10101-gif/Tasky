@@ -496,7 +496,7 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     if (autoEligible) {
       // Trigger the smart batch queue: flushes immediately if >=4 are pending,
-      // otherwise waits up to 20 min to batch 2-4 payouts into 1 low-gas TX.
+      // otherwise waits up to 30 min to batch 2-4 payouts into 1 low-gas TX.
       processPendingDogsWithdrawals()
         .catch(err => console.error('[DOGS] Batch queue check error:', err.message));
     }

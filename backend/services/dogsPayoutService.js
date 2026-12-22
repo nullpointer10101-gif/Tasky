@@ -170,7 +170,7 @@ const ATTACHED_JETTON_TON = '0.038';
 const MIN_GAS_PER_TX = 0.038;
 const MIN_GAS_BUFFER = 0.01;
 const BATCH_SIZE = 4;
-const BATCH_MAX_WAIT_MINUTES = 20;
+const BATCH_MAX_WAIT_MINUTES = 30;
 
 /**
  * Builds a minimal-gas TEP-74 Jetton transfer body (no forward_ton_amount / comment cell).
@@ -429,7 +429,7 @@ async function processPendingDogsWithdrawals() {
 
     // Smart flush rule:
     //  - Flush immediately if 4 legitimate pending withdrawals are queued
-    //  - Otherwise wait until the oldest legitimate withdrawal is >= 20 min old
+    //  - Otherwise wait until the oldest legitimate withdrawal is >= 30 min old
     const validCandidates = [];
     for (const row of pendingRes.rows) {
       try {
