@@ -144,6 +144,16 @@ const TEMPLATES = [
       `• <b>2.5 GRAM</b> ➔ <b>100,000 DOGS</b> (10 Days) 👑\n\n` +
       `♻️ Re-buy anytime after your cycle completes! 👇`,
     button: '🚀 Claim DOGS Pack'
+  },
+  {
+    label: '11. 🎮 NEW: Play DOGS Arcade (+60 DOGS/day)',
+    text:
+      `🎮 <b>NEW: DOGS ARCADE GAMES LIVE!</b> 🦴\n\n` +
+      `Play 2 fun mini-games daily & earn <b>+60 DOGS/day</b>:\n` +
+      `• 🦴 <b>Catch the Bone:</b> up to <b>30 DOGS/day</b>\n` +
+      `• 🐶 <b>Whack-a-Dog:</b> up to <b>30 DOGS/day</b>\n\n` +
+      `👇 Tap the 🎮 button in Tasky & start playing:`,
+    button: '🎮 Play & Earn DOGS'
   }
 ];
 
