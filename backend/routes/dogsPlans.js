@@ -487,7 +487,9 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
     res.json({
       success: true,
       server_now: new Date(nowMs).toISOString(),
-      catalog: VISIBLE_CATALOG_KEYS.map((k) => DOGS_PLANS_CATALOG[k]),
+      catalog: VISIBLE_CATALOG_KEYS
+        .filter((k) => !(k === 'free_500' && freePlanUsed))
+        .map((k) => DOGS_PLANS_CATALOG[k]),
       active_valid_referrals: activeValidReferrals,
       free_plan_ref_since: refSince,
       dogs_balance: parseFloat(user.dogs_balance || 0),

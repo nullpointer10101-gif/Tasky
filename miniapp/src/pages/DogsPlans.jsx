@@ -290,7 +290,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const dogsBalance = Number(overview?.dogs_balance ?? user?.dogs_balance ?? 0);
   const freePlanUsed = Boolean(overview?.free_plan_used);
   const adminWallet = overview?.admin_wallet || DEFAULT_ADMIN_WALLET;
-  const catalog = overview?.catalog?.length ? overview.catalog : FALLBACK_CATALOG;
+  const rawCatalog = overview?.catalog?.length ? overview.catalog : FALLBACK_CATALOG;
+  const catalog = freePlanUsed
+    ? rawCatalog.filter((c) => c.plan_key !== 'free_500')
+    : rawCatalog;
 
   const plansList = overview?.plans || [];
   const activePlans = plansList.filter((p) => {
