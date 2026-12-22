@@ -277,11 +277,11 @@ export default function Tasks({ user, refreshUser, navigate }) {
           setTasks((prev) =>
             prev.map((t) => {
               if (t.id !== activeTask.id) return t;
-              const match = (t.subtitle || '').match(/^(\d+)\/60/);
+              const match = (t.subtitle || '').match(/^(\d+)\/30/);
               const current = match ? parseInt(match[1], 10) + 1 : 1;
               return {
                 ...t,
-                subtitle: `${current}/60 completed in last 24h.`,
+                subtitle: `${current}/30 completed in last 24h.`,
                 last_ad_time: new Date().toISOString(),
               };
             })
@@ -599,7 +599,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                             )}
                             {task.verification_type === 'auto_ad' && (
                               <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-danger-soft text-danger">
-                                Daily Cap 60
+                                Daily Cap 30
                               </span>
                             )}
                           </div>
@@ -767,7 +767,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                         <li>• Watch the entire ad to receive credit.</li>
                         <li>• Closing or skipping early cancels the reward.</li>
                         <li>
-                          • Daily limit: 60 ads per 24 hours ({selectedTask.reward_dogs != null ? parseFloat(selectedTask.reward_dogs) : 10} DOGS per ad).
+                          • Daily limit: 30 ads per 24 hours ({selectedTask.reward_dogs != null ? parseFloat(selectedTask.reward_dogs) : 10} DOGS per ad).
                         </li>
                       </ul>
                     </div>
