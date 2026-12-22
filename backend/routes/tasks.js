@@ -15,6 +15,19 @@ const isAdmin = (req, res, next) => {
     next();
 };
 
+// Only "React to our Latest Post!" and "Say GM in Community" repeat (every 3 hours); all other regular tasks are one-time.
+function getTaskCooldownHours(task) {
+    if (!task || task.verification_type === 'auto_ad') return null;
+    const titleLower = (task.title || '').toLowerCase();
+    const isReactOrGm =
+        task.id === 17 ||
+        task.id === 18 ||
+        titleLower.includes('react to our latest post') ||
+        titleLower.includes('say gm');
+    if (!isReactOrGm) return null;
+    return task.cooldown_hours != null ? parseFloat(task.cooldown_hours) : 3;
+}
+
 // ─── GET /api/tasks/latest-post ──────────────────────────────────────────
 router.get('/latest-post', async (req, res) => {
     try {
@@ -126,18 +139,7 @@ router.get('/', async (req, res) => {
                 let completed = submissionMap[t.id] === 'approved';
                 let submission_status = submissionMap[t.id] || null;
 
-                const isRepeatableTask = Boolean(
-                    t.is_daily === true ||
-                    t.type === 'daily' ||
-                    t.type === 'hourly' ||
-                    t.id === 17 ||
-                    (t.title && t.title.toLowerCase().includes('react to our latest post'))
-                );
-                const cooldownHours = isRepeatableTask
-                    ? (t.cooldown_hours != null
-                        ? parseFloat(t.cooldown_hours)
-                        : ((t.id === 17 || (t.title && t.title.toLowerCase().includes('react to our latest post')) || t.type === 'hourly') ? 1 : 24))
-                    : null;
+                const cooldownHours = getTaskCooldownHours(t);
 
                 if (cooldownHours && submission_status) {
                     const lastSubTime = new Date(lastSubmissionTimeMap[t.id]);
@@ -218,18 +220,7 @@ router.post('/complete', async (req, res) => {
             if (checkRes.rows.length > 0) {
                 existingTask = checkRes.rows[0];
                 if (existingTask.status !== 'rejected') {
-                    const isRepeatableTask = Boolean(
-                        task.is_daily === true ||
-                        task.type === 'daily' ||
-                        task.type === 'hourly' ||
-                        task.id === 17 ||
-                        (task.title && task.title.toLowerCase().includes('react to our latest post'))
-                    );
-                    const cooldownHours = isRepeatableTask
-                        ? (task.cooldown_hours != null
-                            ? parseFloat(task.cooldown_hours)
-                            : ((task.id === 17 || (task.title && task.title.toLowerCase().includes('react to our latest post')) || task.type === 'hourly') ? 1 : 24))
-                        : null;
+                    const cooldownHours = getTaskCooldownHours(task);
 
                     if (cooldownHours) {
                         const hoursSinceSub = (new Date() - new Date(existingTask.submitted_at)) / (1000 * 60 * 60);
