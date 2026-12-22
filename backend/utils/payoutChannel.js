@@ -233,7 +233,7 @@ async function broadcastPayoutProof(bot, {
     // Auto-detect NFT payout
     const isNftPayout = is_nft || /nft|miner/i.test(type) || !!nft_name;
 
-    // 2. Fetch live user stats (VIP plan, valid referrals, withdrawal attempts, last withdrawal time)
+    // 2. Fetch live user stats (VIP plan, valid referrals, same-currency withdrawal attempts & last payout)
     let validReferrals = 0;
     let activePlanNames = [];
     let withdrawalAttempt = 1;
@@ -241,9 +241,48 @@ async function broadcastPayoutProof(bot, {
     let resolvedUsername = username;
     let resolvedFirstName = first_name;
 
+    const tokenUpper = String(token || 'GRAM').toUpperCase();
+    const isDogsToken = tokenUpper === 'DOGS';
+    const isGramToken = tokenUpper === 'GRAM';
+
     if (telegram_id) {
       const tidStr = String(telegram_id);
       try {
+        let wdQuery;
+        if (isDogsToken) {
+          wdQuery = pool.query(
+            `SELECT COALESCE(processed_at, requested_at) AS ts
+             FROM dogs_withdrawals
+             WHERE telegram_id::text = $1
+               AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               AND COALESCE(processed_at, requested_at) IS NOT NULL
+             ORDER BY ts DESC`,
+            [tidStr]
+          );
+        } else if (isGramToken) {
+          wdQuery = pool.query(
+            `SELECT COALESCE(processed_at, requested_at) AS ts
+             FROM (
+               SELECT processed_at, requested_at FROM gram_withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               UNION ALL
+               SELECT processed_at, requested_at FROM gram_claims WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+             ) gram_wd
+             WHERE COALESCE(processed_at, requested_at) IS NOT NULL
+             ORDER BY ts DESC`,
+            [tidStr]
+          );
+        } else {
+          wdQuery = pool.query(
+            `SELECT COALESCE(processed_at, requested_at) AS ts
+             FROM withdrawals
+             WHERE telegram_id::text = $1
+               AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
+               AND COALESCE(processed_at, requested_at) IS NOT NULL
+             ORDER BY ts DESC`,
+            [tidStr]
+          );
+        }
+
         const [uRes, plansRes, wdRes] = await Promise.all([
           pool.query(
             'SELECT username, first_name, valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1',
@@ -259,21 +298,7 @@ async function broadcastPayoutProof(bot, {
              ORDER BY paid_gram DESC NULLS LAST, activated_at DESC`,
             [tidStr]
           ),
-          pool.query(
-            `SELECT COALESCE(processed_at, requested_at) AS ts
-             FROM (
-               SELECT processed_at, requested_at FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
-               UNION ALL
-               SELECT processed_at, requested_at FROM gram_withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
-               UNION ALL
-               SELECT processed_at, requested_at FROM gram_claims WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
-               UNION ALL
-               SELECT processed_at, requested_at FROM withdrawals WHERE telegram_id::text = $1 AND status IN ('approved', 'paid', 'completed', 'done', 'sent')
-             ) all_wd
-             WHERE COALESCE(processed_at, requested_at) IS NOT NULL
-             ORDER BY ts DESC`,
-            [tidStr]
-          ),
+          wdQuery,
         ]);
 
         if (uRes.rows[0]) {
@@ -307,7 +332,7 @@ async function broadcastPayoutProof(bot, {
     } else if (resolvedFirstName) {
       userHandle = String(resolvedFirstName).replace(/[<>]/g, '').trim();
     } else {
-      userHandle = 'Active Member';
+      userHandle = 'Member';
     }
 
     const formatUtcShort = (d) => {
@@ -342,41 +367,35 @@ async function broadcastPayoutProof(bot, {
       ? `<b>VIP · ${nft_name || 'NFT Miner'}</b>`
       : activePlanNames.length > 0
         ? `<b>VIP · ${activePlanNames[0]}</b>${activePlanNames.length > 1 ? ` (+${activePlanNames.length - 1})` : ''}`
-        : 'Standard Member';
-    const vipIcon = isVip ? '👑' : '👤';
+        : 'Standard';
+    const vipIcon = isVip ? '👑' : '🏷';
 
     const nowDate = new Date();
     const dateStr = formatUtcShort(nowDate);
-    const lastPayoutText = lastWithdrawTs
-      ? `${formatRelativeAgo(lastWithdrawTs)} (${formatUtcShort(lastWithdrawTs)})`
-      : 'First Withdrawal 🎉';
+    const payoutMeta = lastWithdrawTs
+      ? `<b>#${withdrawalAttempt}</b> · Last: <b>${formatRelativeAgo(lastWithdrawTs)}</b>`
+      : `<b>#1</b> (First ${tokenUpper} Payout)`;
 
     // 3. Format Transaction Explorer Link & Fetch OG Image Card
     const explorerLink = getExplorerLink(tx_hash);
     const ogImageUrl = await fetchTonviewerOgImage(explorerLink);
     console.log('[PayoutChannel] Explorer link:', explorerLink, '| OG Image URL:', ogImageUrl ? 'Found' : 'Not Found');
 
-    // 4. Construct Clean, High-Dopamine Message HTML
+    // 4. Construct Premium, Compact Message HTML
     const headerTitle = isVip
-      ? `✨ <b>${amount} ${token} VIP PAYOUT SENT!</b> 🚀`
-      : `💎 <b>${amount} ${token} PAYOUT SENT!</b> 🚀`;
+      ? `✨ <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`
+      : `💎 <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`;
 
     const messageHtml =
 `${headerTitle}
-━━━━━━━━━━━━━━━━━━━━
+━━━━━━━━━━━━━━━━━━
 
 👤 <b>User:</b> ${userHandle}
-💰 <b>Amount:</b> <b>${amount} ${token}</b>
-🏷 <b>Reward:</b> ${type}
-${vipIcon} <b>Status:</b> ${vipStatusText}
+${vipIcon} <b>Tier:</b> ${vipStatusText}
 👥 <b>Valid Refs:</b> <b>${validReferrals}</b>
-🔢 <b>Withdrawal #:</b> <b>#${withdrawalAttempt}</b>
-🕒 <b>Time:</b> ${dateStr}
-⏮ <b>Last Payout:</b> ${lastPayoutText}
+📊 <b>${tokenUpper} Payout:</b> ${payoutMeta}
 🏦 <b>Wallet:</b> <code>${maskWallet(wallet)}</code>
-✅ <b>Network:</b> <b>Confirmed on TON Blockchain</b>
-
-${explorerLink ? `🔗 <a href="${explorerLink}"><b>View Transaction on Tonviewer</b></a>` : ''}`;
+🕒 <b>Time:</b> ${dateStr}${explorerLink ? `\n\n🔗 <a href="${explorerLink}"><b>Verify on Tonviewer →</b></a>` : ''}`;
 
     // 5. Build Inline Keyboard (Uses official startapp link that works across all Telegram clients)
     const inline_keyboard = [
