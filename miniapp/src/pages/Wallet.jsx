@@ -79,6 +79,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [dogsCooldownStr, setDogsCooldownStr] = useState('');
   const [dogsUnlockTimeStr, setDogsUnlockTimeStr] = useState('');
   const [currentTimeStr, setCurrentTimeStr] = useState('');
+  const [dogsQueuedModal, setDogsQueuedModal] = useState(null);
   const dogsInfoRef = React.useRef(null);
 
   const { showToast } = useToast();
@@ -221,6 +222,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
       } else if (data?.success) {
         showToast(data.message || `Queued! ${amt} DOGS will be auto-paid within 30 minutes.`, 'success');
         triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        setDogsQueuedModal({ amount: amt, wallet: targetWallet });
         setWithdrawDogsAmount('');
         await fetchDogsData();
         refreshUser?.();
@@ -685,11 +687,21 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     )}
                   </Button>
 
-                  {dogsInfo?.has_reached_daily_limit && dogsUnlockTimeStr && (
-                    <p className="text-[11px] font-mono text-ink-soft text-center tabular-nums">
-                      Unlocks at <strong className="text-ink">{dogsUnlockTimeStr}</strong> · Current time: {currentTimeStr}
+                  {dogsInfo?.has_pending_withdrawal ? (
+                    <p className="text-[11px] font-mono text-warning text-center tabular-nums">
+                      Queued · Auto-paid within <strong className="text-ink">30 mins</strong>
                     </p>
-                  )}
+                  ) : dogsInfo?.has_reached_daily_limit && dogsHistory[0] ? (
+                    <p className="text-[11px] font-mono text-ink-soft text-center tabular-nums">
+                      Paid at{' '}
+                      <strong className="text-ink">
+                        {new Date(dogsHistory[0].processed_at || dogsHistory[0].requested_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </strong>
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -1030,6 +1042,61 @@ export default function Wallet({ user, refreshUser, navigate }) {
           )}
         </div>
       ) : null}
+
+      {/* DOGS Withdrawal Queued Popup Modal */}
+      {dogsQueuedModal
+        ? createPortal(
+            <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-surface border border-border-strong rounded-3xl p-6 max-w-sm w-full shadow-float relative text-center space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setDogsQueuedModal(null)}
+                  className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-surface-soft flex items-center justify-center text-ink-soft hover:text-ink"
+                >
+                  <X size={16} />
+                </button>
+
+                <div className="w-16 h-16 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center mx-auto relative">
+                  <Clock size={30} className="text-warning" />
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-success text-white flex items-center justify-center text-xs shadow">
+                    ✓
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-soft text-warning font-mono text-[10px] font-bold uppercase tracking-wider">
+                    Auto-Paid Under 30 Mins
+                  </span>
+                  <h3 className="font-display text-xl font-bold text-ink pt-1">
+                    Withdrawal Queued!
+                  </h3>
+                  <p className="font-mono text-2xl font-extrabold text-warning tabular-nums">
+                    {Number(dogsQueuedModal.amount).toLocaleString()} DOGS
+                  </p>
+                </div>
+
+                <div className="bg-surface-soft border border-border rounded-2xl p-3.5 text-xs text-ink-soft space-y-2 text-left">
+                  <p className="leading-relaxed">
+                    Your withdrawal is <strong className="text-ink">in processing</strong> inside our automatic batch queue. It will be sent straight to your TON wallet <strong className="text-success">within 30 minutes</strong>.
+                  </p>
+                  <div className="flex items-center justify-between pt-2 border-t border-border font-mono text-[11px]">
+                    <span className="text-ink-faint">Wallet</span>
+                    <span className="text-ink font-semibold">{truncateAddress(dogsQueuedModal.wallet)}</span>
+                  </div>
+                </div>
+
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => setDogsQueuedModal(null)}
+                >
+                  Got It
+                </Button>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {/* USDT Teaser Modal */}
       {isUsdtTeaserOpen
