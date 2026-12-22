@@ -11,7 +11,7 @@ const { broadcastPayoutProof } = require('../utils/payoutChannel');
 
 const DOGS_JETTON_MASTER = 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS';
 const DOGS_DECIMALS = 9;
-const FALLBACK_ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const FALLBACK_ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6';
 const TREASURY_MNEMONIC = process.env.TREASURY_MNEMONIC || '';
 const IS_MAINNET = process.env.TON_NETWORK !== 'testnet';
 

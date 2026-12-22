@@ -56,9 +56,13 @@ function extractCleanTxHash(rawInput) {
 const DOGS_PLANS_CATALOG = {
   free_500: {
     plan_key: 'free_500',
-    name: 'Starter 500 Plan',
-    subtitle: 'Requires 10 new active valid referrals since launch · Claims add directly to DOGS Balance',
-    badge: 'FREE · 10 NEW VALID REFS',
+    name: 'Pup Starter Pack',
+    subtitle: 'Free referral pack · Invite 10 valid friends to unlock +500 DOGS/day',
+    description:
+      'Invite 10 new active friends who complete at least 3 tasks. Once unlocked, claim +500 DOGS every 24h straight to your DOGS balance for 3 days (1,500 DOGS total).',
+    badge: 'FREE · 10 VALID REFS',
+    tier_tag: 'FREE PACK',
+    image: '/plans/pup-starter.jpg',
     payment_type: 'free',
     price_gram: 0,
     required_valid_referrals: 10,
@@ -66,12 +70,97 @@ const DOGS_PLANS_CATALOG = {
     validity_days: 3,
     max_claims: 3,
     total_dogs: 1500,
+    is_visible: true,
+    is_purchasable: true,
   },
+  hound_1500: {
+    plan_key: 'hound_1500',
+    name: 'Hound Boost Pack',
+    subtitle: 'Starter paid pack · 1,500 DOGS daily for 5 days via TON wallet',
+    description:
+      'Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +1,500 DOGS every 24h for 5 days (7,500 DOGS total).',
+    badge: '0.5 GRAM · WALLET ONLY',
+    tier_tag: 'STARTER',
+    image: '/plans/hound-boost.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 0.5,
+    required_valid_referrals: 0,
+    daily_dogs: 1500,
+    validity_days: 5,
+    max_claims: 5,
+    total_dogs: 7500,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  alpha_2500: {
+    plan_key: 'alpha_2500',
+    name: 'Alpha Pack',
+    subtitle: 'Most popular pack · 2,500 DOGS daily for 7 days via TON wallet',
+    description:
+      'Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +2,500 DOGS every 24h for 7 days (17,500 DOGS total).',
+    badge: '1.0 GRAM · MOST POPULAR',
+    tier_tag: 'MOST POPULAR',
+    image: '/plans/alpha-pack.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 1.0,
+    required_valid_referrals: 0,
+    daily_dogs: 2500,
+    validity_days: 7,
+    max_claims: 7,
+    total_dogs: 17500,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  top_dog_5000: {
+    plan_key: 'top_dog_5000',
+    name: 'Top Dog Pack',
+    subtitle: 'Maximum yield pack · 5,000 DOGS daily for 10 days via TON wallet',
+    description:
+      'Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +5,000 DOGS every 24h for 10 days (50,000 DOGS total).',
+    badge: '2.5 GRAM · BEST VALUE',
+    tier_tag: 'BEST VALUE',
+    image: '/plans/top-dog.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 2.5,
+    required_valid_referrals: 0,
+    daily_dogs: 5000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 50000,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  apex_coming_soon: {
+    plan_key: 'apex_coming_soon',
+    name: 'Apex Pack',
+    subtitle: 'High-tier VIP DOGS pack launching soon · Stay tuned!',
+    description:
+      'A next-level DOGS earning pack is arriving soon with boosted daily payouts and exclusive perks.',
+    badge: 'COMING SOON',
+    tier_tag: 'COMING SOON',
+    image: '/plans/apex-coming-soon.jpg',
+    payment_type: 'coming_soon',
+    price_gram: null,
+    required_valid_referrals: 0,
+    daily_dogs: null,
+    validity_days: null,
+    max_claims: null,
+    total_dogs: null,
+    is_visible: true,
+    is_purchasable: false,
+    coming_soon: true,
+  },
+  // Legacy 0.2 GRAM pack: hidden from catalog & blocked from new purchases,
+  // kept only for existing buyers who still have remaining days to claim.
   pro_1500: {
     plan_key: 'pro_1500',
-    name: 'Pro 1500 Plan',
-    subtitle: 'External TON wallet payment only (0.2 GRAM) · Not purchasable with in-game GRAM',
-    badge: '0.2 GRAM · WALLET ONLY',
+    name: 'Legacy 0.2 GRAM Pack',
+    subtitle: 'Discontinued pack · Existing holders can finish claiming remaining days',
+    description:
+      'This legacy 0.2 GRAM pack is no longer available for purchase. Existing holders can continue claiming until their remaining days expire.',
+    badge: 'LEGACY · HOLDER ONLY',
+    tier_tag: 'LEGACY',
+    image: '/plans/hound-boost.jpg',
     payment_type: 'wallet_gram',
     price_gram: 0.2,
     required_valid_referrals: 0,
@@ -79,8 +168,19 @@ const DOGS_PLANS_CATALOG = {
     validity_days: 5,
     max_claims: 5,
     total_dogs: 7500,
+    is_visible: false,
+    is_purchasable: false,
+    is_legacy: true,
   },
 };
+
+const VISIBLE_CATALOG_KEYS = [
+  'free_500',
+  'hound_1500',
+  'alpha_2500',
+  'top_dog_5000',
+  'apex_coming_soon',
+];
 
 function httpGetJson(url, headers = {}) {
   return new Promise((resolve) => {
@@ -264,8 +364,11 @@ function enrichPlanRow(plan, nowMs = Date.now()) {
     }
   }
 
+  const catalogSpec = DOGS_PLANS_CATALOG[plan.plan_key] || {};
   return {
     ...plan,
+    image: catalogSpec.image || '/plans/hound-boost.jpg',
+    is_legacy: Boolean(catalogSpec.is_legacy),
     daily_dogs: parseFloat(plan.daily_dogs || 0),
     total_claimed_dogs: parseFloat(plan.total_claimed_dogs || 0),
     paid_gram: parseFloat(plan.paid_gram || 0),
@@ -366,7 +469,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
         [tidStr]
       ),
       pool.query(
-        `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' ORDER BY created_at DESC LIMIT 1`,
+        `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' AND plan_key != 'pro_1500' ORDER BY created_at DESC LIMIT 1`,
         [tidStr]
       ),
     ]);
@@ -379,12 +482,12 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
     const nowMs = Date.now();
     const enrichedPlans = plansRes.rows.map((p) => enrichPlanRow(p, nowMs));
     const freePlanUsed = enrichedPlans.some((p) => p.plan_key === 'free_500');
-    const hasActivePaidPlan = enrichedPlans.some((p) => p.plan_key === 'pro_1500' && p.is_active);
+    const hasActivePaidPlan = enrichedPlans.some((p) => p.plan_key !== 'free_500' && p.is_active);
 
     res.json({
       success: true,
       server_now: new Date(nowMs).toISOString(),
-      catalog: [DOGS_PLANS_CATALOG.free_500, DOGS_PLANS_CATALOG.pro_1500],
+      catalog: VISIBLE_CATALOG_KEYS.map((k) => DOGS_PLANS_CATALOG[k]),
       active_valid_referrals: activeValidReferrals,
       free_plan_ref_since: refSince,
       dogs_balance: parseFloat(user.dogs_balance || 0),
@@ -515,31 +618,41 @@ router.post('/activate-free', async (req, res) => {
 });
 
 // POST /api/dogs/plans/create-invoice
-// External TON wallet only (0.2 GRAM) — NEVER uses in-game gram_balance!
+// External TON wallet only — NEVER uses in-game gram_balance!
 router.post('/create-invoice', async (req, res) => {
-  const { telegram_id } = req.body || {};
+  const { telegram_id, plan_key } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
   const tidStr = String(telegram_id);
-  const spec = DOGS_PLANS_CATALOG.pro_1500;
+  const requestedKey = String(plan_key || 'hound_1500').trim();
+  const spec = DOGS_PLANS_CATALOG[requestedKey];
+
+  if (!spec || !spec.is_purchasable || spec.payment_type !== 'wallet_gram') {
+    return res.status(400).json({
+      error:
+        requestedKey === 'pro_1500'
+          ? 'The 0.2 GRAM pack has been discontinued. Please choose one of our active DOGS packs.'
+          : 'Selected DOGS pack is not available for purchase.',
+    });
+  }
 
   try {
     await expireStalePlans(pool, tidStr);
 
     const activePaid = await pool.query(
       `SELECT id FROM user_dogs_plans
-       WHERE telegram_id::text = $1 AND plan_key = 'pro_1500' AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
-      [tidStr]
+       WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
+      [tidStr, spec.plan_key]
     );
     if (activePaid.rows.length > 0) {
       return res.status(400).json({
-        error: 'You already have an active Pro 1500 Plan. Complete or let it expire before renewing.',
+        error: `You already have an active ${spec.name}. Complete or let it expire before renewing.`,
       });
     }
 
     const existingInv = await pool.query(
-      `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' ORDER BY created_at DESC LIMIT 1`,
-      [tidStr]
+      `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'pending_payment' ORDER BY created_at DESC LIMIT 1`,
+      [tidStr, spec.plan_key]
     );
     if (existingInv.rows.length > 0) {
       return res.json({
@@ -576,9 +689,12 @@ router.post('/create-invoice', async (req, res) => {
   }
 });
 
-// Helper: atomically mark invoice paid + activate Pro 1500 Plan + notify user & admin
+// Helper: atomically mark invoice paid + activate Paid DOGS Plan + notify user & admin
 async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
-  const spec = DOGS_PLANS_CATALOG.pro_1500;
+  const spec = DOGS_PLANS_CATALOG[invoice.plan_key];
+  if (!spec || spec.payment_type !== 'wallet_gram' || spec.is_legacy) {
+    return { discontinued: true };
+  }
   const tidStr = String(invoice.telegram_id);
   const client = await pool.connect();
 
@@ -600,8 +716,8 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
 
     const activePaid = await client.query(
       `SELECT id FROM user_dogs_plans
-       WHERE telegram_id::text = $1 AND plan_key = 'pro_1500' AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims FOR UPDATE`,
-      [tidStr]
+       WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims FOR UPDATE`,
+      [tidStr, spec.plan_key]
     );
     if (activePaid.rows.length > 0) {
       await client.query('ROLLBACK');
@@ -648,7 +764,7 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
     const displayName = user?.username ? `@${user.username}` : user?.first_name || tidStr;
     const txUrl = `https://tonviewer.com/transaction/${matchedTx.eventId}`;
     sendAdminNotice(
-      `👑 <b>PRO 1500 DOGS PLAN PURCHASED (ON-CHAIN)!</b>\n\n` +
+      `👑 <b>${spec.name.toUpperCase()} PURCHASED (ON-CHAIN)!</b>\n\n` +
         `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
         `💎 <b>Paid:</b> ${matchedTx.amount.toFixed(3)} ${matchedTx.token} (External Wallet)\n` +
         `📈 <b>Yield:</b> ${spec.daily_dogs} DOGS/day × ${spec.validity_days} days (${spec.total_dogs} DOGS total)\n` +
@@ -678,7 +794,7 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
       bot
         .sendMessage(
           tidStr,
-          `👑 <b>Pro 1500 DOGS Plan Activated!</b>\n\n` +
+          `👑 <b>${spec.name} Activated!</b>\n\n` +
             `Your external wallet payment of <b>${matchedTx.amount.toFixed(3)} ${matchedTx.token}</b> has been verified on-chain.\n` +
             `🎁 Open <b>DOGS Plans</b> in Tasky to claim <b>+${spec.daily_dogs} DOGS/day</b> for <b>${spec.validity_days} days</b>!`,
           { parse_mode: 'HTML' }
@@ -714,9 +830,11 @@ async function processPendingPlanPayments(events = []) {
 
     let activated = 0;
     for (const invoice of pendingRes.rows) {
+      const invSpec = DOGS_PLANS_CATALOG[invoice.plan_key];
+      if (!invSpec || !invSpec.is_purchasable || invSpec.is_legacy) continue;
       const targetMemo = String(invoice.memo || '').trim().toUpperCase();
       if (!targetMemo) continue;
-      const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
+      const minAccepted = Math.max(0.01, parseFloat(invoice.price_gram || invSpec.price_gram) - 0.005);
 
       let matchedTx = null;
       for (const ev of events) {
@@ -772,7 +890,6 @@ router.post('/verify-payment', async (req, res) => {
     return res.status(429).json({ error: 'Payment check already running. Please wait a second.' });
   }
 
-  const spec = DOGS_PLANS_CATALOG.pro_1500;
   const cleanTxHash = extractCleanTxHash(tx_hash);
 
   try {
@@ -781,7 +898,7 @@ router.post('/verify-payment', async (req, res) => {
     const invQuery = invoice_id
       ? pool.query('SELECT * FROM dogs_plan_invoices WHERE id = $1 AND telegram_id::text = $2', [invoice_id, tidStr])
       : pool.query(
-          `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' ORDER BY created_at DESC LIMIT 1`,
+          `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' AND plan_key != 'pro_1500' ORDER BY created_at DESC LIMIT 1`,
           [tidStr]
         );
     const [invRes, userRes, usedHashes] = await Promise.all([
@@ -796,6 +913,11 @@ router.post('/verify-payment', async (req, res) => {
     if (invRes.rows.length === 0) return res.status(404).json({ error: 'Payment invoice not found' });
 
     const invoice = invRes.rows[0];
+    const spec = DOGS_PLANS_CATALOG[invoice.plan_key];
+    if (!spec || !spec.is_purchasable || spec.is_legacy) {
+      return res.status(400).json({ error: 'This plan has been discontinued. Please choose an active DOGS pack.' });
+    }
+
     if (invoice.status === 'paid') {
       const existingPlan = await pool.query(
         'SELECT * FROM user_dogs_plans WHERE telegram_id::text = $1 AND tx_hash = $2 LIMIT 1',
@@ -804,18 +926,18 @@ router.post('/verify-payment', async (req, res) => {
       return res.json({
         success: true,
         status: 'active',
-        message: 'Pro 1500 Plan is already activated!',
+        message: `${spec.name} is already activated!`,
         plan: existingPlan.rows[0] ? enrichPlanRow(existingPlan.rows[0]) : null,
       });
     }
 
     const activePaid = await pool.query(
       `SELECT id FROM user_dogs_plans
-       WHERE telegram_id::text = $1 AND plan_key = 'pro_1500' AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
-      [tidStr]
+       WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
+      [tidStr, spec.plan_key]
     );
     if (activePaid.rows.length > 0) {
-      return res.status(400).json({ error: 'You already have an active Pro 1500 Plan.' });
+      return res.status(400).json({ error: `You already have an active ${spec.name}.` });
     }
 
     const cleanTxVariants = cleanTxHash ? expandHashVariants(cleanTxHash) : [];
@@ -830,8 +952,8 @@ router.post('/verify-payment', async (req, res) => {
       .filter((a, i, arr) => a && a !== ADMIN_WALLET_RAW && arr.indexOf(a) === i);
 
     const targetMemo = String(invoice.memo || '').trim().toUpperCase();
-    const minAccepted = Math.max(0.195, parseFloat(invoice.price_gram || 0.2) - 0.005);
-    const maxUnmemoedAccepted = Math.max(0.5, parseFloat(invoice.price_gram || 0.2) * 2.5);
+    const minAccepted = Math.max(0.01, parseFloat(invoice.price_gram || spec.price_gram) - 0.005);
+    const maxUnmemoedAccepted = Math.max(0.5, parseFloat(invoice.price_gram || spec.price_gram) * 2.5);
     const invoiceCreatedMs = invoice.created_at ? new Date(invoice.created_at).getTime() : 0;
 
     let events = await fetchTonEvents(50);
@@ -902,7 +1024,7 @@ router.post('/verify-payment', async (req, res) => {
       return res.json({
         success: false,
         status: 'pending_payment',
-        message: 'On-chain 0.2 GRAM wallet payment not detected yet. Wait 15–30s after sending and verify again.',
+        message: `On-chain ${spec.price_gram} GRAM wallet payment not detected yet. Wait 15–30s after sending and verify again.`,
       });
     }
 
@@ -911,14 +1033,14 @@ router.post('/verify-payment', async (req, res) => {
       return res.status(400).json({ error: 'This transaction hash has already been used.' });
     }
     if (result.alreadyActive) {
-      return res.status(400).json({ error: 'You already have an active Pro 1500 Plan.' });
+      return res.status(400).json({ error: `You already have an active ${spec.name}.` });
     }
 
     res.json({
       success: true,
       status: 'active',
       message: result.alreadyPaid
-        ? 'Pro 1500 Plan is already activated!'
+        ? `${spec.name} is already activated!`
         : `${spec.name} activated! Claim +${spec.daily_dogs} DOGS daily for ${spec.validity_days} days.`,
       plan: result.plan ? enrichPlanRow(result.plan) : null,
     });

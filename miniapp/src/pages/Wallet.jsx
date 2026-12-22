@@ -393,7 +393,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const meetsSwapRequirements = hasGramDeposit;
   const hasPendingSwap = history.some((h) => h.status === 'pending');
 
-  const DEPOSIT_WALLET = 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+  const DEPOSIT_WALLET = 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6';
   const [showSwapVerificationModal, setShowSwapVerificationModal] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
   const [memoCopied, setMemoCopied] = useState(false);

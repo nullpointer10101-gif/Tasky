@@ -15,9 +15,9 @@ import {
   X,
   Lock,
   Sparkles,
-  Crown,
-  Gift,
   AlertCircle,
+  Info,
+  ChevronRight,
 } from 'lucide-react';
 import { useTonConnectUI, useTonAddress } from '@tonconnect/ui-react';
 import { createPortal } from 'react-dom';
@@ -33,7 +33,101 @@ import {
 } from '../api';
 import triggerConfetti from '../confetti';
 
-const DEFAULT_ADMIN_WALLET = 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const DEFAULT_ADMIN_WALLET = 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6';
+
+const FALLBACK_CATALOG = [
+  {
+    plan_key: 'free_500',
+    name: 'Pup Starter Pack',
+    subtitle: 'Free referral pack · Invite 10 valid friends to unlock +500 DOGS/day',
+    description:
+      'Invite 10 new active friends who complete at least 3 tasks. Once unlocked, claim +500 DOGS every 24h straight to your DOGS balance for 3 days (1,500 DOGS total).',
+    badge: 'FREE · 10 VALID REFS',
+    tier_tag: 'FREE PACK',
+    image: '/plans/pup-starter.jpg',
+    payment_type: 'free',
+    price_gram: 0,
+    required_valid_referrals: 10,
+    daily_dogs: 500,
+    validity_days: 3,
+    max_claims: 3,
+    total_dogs: 1500,
+    is_purchasable: true,
+  },
+  {
+    plan_key: 'hound_1500',
+    name: 'Hound Boost Pack',
+    subtitle: 'Starter paid pack · 1,500 DOGS daily for 5 days via TON wallet',
+    description:
+      'Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +1,500 DOGS every 24h for 5 days (7,500 DOGS total).',
+    badge: '0.5 GRAM · WALLET ONLY',
+    tier_tag: 'STARTER',
+    image: '/plans/hound-boost.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 0.5,
+    required_valid_referrals: 0,
+    daily_dogs: 1500,
+    validity_days: 5,
+    max_claims: 5,
+    total_dogs: 7500,
+    is_purchasable: true,
+  },
+  {
+    plan_key: 'alpha_2500',
+    name: 'Alpha Pack',
+    subtitle: 'Most popular pack · 2,500 DOGS daily for 7 days via TON wallet',
+    description:
+      'Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +2,500 DOGS every 24h for 7 days (17,500 DOGS total).',
+    badge: '1.0 GRAM · MOST POPULAR',
+    tier_tag: 'MOST POPULAR',
+    image: '/plans/alpha-pack.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 1.0,
+    required_valid_referrals: 0,
+    daily_dogs: 2500,
+    validity_days: 7,
+    max_claims: 7,
+    total_dogs: 17500,
+    is_purchasable: true,
+  },
+  {
+    plan_key: 'top_dog_5000',
+    name: 'Top Dog Pack',
+    subtitle: 'Maximum yield pack · 5,000 DOGS daily for 10 days via TON wallet',
+    description:
+      'Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +5,000 DOGS every 24h for 10 days (50,000 DOGS total).',
+    badge: '2.5 GRAM · BEST VALUE',
+    tier_tag: 'BEST VALUE',
+    image: '/plans/top-dog.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 2.5,
+    required_valid_referrals: 0,
+    daily_dogs: 5000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 50000,
+    is_purchasable: true,
+  },
+  {
+    plan_key: 'apex_coming_soon',
+    name: 'Apex Pack',
+    subtitle: 'High-tier VIP DOGS pack launching soon · Stay tuned!',
+    description:
+      'A next-level DOGS earning pack is arriving soon with boosted daily payouts and exclusive perks.',
+    badge: 'COMING SOON',
+    tier_tag: 'COMING SOON',
+    image: '/plans/apex-coming-soon.jpg',
+    payment_type: 'coming_soon',
+    price_gram: null,
+    required_valid_referrals: 0,
+    daily_dogs: null,
+    validity_days: null,
+    max_claims: null,
+    total_dogs: null,
+    is_purchasable: false,
+    coming_soon: true,
+  },
+];
 
 function formatHms(totalSeconds) {
   const sec = Math.max(0, Math.floor(totalSeconds || 0));
@@ -52,28 +146,39 @@ function formatExpiry(totalSeconds) {
   return `${h}h ${m}m left`;
 }
 
-function DogsPlanBadgeIcon({ variant = 'free' }) {
-  const isPro = variant === 'pro';
-  return (
-    <div
-      className={`relative w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-sm ${
-        isPro
-          ? 'bg-gradient-to-br from-amber-500/20 via-orange-500/15 to-yellow-500/20 border-warning/40 text-warning'
-          : 'bg-gradient-to-br from-emerald-500/20 to-teal-500/15 border-success/40 text-success'
-      }`}
-    >
-      <span className="text-xl leading-none select-none" aria-hidden="true">
-        🦴
-      </span>
-      <span
-        className={`absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center border border-surface shadow-sm ${
-          isPro ? 'bg-warning text-black' : 'bg-success text-white'
-        }`}
-      >
-        {isPro ? <Crown size={11} strokeWidth={2.5} /> : <Gift size={11} strokeWidth={2.5} />}
-      </span>
-    </div>
-  );
+function getTierAccent(planKey) {
+  switch (planKey) {
+    case 'free_500':
+      return {
+        border: 'border-success/30 hover:border-success/60',
+        pill: 'bg-success-soft text-success border-success/30',
+        glow: 'from-emerald-500/15 to-teal-500/5',
+      };
+    case 'hound_1500':
+      return {
+        border: 'border-cyan-500/30 hover:border-cyan-400/60',
+        pill: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30',
+        glow: 'from-cyan-500/15 to-blue-500/5',
+      };
+    case 'alpha_2500':
+      return {
+        border: 'border-purple-500/45 hover:border-purple-400/80',
+        pill: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+        glow: 'from-purple-500/20 to-fuchsia-500/5',
+      };
+    case 'top_dog_5000':
+      return {
+        border: 'border-warning/45 hover:border-warning/80',
+        pill: 'bg-warning-soft text-warning border-warning/40',
+        glow: 'from-amber-500/20 to-orange-500/5',
+      };
+    default:
+      return {
+        border: 'border-border hover:border-border-strong',
+        pill: 'bg-surface-soft text-ink-faint border-border',
+        glow: 'from-slate-500/10 to-slate-800/5',
+      };
+  }
 }
 
 export default function DogsPlans({ user, refreshUser, navigate }) {
@@ -88,15 +193,18 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [claimingPlanId, setClaimingPlanId] = useState(null);
 
-  // Payment modal state for Paid Pro 1500 Plan (0.2 GRAM external wallet only)
+  // Selected plan for "Know More" Detail Modal
+  const [selectedPlan, setSelectedPlan] = useState(null);
+
+  // External TON wallet checkout modal state
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState(null);
   const [invoice, setInvoice] = useState(null);
   const [verifyingPay, setVerifyingPay] = useState(false);
   const [txHashInput, setTxHashInput] = useState('');
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [copiedMemo, setCopiedMemo] = useState(false);
 
-  // Tick every second so active timers count down live (server-synced)
   const [nowMs, setNowMs] = useState(Date.now());
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [awaitingPayPoll, setAwaitingPayPoll] = useState(false);
@@ -142,10 +250,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     loadOverview(false);
   }, [loadOverview]);
 
-  // If user returns to DOGS Plans with a pending invoice (e.g., already paid via external wallet), auto-verify once silently
   useEffect(() => {
     const pendInv = overview?.pending_invoice;
-    if (!telegramId || !pendInv || overview?.has_active_paid_plan) return;
+    if (!telegramId || !pendInv) return;
     if (autoCheckedInvRef.current === pendInv.id) return;
     autoCheckedInvRef.current = pendInv.id;
 
@@ -153,19 +260,19 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
       .then(({ data }) => {
         if (data?.success && data?.status === 'active') {
           triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
-          showToast(data.message || 'Pro 1500 Plan activated!', 'success');
+          showToast(data.message || 'DOGS Pack activated!', 'success');
           loadOverview(true);
           refreshUser?.();
         }
       })
       .catch(() => {});
-  }, [telegramId, overview?.pending_invoice, overview?.has_active_paid_plan, connectedAddress, loadOverview, refreshUser, showToast]);
+  }, [telegramId, overview?.pending_invoice, connectedAddress, loadOverview, refreshUser, showToast]);
 
   const activeValidRefs = Number(overview?.active_valid_referrals ?? 0);
   const dogsBalance = Number(overview?.dogs_balance ?? user?.dogs_balance ?? 0);
   const freePlanUsed = Boolean(overview?.free_plan_used);
-  const hasActivePaidPlan = Boolean(overview?.has_active_paid_plan);
   const adminWallet = overview?.admin_wallet || DEFAULT_ADMIN_WALLET;
+  const catalog = overview?.catalog?.length ? overview.catalog : FALLBACK_CATALOG;
 
   const plansList = overview?.plans || [];
   const activePlans = plansList.filter((p) => {
@@ -173,6 +280,8 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     return p.status === 'active' && p.claims_made < p.max_claims && effectiveNowMs < expMs;
   });
   const pastPlans = plansList.filter((p) => !activePlans.some((a) => a.id === p.id));
+
+  const isPlanActive = (planKey) => activePlans.some((p) => p.plan_key === planKey);
 
   const handleActivateFree = async () => {
     if (!telegramId || actionLockRef.current || activatingFree) return;
@@ -185,35 +294,38 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     try {
       const { data, error } = await activateFreeDogsPlan(telegramId);
       if (error || !data?.success) {
-        showToast(error || data?.error || 'Could not activate Free Plan.', 'error');
+        showToast(error || data?.error || 'Could not activate Pup Starter Pack.', 'error');
         return;
       }
       triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-      showToast(data.message || 'Starter 500 Plan activated!', 'success');
+      showToast(data.message || 'Pup Starter Pack activated!', 'success');
+      setSelectedPlan(null);
       await loadOverview(true);
       refreshUser?.();
     } catch {
-      showToast('Connection error activating Free Plan.', 'error');
+      showToast('Connection error activating Pup Starter Pack.', 'error');
     } finally {
       setActivatingFree(false);
       actionLockRef.current = false;
     }
   };
 
-  const handleOpenPaidCheckout = async () => {
-    if (!telegramId || actionLockRef.current || creatingInvoice) return;
-    if (hasActivePaidPlan) {
-      showToast('You already have an active Pro 1500 Plan.', 'info');
+  const handleOpenPaidCheckout = async (plan) => {
+    if (!telegramId || !plan || actionLockRef.current || creatingInvoice) return;
+    if (isPlanActive(plan.plan_key)) {
+      showToast(`You already have an active ${plan.name}.`, 'info');
       return;
     }
     actionLockRef.current = true;
     setCreatingInvoice(true);
     try {
-      const { data, error } = await createDogsPlanInvoice(telegramId);
+      const { data, error } = await createDogsPlanInvoice(telegramId, plan.plan_key);
       if (error || !data?.success) {
         showToast(error || data?.error || 'Could not create payment invoice.', 'error');
         return;
       }
+      setSelectedPlan(null);
+      setCheckoutPlan(plan);
       setInvoice(data.invoice);
       setAwaitingPayPoll(false);
       setPaymentModalOpen(true);
@@ -227,7 +339,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
   const handlePayWithWallet = async () => {
     if (!invoice) return;
-    const price = parseFloat(invoice.price_gram || 0.2);
+    const price = parseFloat(invoice.price_gram || checkoutPlan?.price_gram || 0.5);
     const nanoAmount = Math.round(price * 1e9);
     const wallet = invoice.admin_wallet || adminWallet;
     const memo = invoice.memo || '';
@@ -251,7 +363,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
   const handlePayWithTonConnect = async () => {
     if (!invoice || actionLockRef.current) return;
-    const price = parseFloat(invoice.price_gram || 0.2);
+    const price = parseFloat(invoice.price_gram || checkoutPlan?.price_gram || 0.5);
     const nanoAmount = Math.round(price * 1e9);
     const wallet = invoice.admin_wallet || adminWallet;
 
@@ -284,44 +396,46 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     }
   };
 
-  const handleVerifyPayment = useCallback(async (silent = false) => {
-    if (!telegramId || !invoice || actionLockRef.current) return;
-    actionLockRef.current = true;
-    if (!silent) setVerifyingPay(true);
-    try {
-      const { data, error } = await verifyDogsPlanPayment(
-        telegramId,
-        invoice.id,
-        txHashInput.trim(),
-        connectedAddress || ''
-      );
-      if (error) {
-        if (!silent) showToast(error, 'error');
-        return;
-      }
-      if (data?.success && data?.status === 'active') {
-        triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
-        showToast(data.message || 'Pro 1500 Plan activated!', 'success');
-        setAwaitingPayPoll(false);
-        setPaymentModalOpen(false);
-        setTxHashInput('');
-        await loadOverview(true);
-        refreshUser?.();
-      } else if (!silent) {
-        showToast(
-          data?.message || 'Transfer not detected yet. Wait 15–30s after paying and tap Verify again.',
-          'info'
+  const handleVerifyPayment = useCallback(
+    async (silent = false) => {
+      if (!telegramId || !invoice || actionLockRef.current) return;
+      actionLockRef.current = true;
+      if (!silent) setVerifyingPay(true);
+      try {
+        const { data, error } = await verifyDogsPlanPayment(
+          telegramId,
+          invoice.id,
+          txHashInput.trim(),
+          connectedAddress || ''
         );
+        if (error) {
+          if (!silent) showToast(error, 'error');
+          return;
+        }
+        if (data?.success && data?.status === 'active') {
+          triggerConfetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+          showToast(data.message || 'DOGS Pack activated!', 'success');
+          setAwaitingPayPoll(false);
+          setPaymentModalOpen(false);
+          setTxHashInput('');
+          await loadOverview(true);
+          refreshUser?.();
+        } else if (!silent) {
+          showToast(
+            data?.message || 'Transfer not detected yet. Wait 15–30s after paying and tap Verify again.',
+            'info'
+          );
+        }
+      } catch {
+        if (!silent) showToast('Network error verifying payment.', 'error');
+      } finally {
+        if (!silent) setVerifyingPay(false);
+        actionLockRef.current = false;
       }
-    } catch {
-      if (!silent) showToast('Network error verifying payment.', 'error');
-    } finally {
-      if (!silent) setVerifyingPay(false);
-      actionLockRef.current = false;
-    }
-  }, [telegramId, invoice, txHashInput, connectedAddress, loadOverview, refreshUser, showToast]);
+    },
+    [telegramId, invoice, txHashInput, connectedAddress, loadOverview, refreshUser, showToast]
+  );
 
-  // Background auto-poll inside modal after user opens wallet to pay
   useEffect(() => {
     if (!paymentModalOpen || !awaitingPayPoll || !invoice) return;
     const iv = setInterval(() => {
@@ -369,9 +483,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     return (
       <div className="p-4 md:p-6 space-y-4">
         <div className="h-28 bg-surface border border-border rounded-3xl skeleton-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-64 bg-surface border border-border rounded-3xl skeleton-pulse" />
-          <div className="h-64 bg-surface border border-border rounded-3xl skeleton-pulse" />
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="h-56 bg-surface border border-border rounded-3xl skeleton-pulse" />
+          <div className="h-56 bg-surface border border-border rounded-3xl skeleton-pulse" />
+          <div className="h-56 bg-surface border border-border rounded-3xl skeleton-pulse" />
         </div>
       </div>
     );
@@ -384,343 +499,245 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-warning">
-              Daily Yield Vaults
+              Daily DOGS Packs
             </span>
             <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
               DOGS Plans
             </h1>
-            <p className="text-xs text-ink-soft mt-0.5">
-              Activate a plan to earn daily DOGS straight into your DOGS balance, then withdraw anytime via Wallet.
+            <p className="text-xs text-ink-faint mt-1">
+              Tap any pack box to view full details, daily DOGS yield, and validity.
             </p>
           </div>
-
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="bg-surface border border-border rounded-xl px-3.5 py-2 flex items-center gap-2">
-              <span className="text-sm leading-none">🦴</span>
-              <span className="font-mono text-xs font-bold text-ink tabular-nums">
-                {dogsBalance.toLocaleString()} DOGS
-              </span>
-            </div>
-            <Button variant="secondary" size="sm" onClick={() => navigate && navigate('wallet')}>
-              Withdraw <ArrowUpRight size={13} />
+            <button
+              type="button"
+              onClick={() => loadOverview(false)}
+              className="p-2.5 rounded-xl bg-surface border border-border text-ink-faint hover:text-ink transition-colors"
+              title="Refresh Plans"
+            >
+              <RefreshCw size={15} />
+            </button>
+            <Button variant="secondary" size="sm" onClick={() => navigate?.('wallet')}>
+              Withdraw DOGS <ArrowUpRight size={14} />
             </Button>
           </div>
         </div>
 
-        {/* Rule Strip */}
-        <div className="bg-surface border border-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
-          <span className="inline-flex items-center gap-2">
-            <ShieldCheck size={15} className="text-success shrink-0" />
-            <span>
-              Plan claims credit your <strong className="text-ink">DOGS Balance</strong> (use Wallet Auto-Payout from 100 DOGS).
-            </span>
-          </span>
-          <span className="font-mono text-[10.5px] font-semibold text-warning bg-warning-soft px-2.5 py-1 rounded-full">
-            24h Claim Cycle
-          </span>
-        </div>
+        {/* DOGS Balance Summary */}
+        <Card padding="p-4" className="bg-gradient-to-br from-warning/10 via-surface to-surface border-warning/25">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center text-xl">
+                🦴
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink-faint block">
+                  Your DOGS Balance
+                </span>
+                <p className="font-display text-xl font-bold text-ink tabular-nums">
+                  {dogsBalance.toLocaleString(undefined, { maximumFractionDigits: 2 })}{' '}
+                  <span className="text-xs font-mono text-warning">DOGS</span>
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="font-mono text-[10px] text-ink-faint block">Plan Claims Go To</span>
+              <span className="font-mono text-[11px] font-bold text-success">DOGS Balance</span>
+            </div>
+          </div>
+        </Card>
 
-        {/* ACTIVE PLANS SECTION */}
+        {/* ACTIVE PLANS SECTION (Includes Legacy 0.2 GRAM holders who still have remaining days) */}
         {activePlans.length > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles size={15} className="text-success" />
               <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider">
-                Active Vaults ({activePlans.length})
+                My Active Packs ({activePlans.length})
               </h2>
-              <button
-                type="button"
-                onClick={() => loadOverview(true)}
-                className="text-xs text-ink-soft hover:text-ink inline-flex items-center gap-1"
-              >
-                <RefreshCw size={12} /> Sync
-              </button>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {activePlans.map((plan) => {
-                const isPro = plan.plan_key === 'pro_1500';
                 const expMs = new Date(plan.expires_at).getTime();
                 const expirySec = Math.max(0, Math.floor((expMs - effectiveNowMs) / 1000));
-                const nextClaimSec = plan.last_claimed_at
-                  ? Math.max(0, Math.ceil((new Date(plan.last_claimed_at).getTime() + 86400000 - effectiveNowMs) / 1000))
-                  : 0;
-                const canClaimNow = !plan.last_claimed_at || nextClaimSec <= 0;
+                let nextSec = 0;
+                let canClaimNow = false;
+                if (!plan.last_claimed_at) {
+                  canClaimNow = true;
+                } else {
+                  const nextMs = new Date(plan.last_claimed_at).getTime() + 24 * 3600 * 1000;
+                  if (effectiveNowMs >= nextMs) {
+                    canClaimNow = true;
+                  } else {
+                    nextSec = Math.max(0, Math.ceil((nextMs - effectiveNowMs) / 1000));
+                  }
+                }
+                const progressPct = Math.min(100, Math.round((plan.claims_made / plan.max_claims) * 100));
 
                 return (
-                  <div
-                    key={plan.id}
-                    className={`rounded-3xl p-5 space-y-4 border ${
-                      isPro ? 'spotlight-card' : 'hero-mesh-card'
-                    }`}
-                  >
+                  <Card key={plan.id} padding="p-5" className="border-success/35 bg-surface space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <DogsPlanBadgeIcon variant={isPro ? 'pro' : 'free'} />
+                        <img
+                          src={plan.image || '/plans/hound-boost.jpg'}
+                          alt={plan.plan_name}
+                          className="w-12 h-12 rounded-2xl object-cover border border-border shrink-0"
+                        />
                         <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-display text-base font-bold text-ink">{plan.plan_name}</h3>
-                            <span
-                              className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                isPro
-                                  ? 'bg-warning-soft text-warning border border-warning/25'
-                                  : 'bg-success-soft text-success border border-success/25'
-                              }`}
-                            >
-                              Active
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-success">
+                              Active · {plan.claims_made}/{plan.max_claims} Claimed
                             </span>
+                            {plan.is_legacy && (
+                              <span className="font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-warning-soft text-warning">
+                                Legacy Holder
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs font-mono text-ink-soft mt-0.5 tabular-nums">
-                            +{plan.daily_dogs.toLocaleString()} DOGS / day · {formatExpiry(expirySec)}
-                          </p>
+                          <h3 className="font-display text-base font-bold text-ink">{plan.plan_name}</h3>
                         </div>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="text-[10px] font-mono uppercase text-ink-faint block">Claims</span>
-                        <span className="font-mono text-sm font-bold text-ink tabular-nums">
-                          {plan.claims_made}/{plan.max_claims}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Day Stepper */}
-                    <div
-                      className="grid gap-1.5"
-                      style={{ gridTemplateColumns: `repeat(${plan.max_claims}, minmax(0, 1fr))` }}
-                    >
-                      {Array.from({ length: plan.max_claims }).map((_, i) => {
-                        const done = i < plan.claims_made;
-                        const isNext = i === plan.claims_made;
-                        return (
-                          <div
-                            key={i}
-                            className={`py-2 px-1 rounded-xl border text-center font-mono text-[10px] font-bold tabular-nums ${
-                              done
-                                ? 'bg-success-soft border-success/30 text-success'
-                                : isNext && canClaimNow
-                                ? 'bg-brand-soft border-brand text-brand-ink'
-                                : 'bg-surface-soft border-border text-ink-faint'
-                            }`}
-                          >
-                            {done ? '✓' : `D${i + 1}`}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] font-mono text-ink-soft bg-surface-soft/80 border border-border rounded-xl px-3.5 py-2 tabular-nums">
-                      <span>Collected: {plan.total_claimed_dogs.toLocaleString()} DOGS</span>
-                      <span>
-                        Max: {(plan.daily_dogs * plan.max_claims).toLocaleString()} DOGS
+                      <span className="px-2.5 py-1 rounded-full bg-surface-soft border border-border font-mono text-[10px] text-ink-soft tabular-nums shrink-0">
+                        {formatExpiry(expirySec)}
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleClaimPlan(plan.id)}
-                      disabled={!canClaimNow || claimingPlanId === plan.id}
-                      className={`w-full py-3.5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
-                        canClaimNow && claimingPlanId !== plan.id
-                          ? 'bg-success text-white hover:opacity-95 active:scale-[0.99] shadow-sm'
-                          : 'bg-surface-soft border border-border text-ink-soft cursor-not-allowed'
-                      }`}
-                    >
-                      {claimingPlanId === plan.id ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" />
-                          Crediting {plan.daily_dogs.toLocaleString()} DOGS...
-                        </>
-                      ) : canClaimNow ? (
-                        <>
-                          <Sparkles size={16} />
-                          Claim +{plan.daily_dogs.toLocaleString()} DOGS to Balance
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                          <Clock size={15} />
-                          Next Claim in {formatHms(nextClaimSec)}
-                        </span>
-                      )}
-                    </button>
-                  </div>
+                    <div>
+                      <div className="flex justify-between text-[11px] font-mono text-ink-faint mb-1.5">
+                        <span>+{plan.daily_dogs.toLocaleString()} DOGS / day</span>
+                        <span>{plan.total_claimed_dogs.toLocaleString()} DOGS claimed</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-surface-soft overflow-hidden border border-border">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {canClaimNow ? (
+                      <Button
+                        variant="emerald"
+                        className="w-full py-3"
+                        onClick={() => handleClaimPlan(plan.id)}
+                        disabled={claimingPlanId === plan.id}
+                      >
+                        {claimingPlanId === plan.id ? (
+                          <>
+                            <Loader2 size={15} className="animate-spin" /> Claiming...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 size={15} /> Claim +{plan.daily_dogs.toLocaleString()} DOGS Today
+                          </>
+                        )}
+                      </Button>
+                    ) : (
+                      <div className="w-full py-3 px-4 rounded-2xl bg-surface-soft border border-border flex items-center justify-center gap-2 font-mono text-xs text-ink-soft tabular-nums">
+                        <Clock size={14} className="text-warning" />
+                        <span>Next claim in {formatHms(nextSec)}</span>
+                      </div>
+                    )}
+                  </Card>
                 );
               })}
             </div>
           </div>
         )}
 
-        {/* TWO PLANS SHOWCASE */}
+        {/* AVAILABLE PACKS BOX GRID */}
         <div className="space-y-3">
-          <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider">
-            Available DOGS Plans
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider">
+              Explore DOGS Packs
+            </h2>
+            <span className="font-mono text-[10px] text-ink-faint">Tap any box for details</span>
+          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* PLAN 1: FREE STARTER 500 PLAN */}
-            <div className="bg-surface border border-success/35 rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-soft relative overflow-hidden">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <DogsPlanBadgeIcon variant="free" />
-                    <div>
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-success-soft text-success border border-success/25 mb-1">
-                        FREE · 10 New Valid Referrals
-                      </span>
-                      <h3 className="font-display text-lg font-bold text-ink leading-tight">
-                        Starter 500 Plan
-                      </h3>
-                    </div>
-                  </div>
-                </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
+            {catalog.map((plan) => {
+              const accent = getTierAccent(plan.plan_key);
+              const activeNow = isPlanActive(plan.plan_key);
+              const isFree = plan.payment_type === 'free';
+              const isComingSoon = Boolean(plan.coming_soon || plan.payment_type === 'coming_soon');
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Daily</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-success tabular-nums mt-0.5 block">
-                      500 🦴
-                    </span>
-                  </div>
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Validity</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-ink tabular-nums mt-0.5 block">
-                      3 Days
-                    </span>
-                  </div>
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Total</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-ink tabular-nums mt-0.5 block">
-                      1,500 🦴
-                    </span>
-                  </div>
-                </div>
-
-                {/* Referral Eligibility Bar */}
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-ink-soft font-medium flex items-center gap-1.5">
-                      <Users size={13} className="text-success" />
-                      New Valid Referrals
-                    </span>
-                    <span className="font-mono font-bold text-ink tabular-nums">
-                      {Math.min(activeValidRefs, 10)} / 10
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-surface border border-border overflow-hidden">
-                    <div
-                      className="h-full bg-success rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, (activeValidRefs / 10) * 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-[10.5px] text-ink-faint leading-snug">
-                    Counts referrals who activate (complete 3 tasks / +100 DOGS) after DOGS Plans launch.
-                  </p>
-                </div>
-              </div>
-
-              {freePlanUsed ? (
-                <button
+              return (
+                <motion.button
+                  key={plan.plan_key}
                   type="button"
-                  disabled
-                  className="w-full py-3.5 rounded-2xl bg-surface-soft border border-border text-ink-faint font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setSelectedPlan(plan)}
+                  className={`text-left rounded-3xl bg-gradient-to-b ${accent.glow} bg-surface border ${accent.border} p-3.5 flex flex-col justify-between gap-3 transition-all shadow-sm relative overflow-hidden`}
                 >
-                  <CheckCircle2 size={15} className="text-success" />
-                  Free Plan Activated on Account
-                </button>
-              ) : activeValidRefs >= 10 ? (
-                <Button
-                  variant="emerald"
-                  onClick={handleActivateFree}
-                  disabled={activatingFree}
-                  className="w-full py-3.5 rounded-2xl"
-                >
-                  {activatingFree ? (
-                    <>
-                      <Loader2 size={15} className="animate-spin" /> Activating...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={15} /> Activate Free 500 Plan
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate && navigate('referral')}
-                  className="w-full py-3.5 rounded-2xl"
-                >
-                  <Users size={15} /> Invite {10 - activeValidRefs} More New Friends
-                </Button>
-              )}
-            </div>
-
-            {/* PLAN 2: PAID PRO 1500 PLAN (0.2 GRAM WALLET ONLY) */}
-            <div className="spotlight-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <DogsPlanBadgeIcon variant="pro" />
-                    <div>
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-warning-soft text-warning border border-warning/30 mb-1">
-                        PRO · 0.2 GRAM (TON Wallet)
+                  {/* Top Badge + Image */}
+                  <div className="space-y-2.5 w-full">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase tracking-wider truncate ${accent.pill}`}
+                      >
+                        {plan.tier_tag || plan.badge}
                       </span>
-                      <h3 className="font-display text-lg font-bold text-ink leading-tight">
-                        Pro 1500 Plan
-                      </h3>
+                      {activeNow && (
+                        <span className="w-2 h-2 rounded-full bg-success shrink-0" title="Active" />
+                      )}
+                    </div>
+
+                    <div className="relative w-full aspect-square rounded-2xl overflow-hidden border border-border bg-surface-soft">
+                      <img
+                        src={plan.image || '/plans/hound-boost.jpg'}
+                        alt={plan.name}
+                        className={`w-full h-full object-cover ${isComingSoon ? 'opacity-70 grayscale-[25%]' : ''}`}
+                      />
+                      {isComingSoon && (
+                        <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                          <span className="px-2.5 py-1 rounded-full bg-black/75 border border-white/20 font-mono text-[10px] font-bold text-white flex items-center gap-1">
+                            <Lock size={11} /> SOON
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Daily</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-warning tabular-nums mt-0.5 block">
-                      1,500 🦴
-                    </span>
-                  </div>
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Validity</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-ink tabular-nums mt-0.5 block">
-                      5 Days
-                    </span>
-                  </div>
-                  <div className="bg-surface-soft border border-border rounded-2xl p-3">
-                    <span className="text-[10px] font-mono uppercase text-ink-faint block">Total</span>
-                    <span className="font-mono text-sm sm:text-base font-bold text-ink tabular-nums mt-0.5 block">
-                      7,500 🦴
-                    </span>
-                  </div>
-                </div>
+                  {/* Plan Info Summary */}
+                  <div className="space-y-2 w-full">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-ink leading-tight truncate">
+                        {plan.name}
+                      </h3>
+                      <p className="font-mono text-[11px] font-bold text-warning mt-0.5">
+                        {isComingSoon
+                          ? 'Coming Soon'
+                          : isFree
+                            ? 'FREE · 10 Refs'
+                            : `${plan.price_gram} GRAM`}
+                      </p>
+                    </div>
 
-                <div className="p-3.5 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2.5">
-                  <Wallet size={15} className="text-warning shrink-0 mt-0.5" />
-                  <p className="text-[11px] text-ink-soft leading-relaxed">
-                    <strong className="text-ink">External Wallet Payment Only (0.2 GRAM):</strong> Paid via your TON wallet on-chain. In-game GRAM balance cannot be used.
-                  </p>
-                </div>
-              </div>
+                    {!isComingSoon ? (
+                      <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[10px] font-mono text-ink-soft">
+                        <span className="text-ink font-semibold">
+                          +{Number(plan.daily_dogs || 0).toLocaleString()}/day
+                        </span>
+                        <span className="text-ink-faint">{plan.validity_days}d</span>
+                      </div>
+                    ) : (
+                      <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[10px] font-mono text-ink-faint">
+                        <span>New VIP Tier</span>
+                        <span>TBA</span>
+                      </div>
+                    )}
 
-              <Button
-                variant="primary"
-                onClick={handleOpenPaidCheckout}
-                disabled={creatingInvoice || hasActivePaidPlan}
-                className="w-full py-3.5 rounded-2xl"
-              >
-                {creatingInvoice ? (
-                  <>
-                    <Loader2 size={15} className="animate-spin" /> Preparing Invoice...
-                  </>
-                ) : hasActivePaidPlan ? (
-                  <>
-                    <CheckCircle2 size={15} /> Pro 1500 Plan Active
-                  </>
-                ) : (
-                  <>
-                    <Wallet size={15} /> Activate with 0.2 GRAM (Wallet)
-                  </>
-                )}
-              </Button>
-            </div>
+                    <div className="w-full py-1.5 px-2.5 rounded-xl bg-surface-soft border border-border flex items-center justify-between text-[10px] font-semibold text-ink-soft">
+                      <span className="flex items-center gap-1">
+                        <Info size={11} /> Know More
+                      </span>
+                      <ChevronRight size={12} />
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
 
@@ -734,11 +751,18 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   key={p.id}
                   className="px-3.5 py-2.5 rounded-xl bg-surface-soft border border-border flex items-center justify-between gap-2 text-xs"
                 >
-                  <div>
-                    <span className="font-semibold text-ink block">{p.plan_name}</span>
-                    <span className="font-mono text-[10px] text-ink-faint tabular-nums">
-                      Claimed {p.claims_made}/{p.max_claims} · +{p.total_claimed_dogs.toLocaleString()} DOGS
-                    </span>
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={p.image || '/plans/hound-boost.jpg'}
+                      alt={p.plan_name}
+                      className="w-8 h-8 rounded-lg object-cover border border-border shrink-0"
+                    />
+                    <div>
+                      <span className="font-semibold text-ink block">{p.plan_name}</span>
+                      <span className="font-mono text-[10px] text-ink-faint tabular-nums">
+                        Claimed {p.claims_made}/{p.max_claims} · +{p.total_claimed_dogs.toLocaleString()} DOGS
+                      </span>
+                    </div>
                   </div>
                   <span
                     className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
@@ -756,7 +780,203 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         )}
       </div>
 
-      {/* EXTERNAL TON WALLET CHECKOUT MODAL FOR PRO 1500 PLAN */}
+      {/* PLAN DETAIL MODAL ("KNOW MORE") */}
+      {createPortal(
+        <AnimatePresence>
+          {selectedPlan && (
+            <div
+              className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+              onClick={() => setSelectedPlan(null)}
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 24, scale: 0.97 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full sm:max-w-md bg-surface border border-border rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={selectedPlan.image || '/plans/hound-boost.jpg'}
+                      alt={selectedPlan.name}
+                      className="w-16 h-16 rounded-2xl object-cover border border-border shadow-md shrink-0"
+                    />
+                    <div>
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase tracking-wider mb-1 ${
+                          getTierAccent(selectedPlan.plan_key).pill
+                        }`}
+                      >
+                        {selectedPlan.tier_tag || selectedPlan.badge}
+                      </span>
+                      <h2 className="font-display text-xl font-bold text-ink leading-tight">
+                        {selectedPlan.name}
+                      </h2>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan(null)}
+                    className="p-2 rounded-xl text-ink-faint hover:text-ink hover:bg-surface-soft"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <p className="text-xs text-ink-soft leading-relaxed">
+                  {selectedPlan.description || selectedPlan.subtitle}
+                </p>
+
+                {!selectedPlan.coming_soon && selectedPlan.payment_type !== 'coming_soon' ? (
+                  <div className="grid grid-cols-2 gap-2.5 text-center">
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[10px] font-mono text-ink-faint uppercase block">
+                        Investment
+                      </span>
+                      <span className="font-display text-sm font-bold text-warning">
+                        {selectedPlan.payment_type === 'free'
+                          ? `${selectedPlan.required_valid_referrals || 10} Valid Refs`
+                          : `${selectedPlan.price_gram} GRAM`}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[10px] font-mono text-ink-faint uppercase block">
+                        Daily DOGS
+                      </span>
+                      <span className="font-display text-sm font-bold text-success">
+                        +{Number(selectedPlan.daily_dogs || 0).toLocaleString()} DOGS
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[10px] font-mono text-ink-faint uppercase block">
+                        Validity
+                      </span>
+                      <span className="font-display text-sm font-bold text-ink">
+                        {selectedPlan.validity_days} Days
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border">
+                      <span className="text-[10px] font-mono text-ink-faint uppercase block">
+                        Total Return
+                      </span>
+                      <span className="font-display text-sm font-bold text-ink">
+                        {Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-surface-soft border border-border text-center space-y-1">
+                    <Lock size={20} className="mx-auto text-ink-faint" />
+                    <p className="text-xs font-semibold text-ink">Launching Soon</p>
+                    <p className="text-[11px] text-ink-faint">
+                      Stay tuned in our official channel for the Apex Pack release date &amp; rewards.
+                    </p>
+                  </div>
+                )}
+
+                {/* Action Section */}
+                {selectedPlan.payment_type === 'free' && (
+                  <div className="space-y-3 pt-1">
+                    <div className="p-3 rounded-2xl bg-surface-soft border border-border space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-ink-soft flex items-center gap-1.5 font-medium">
+                          <Users size={13} className="text-success" /> New Valid Referrals
+                        </span>
+                        <span className="font-mono font-bold text-ink tabular-nums">
+                          {Math.min(activeValidRefs, 10)} / 10
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-surface overflow-hidden border border-border">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                          style={{ width: `${Math.min(100, (activeValidRefs / 10) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Button
+                        variant="secondary"
+                        className="flex-1 py-3"
+                        onClick={() => {
+                          setSelectedPlan(null);
+                          navigate?.('referral');
+                        }}
+                      >
+                        <Users size={14} /> Invite Friends
+                      </Button>
+                      <Button
+                        variant={freePlanUsed ? 'secondary' : 'emerald'}
+                        className="flex-1 py-3"
+                        onClick={handleActivateFree}
+                        disabled={freePlanUsed || activatingFree || activeValidRefs < 10}
+                      >
+                        {activatingFree ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" /> Activating...
+                          </>
+                        ) : freePlanUsed ? (
+                          <>
+                            <CheckCircle2 size={14} /> Already Claimed
+                          </>
+                        ) : activeValidRefs < 10 ? (
+                          <>
+                            <Lock size={14} /> Need {10 - activeValidRefs} More
+                          </>
+                        ) : (
+                          'Activate Free Pack'
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedPlan.payment_type === 'wallet_gram' && (
+                  <div className="space-y-3 pt-1">
+                    <div className="p-3 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2 text-[11px] text-ink-soft">
+                      <AlertCircle size={14} className="text-warning shrink-0 mt-0.5" />
+                      <span>
+                        External TON wallet payment only (<strong className="text-ink">{selectedPlan.price_gram} GRAM</strong>). In-game GRAM balance cannot be used. Daily claims credit to your DOGS balance.
+                      </span>
+                    </div>
+
+                    <Button
+                      variant={isPlanActive(selectedPlan.plan_key) ? 'secondary' : 'primary'}
+                      className="w-full py-3.5"
+                      onClick={() => handleOpenPaidCheckout(selectedPlan)}
+                      disabled={isPlanActive(selectedPlan.plan_key) || creatingInvoice}
+                    >
+                      {creatingInvoice ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" /> Preparing Checkout...
+                        </>
+                      ) : isPlanActive(selectedPlan.plan_key) ? (
+                        <>
+                          <CheckCircle2 size={15} /> Pack Currently Active
+                        </>
+                      ) : (
+                        <>
+                          <Wallet size={15} /> Buy {selectedPlan.name} · {selectedPlan.price_gram} GRAM
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {Boolean(selectedPlan.coming_soon || selectedPlan.payment_type === 'coming_soon') && (
+                  <Button variant="secondary" className="w-full py-3" disabled>
+                    <Lock size={14} /> Coming Soon
+                  </Button>
+                )}
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* EXTERNAL TON WALLET CHECKOUT MODAL */}
       {createPortal(
         <AnimatePresence>
           {paymentModalOpen && invoice && (
@@ -773,13 +993,24 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <DogsPlanBadgeIcon variant="pro" />
+                    <img
+                      src={
+                        checkoutPlan?.image ||
+                        catalog.find((c) => c.plan_key === invoice.plan_key)?.image ||
+                        '/plans/hound-boost.jpg'
+                      }
+                      alt={checkoutPlan?.name || 'DOGS Pack'}
+                      className="w-12 h-12 rounded-2xl object-cover border border-border shrink-0"
+                    />
                     <div>
                       <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-warning">
                         External Wallet Only
                       </span>
                       <h2 className="font-display text-lg font-bold text-ink">
-                        Pro 1500 Plan · 0.2 GRAM
+                        {checkoutPlan?.name ||
+                          catalog.find((c) => c.plan_key === invoice.plan_key)?.name ||
+                          'DOGS Pack'}{' '}
+                        · {invoice.price_gram} GRAM
                       </h2>
                     </div>
                   </div>
@@ -795,13 +1026,14 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 <div className="p-3.5 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2 text-xs text-ink-soft">
                   <AlertCircle size={15} className="text-warning shrink-0 mt-0.5" />
                   <span>
-                    Send <strong className="text-ink">0.2 GRAM / TON</strong> from your external TON wallet with the exact Memo below. In-game balance is not accepted.
+                    Send <strong className="text-ink">{invoice.price_gram} GRAM / TON</strong> from your external TON wallet with the exact Memo below. In-game balance is not accepted.
                   </span>
                 </div>
 
                 <div className="space-y-2.5">
                   <Button variant="primary" className="w-full py-3" onClick={handlePayWithWallet}>
-                    <Wallet size={15} /> Pay 0.2 GRAM via Wallet (Auto-Memo) <ExternalLink size={13} />
+                    <Wallet size={15} /> Pay {invoice.price_gram} GRAM via Wallet (Auto-Memo){' '}
+                    <ExternalLink size={13} />
                   </Button>
 
                   {connectedAddress && (
@@ -875,7 +1107,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     </>
                   ) : (
                     <>
-                      <ShieldCheck size={15} /> Verify Payment &amp; Activate Pro Plan
+                      <ShieldCheck size={15} /> Verify Payment &amp; Activate Pack
                     </>
                   )}
                 </Button>

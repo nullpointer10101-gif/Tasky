@@ -1,6 +1,6 @@
 const { Address } = require('@ton/ton');
 
-const ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQDAqNQO65I06uJT4oxnfQPAQoE3qnMYYSeXtat_fF-JioNR';
+const ADMIN_WALLET = process.env.ADMIN_WALLET || 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6';
 const MIN_DEPOSIT_GRAM = 0.005;
 
 /**
