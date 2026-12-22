@@ -504,89 +504,202 @@ function BoneCatchGame({ targetScore = 8, onWin, onExit, muted, t }) {
   );
 }
 
-/* ── GAME 2: MEMORY MATCH (3D CARD FLIP + PEEK + STREAK + STARS) ── */
-function MemoryMatchGame({ onWin, onExit, muted, t }) {
-  const DURATION = 45;
-  const [deck] = useState(() =>
-    shuffleArray([...MEMORY_CARDS, ...MEMORY_CARDS]).map((card, idx) => ({
-      ...card,
-      uid: idx,
-    }))
-  );
-  const [phase, setPhase] = useState('peek'); // peek | playing | ended
-  const [matchedIds, setMatchedIds] = useState([]);
-  const [flipped, setFlipped] = useState([]);
-  const [moves, setMoves] = useState(0);
-  const [streak, setStreak] = useState(0);
+/* ── GAME 2: WHACK-A-DOG (3x3 ARCADE BONK BLITZ + COMBOS + HEARTS + FREEZE) ── */
+function WhackDogGame({ targetScore = 10, onWin, onExit, muted, t }) {
+  const DURATION = 20;
+  const HOLE_COUNT = 9;
+
+  const [phase, setPhase] = useState('countdown'); // countdown | playing | ended
+  const [countdown, setCountdown] = useState(3);
   const [timeLeft, setTimeLeft] = useState(DURATION);
-  const [locked, setLocked] = useState(false);
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [frozenUntil, setFrozenUntil] = useState(0);
+  const [shake, setShake] = useState(false);
+  const [flashRed, setFlashRed] = useState(false);
+  const [holes, setHoles] = useState(() => Array(HOLE_COUNT).fill(null));
+  const [whackFx, setWhackFx] = useState({});
+
+  const scoreRef = useRef(0);
+  const comboRef = useRef(0);
+  const livesRef = useRef(3);
+  const frozenRef = useRef(0);
+  const idRef = useRef(0);
 
   const play = (fn) => {
     if (!muted) sfxEngine[fn]?.();
   };
 
-  // Initial 1.4s memorize peek!
+  // 3-2-1-GO countdown
   useEffect(() => {
-    if (phase !== 'peek') return;
-    const id = setTimeout(() => setPhase('playing'), 1400);
+    if (phase !== 'countdown') return;
+    if (countdown > 0) play('tick');
+    const id = setTimeout(() => {
+      if (countdown <= 1) setPhase('playing');
+      else setCountdown((c) => c - 1);
+    }, 620);
     return () => clearTimeout(id);
-  }, [phase]);
+  }, [phase, countdown]);
 
-  const won = matchedIds.length === MEMORY_CARDS.length;
-  const lost = !won && timeLeft <= 0;
-
-  useEffect(() => {
-    if (won || lost) {
-      setPhase('ended');
-      if (won) {
-        play('win');
-        triggerConfetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
-      }
-    }
-  }, [won, lost]);
-
+  // Timer
   useEffect(() => {
     if (phase !== 'playing') return;
     const iv = setInterval(() => {
-      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          setPhase('ended');
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(iv);
   }, [phase]);
 
-  const handleFlip = (idx) => {
-    if (phase !== 'playing' || locked || matchedIds.includes(deck[idx].id) || flipped.includes(idx)) return;
-    play('flip');
-    try {
-      window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
-    } catch (_) {}
+  // Pop-up spawner
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    let alive = true;
 
-    const next = [...flipped, idx];
-    setFlipped(next);
+    const spawn = () => {
+      if (!alive) return;
+      const isFrozen = performance.now() < frozenRef.current;
+      const holeIdx = Math.floor(Math.random() * HOLE_COUNT);
+      const r = Math.random();
+      let type = 'pup';
+      if (r < 0.22) type = 'bomb';
+      else if (r < 0.30) type = 'freeze';
+      else if (r < 0.50) type = 'king';
 
-    if (next.length === 2) {
-      setMoves((m) => m + 1);
-      setLocked(true);
-      const [a, b] = next;
-      if (deck[a].id === deck[b].id) {
-        setTimeout(() => {
-          play('match');
-          setMatchedIds((prev) => [...prev, deck[a].id]);
-          setStreak((s) => s + 1);
-          setFlipped([]);
-          setLocked(false);
-        }, 300);
-      } else {
-        setTimeout(() => {
-          play('miss');
-          setStreak(0);
-          setFlipped([]);
-          setLocked(false);
-        }, 620);
-      }
+      const uid = ++idRef.current;
+      const stayMs = isFrozen ? 1500 : type === 'king' ? 880 : 1050;
+      const emoji =
+        type === 'bomb' ? '💣' : type === 'freeze' ? '❄️' : type === 'king' ? '👑' : '🐶';
+
+      setHoles((prev) => {
+        if (prev[holeIdx]) return prev;
+        const copy = [...prev];
+        copy[holeIdx] = { uid, type, emoji };
+        return copy;
+      });
+
+      setTimeout(() => {
+        if (!alive) return;
+        setHoles((prev) => {
+          if (prev[holeIdx]?.uid !== uid) return prev;
+          const copy = [...prev];
+          copy[holeIdx] = null;
+          return copy;
+        });
+      }, stayMs);
+
+      const nextDelay = isFrozen ? 720 : Math.max(360, 620 - scoreRef.current * 10);
+      timerId = setTimeout(spawn, nextDelay);
+    };
+
+    let timerId = setTimeout(spawn, 220);
+    return () => {
+      alive = false;
+      clearTimeout(timerId);
+    };
+  }, [phase]);
+
+  // Victory sound once ended
+  useEffect(() => {
+    if (phase === 'ended' && scoreRef.current >= targetScore) {
+      play('win');
+      triggerConfetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
     }
+  }, [phase, targetScore]);
+
+  const showHoleFx = (idx, text, color) => {
+    const fxId = ++idRef.current;
+    setWhackFx((prev) => ({ ...prev, [idx]: { id: fxId, text, color } }));
+    setTimeout(() => {
+      setWhackFx((prev) => {
+        if (prev[idx]?.id !== fxId) return prev;
+        const copy = { ...prev };
+        delete copy[idx];
+        return copy;
+      });
+    }, 520);
   };
 
-  const stars = moves <= 9 ? 3 : moves <= 13 ? 2 : 1;
+  const handleBonk = (e, idx) => {
+    e.preventDefault();
+    if (phase !== 'playing') return;
+    const target = holes[idx];
+    if (!target) return;
+
+    // Immediately clear hole so same target cannot be double-tapped
+    setHoles((prev) => {
+      const copy = [...prev];
+      copy[idx] = null;
+      return copy;
+    });
+
+    if (target.type === 'bomb') {
+      play('bomb');
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');
+      } catch (_) {}
+      comboRef.current = 0;
+      setCombo(0);
+      livesRef.current = Math.max(0, livesRef.current - 1);
+      setLives(livesRef.current);
+      setShake(true);
+      setFlashRed(true);
+      setTimeout(() => setShake(false), 320);
+      setTimeout(() => setFlashRed(false), 260);
+      showHoleFx(idx, 'BOOM!', 'text-rose-500');
+      if (livesRef.current <= 0) setPhase('ended');
+      return;
+    }
+
+    if (target.type === 'freeze') {
+      play('freeze');
+      try {
+        window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('medium');
+      } catch (_) {}
+      const until = performance.now() + 3200;
+      frozenRef.current = until;
+      setFrozenUntil(until);
+      showHoleFx(idx, 'SLOW ❄️', 'text-cyan-500');
+      return;
+    }
+
+    const nextCombo = comboRef.current + 1;
+    comboRef.current = nextCombo;
+    setCombo(nextCombo);
+    setBestCombo((b) => Math.max(b, nextCombo));
+
+    const mult = nextCombo >= 3 ? 2 : 1;
+    const basePts = target.type === 'king' ? 2 : 1;
+    const gained = basePts * mult;
+    scoreRef.current += gained;
+    setScore(scoreRef.current);
+
+    if (nextCombo >= 3) {
+      play('combo');
+      showHoleFx(idx, `+${gained} 🔥`, 'text-amber-500');
+    } else if (target.type === 'king') {
+      play('coin');
+      showHoleFx(idx, `+${gained} 👑`, 'text-amber-500');
+    } else {
+      play('catch');
+      showHoleFx(idx, `+${gained}`, 'text-emerald-500');
+    }
+    try {
+      window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('light');
+    } catch (_) {}
+  };
+
+  const isFrozenNow = phase === 'playing' && performance.now() < frozenUntil;
+  const isFever = phase === 'playing' && combo >= 3;
+  const won = score >= targetScore;
+  const stars = score >= targetScore * 2.2 ? 3 : score >= targetScore * 1.4 ? 2 : 1;
 
   return (
     <div className="space-y-3.5">
@@ -599,128 +712,176 @@ function MemoryMatchGame({ onWin, onExit, muted, t }) {
         >
           <ArrowLeft size={14} /> {t('games.back')}
         </button>
+
+        <div className="flex items-center gap-1.5">
+          {[0, 1, 2].map((idx) => (
+            <Heart
+              key={idx}
+              size={17}
+              className={`transition-all ${
+                idx < lives ? 'text-rose-500 fill-rose-500 scale-100' : 'text-ink-faint/30 scale-75'
+              }`}
+            />
+          ))}
+        </div>
+
         <div className="flex items-center gap-2 font-mono text-xs font-bold">
-          <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-border text-ink-soft shadow-sm">
-            Moves: <strong className="text-ink">{moves}</strong>
+          <span className={`px-3 py-1.5 rounded-xl border shadow-sm ${won ? 'bg-success-soft text-success border-success/40' : 'bg-warning-soft text-warning border-warning/35'}`}>
+            🐶 {score}/{targetScore}
           </span>
-          <span className="px-3 py-1.5 rounded-xl bg-brand-soft text-brand-ink border border-brand/30 shadow-sm">
-            {matchedIds.length}/{MEMORY_CARDS.length}
-          </span>
-          <span className={`px-2.5 py-1.5 rounded-xl border shadow-sm ${timeLeft <= 10 && phase === 'playing' ? 'bg-danger-soft text-danger border-danger/40 animate-pulse' : 'bg-surface text-ink border-border'}`}>
+          <span className={`px-2.5 py-1.5 rounded-xl border shadow-sm ${timeLeft <= 5 && phase === 'playing' ? 'bg-danger-soft text-danger border-danger/40 animate-pulse' : 'bg-surface text-ink border-border'}`}>
             {timeLeft}s
           </span>
         </div>
       </div>
 
-      {/* Timer Bar + Peek/Streak Indicator */}
+      {/* Progress + Combo */}
       <div className="space-y-1.5">
         <div className="h-2 rounded-full bg-surface-soft border border-border overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${timeLeft <= 10 ? 'bg-rose-500' : 'bg-gradient-to-r from-brand to-purple-500'}`}
-            style={{ width: `${(timeLeft / DURATION) * 100}%` }}
+          <motion.div
+            className={`h-full rounded-full ${won ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-emerald-400 to-amber-400'}`}
+            animate={{ width: `${Math.min(100, (score / targetScore) * 100)}%` }}
+            transition={{ duration: 0.18 }}
           />
         </div>
-        <div className="flex justify-between text-[10.5px] font-mono text-ink-soft">
-          <span>
-            {phase === 'peek' ? (
-              <strong className="text-brand-ink animate-pulse">👀 Memorize the pairs!</strong>
-            ) : streak >= 2 ? (
-              <strong className="text-amber-600 dark:text-amber-400">🔥 {streak} Match Streak!</strong>
+        <div className="flex items-center justify-between text-[10.5px] font-mono">
+          <span className="text-ink-soft">
+            {isFrozenNow ? (
+              <span className="text-cyan-600 dark:text-cyan-300 font-bold flex items-center gap-1">
+                <Snowflake size={12} /> SLOW MOTION ACTIVE
+              </span>
+            ) : isFever ? (
+              <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1 animate-pulse">
+                <Flame size={12} /> {combo}x COMBO · DOUBLE POINTS!
+              </span>
             ) : (
-              'Flip 2 matching cards'
+              <span>{t('games.whackHint')}</span>
             )}
           </span>
-          <span>Target: 6 Pairs</span>
+          {won && <span className="text-success font-bold">TARGET HIT ✓</span>}
         </div>
       </div>
 
-      {phase === 'ended' ? (
-        <Card padding="p-6" className="text-center space-y-4 rounded-3xl shadow-lg">
-          <div className="flex items-center justify-center gap-1.5">
-            {won ? (
-              [1, 2, 3].map((s) => (
-                <Star
-                  key={s}
-                  size={30}
-                  className={s <= stars ? 'text-amber-400 fill-amber-400 drop-shadow' : 'text-ink-faint/30'}
-                />
-              ))
-            ) : (
-              <div className="w-16 h-16 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-3xl">
-                ⏰
-              </div>
-            )}
-          </div>
-          <div>
-            <h3 className="font-display text-2xl font-extrabold text-ink">
-              {won ? t('games.youWon') : t('games.timeUp')}
-            </h3>
-            <p className="text-xs text-ink-soft mt-1 font-mono">
-              {t('games.pairsMatched', { count: matchedIds.length, total: MEMORY_CARDS.length })} · {moves} Moves
+      {/* 3x3 Meadow Arena */}
+      <motion.div
+        animate={shake ? { x: [-8, 8, -6, 6, -2, 2, 0] } : { x: 0 }}
+        transition={{ duration: 0.3 }}
+        className={`relative rounded-[28px] p-4 border-2 shadow-lg overflow-hidden select-none touch-none transition-colors ${
+          flashRed
+            ? 'border-rose-500 bg-rose-500/15'
+            : isFrozenNow
+            ? 'border-cyan-400 bg-gradient-to-b from-cyan-100/80 to-sky-200/70 dark:from-cyan-950 dark:to-slate-900'
+            : isFever
+            ? 'border-amber-400 bg-gradient-to-b from-amber-100/80 to-emerald-100/80 dark:from-amber-950/60 dark:to-slate-900 shadow-[0_0_28px_rgba(245,158,11,0.35)]'
+            : 'border-emerald-400/60 bg-gradient-to-b from-emerald-100/85 via-lime-50/80 to-emerald-200/70 dark:from-emerald-950/70 dark:via-slate-900 dark:to-slate-950'
+        }`}
+      >
+        <div className="grid grid-cols-3 gap-3 relative z-10">
+          {holes.map((hole, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onPointerDown={(e) => handleBonk(e, idx)}
+              className="relative aspect-square rounded-2xl bg-gradient-to-b from-amber-900/20 to-amber-950/45 dark:from-slate-800 dark:to-black/70 border-2 border-emerald-700/20 dark:border-slate-700 shadow-inner flex items-end justify-center pb-2 overflow-hidden active:scale-95 transition-transform"
+            >
+              {/* Burrow rim */}
+              <div className="absolute bottom-1.5 w-4/5 h-4 rounded-full bg-black/35 blur-[1px]" />
+
+              <AnimatePresence>
+                {hole && (
+                  <motion.div
+                    key={hole.uid}
+                    initial={{ y: 55, scale: 0.5, opacity: 0 }}
+                    animate={{ y: -8, scale: 1, opacity: 1 }}
+                    exit={{ y: 55, scale: 0.5, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 22 }}
+                    className={`relative z-10 w-16 h-16 rounded-2xl flex items-center justify-center text-4xl shadow-xl border-2 ${
+                      hole.type === 'bomb'
+                        ? 'bg-gradient-to-br from-rose-500/35 to-red-600/25 border-rose-500/70'
+                        : hole.type === 'freeze'
+                        ? 'bg-gradient-to-br from-cyan-400/40 to-sky-400/25 border-cyan-400'
+                        : hole.type === 'king'
+                        ? 'bg-gradient-to-br from-amber-300/60 to-yellow-400/35 border-amber-400'
+                        : 'bg-white/95 dark:bg-slate-800 border-white'
+                    }`}
+                  >
+                    {hole.emoji}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {whackFx[idx] && (
+                <motion.span
+                  key={whackFx[idx].id}
+                  initial={{ opacity: 1, y: 0, scale: 0.85 }}
+                  animate={{ opacity: 0, y: -42, scale: 1.25 }}
+                  transition={{ duration: 0.5 }}
+                  className={`absolute top-2 font-display text-sm font-extrabold pointer-events-none drop-shadow z-20 ${whackFx[idx].color}`}
+                >
+                  {whackFx[idx].text}
+                </motion.span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {phase === 'countdown' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/20 backdrop-blur-[2px] z-20">
+            <motion.div
+              key={countdown}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1.15, opacity: 1 }}
+              className="w-24 h-24 rounded-full bg-surface border-4 border-success shadow-2xl flex items-center justify-center font-display text-5xl font-extrabold text-success"
+            >
+              {countdown}
+            </motion.div>
+            <p className="mt-4 font-display text-sm font-bold text-ink bg-surface/90 px-4 py-1 rounded-full shadow">
+              Get Ready!
             </p>
           </div>
-          {won ? (
-            <Button
-              variant="emerald"
-              className="w-full max-w-xs mx-auto py-3.5 text-sm shadow-lg"
-              onClick={() => onWin(MEMORY_CARDS.length)}
-            >
-              <Sparkles size={16} /> {t('games.claim10DogsAd')}
-            </Button>
-          ) : (
-            <Button variant="primary" className="w-full max-w-xs mx-auto py-3" onClick={onExit}>
-              {t('games.playAgain')}
-            </Button>
-          )}
-        </Card>
-      ) : (
-        <div className="grid grid-cols-3 gap-3" style={{ perspective: '900px' }}>
-          {deck.map((card, idx) => {
-            const isMatched = matchedIds.includes(card.id);
-            const isRevealed = phase === 'peek' || isMatched || flipped.includes(idx);
-            return (
-              <div
-                key={card.uid}
-                onClick={() => handleFlip(idx)}
-                className="aspect-square cursor-pointer select-none"
-                style={{ perspective: '700px' }}
-              >
-                <div
-                  className="relative w-full h-full transition-transform duration-300"
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    transform: isRevealed ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                  }}
-                >
-                  {/* Card Back (Branded glossy Tasky card) */}
-                  <div
-                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-600 via-brand to-cyan-500 border-2 border-white/50 shadow-md flex flex-col items-center justify-center text-white"
-                    style={{ backfaceVisibility: 'hidden' }}
-                  >
-                    <span className="text-2xl opacity-95 drop-shadow">🐾</span>
-                    <span className="font-mono text-[9px] font-bold tracking-widest uppercase mt-1 opacity-80">
-                      TASKY
-                    </span>
-                  </div>
+        )}
 
-                  {/* Card Front */}
-                  <div
-                    className={`absolute inset-0 rounded-2xl border-2 bg-gradient-to-br ${card.bg} bg-surface shadow-md flex items-center justify-center text-4xl ${
-                      isMatched ? 'ring-2 ring-success/70 scale-[0.96]' : ''
-                    }`}
-                    style={{
-                      backfaceVisibility: 'hidden',
-                      transform: 'rotateY(180deg)',
-                    }}
-                  >
-                    <span className="drop-shadow-sm">{card.emoji}</span>
-                  </div>
+        {phase === 'ended' && (
+          <div className="absolute inset-0 bg-surface/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4 z-20">
+            <div className="flex items-center gap-1.5">
+              {won ? (
+                [1, 2, 3].map((s) => (
+                  <Star
+                    key={s}
+                    size={28}
+                    className={s <= stars ? 'text-amber-400 fill-amber-400 drop-shadow' : 'text-ink-faint/30'}
+                  />
+                ))
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-3xl">
+                  😅
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              )}
+            </div>
+            <div>
+              <h3 className="font-display text-2xl font-extrabold text-ink">
+                {won ? t('games.youWon') : lives <= 0 ? 'Out of Lives!' : t('games.tryAgainTitle')}
+              </h3>
+              <p className="text-xs text-ink-soft mt-1 font-mono">
+                {t('games.scoreSummary', { score, target: targetScore })} · Best Combo: {bestCombo}x
+              </p>
+            </div>
+            {won ? (
+              <Button
+                variant="emerald"
+                className="w-full max-w-xs py-3.5 text-sm shadow-lg"
+                onClick={() => onWin(scoreRef.current)}
+              >
+                <Sparkles size={16} /> {t('games.claim10DogsAd')}
+              </Button>
+            ) : (
+              <Button variant="primary" className="w-full max-w-xs py-3" onClick={onExit}>
+                {t('games.playAgain')}
+              </Button>
+            )}
+          </div>
+        )}
+      </motion.div>
     </div>
   );
 }
@@ -738,6 +899,7 @@ export default function Games({ user, refreshUser }) {
   const [claiming, setClaiming] = useState(false);
   const [muted, setMuted] = useState(false);
   const [, setTick] = useState(0);
+  const claimLockRef = useRef(false);
 
   const loadOverview = useCallback(
     async (silent = false) => {
@@ -786,17 +948,17 @@ export default function Games({ user, refreshUser }) {
   };
 
   const handleWinAndClaim = async (score) => {
-    if (!activeGame || claiming) return;
+    if (!activeGame || claiming || claimLockRef.current) return;
+    claimLockRef.current = true;
     setClaiming(true);
     try {
       const adResult = await showRewardedAd('main');
-      if (!adResult?.success) {
+      if (!adResult || adResult.success !== true) {
         showToast(adResult?.error || t('games.adRequired'), 'error');
-        setClaiming(false);
         return;
       }
 
-      const { data, error } = await claimGameReward(telegramId, activeGame.token, score);
+      const { data, error } = await claimGameReward(telegramId, activeGame.token, score, true);
       if (error || !data?.success) {
         showToast(error || data?.error || 'Could not claim reward.', 'error');
         return;
@@ -811,6 +973,7 @@ export default function Games({ user, refreshUser }) {
       showToast('Network error claiming reward.', 'error');
     } finally {
       setClaiming(false);
+      claimLockRef.current = false;
     }
   };
 
@@ -831,7 +994,7 @@ export default function Games({ user, refreshUser }) {
     };
 
   const boneGame = findGame('bone_catch');
-  const memoryGame = findGame('memory_match');
+  const whackGame = findGame('whack_dog');
 
   const renderPips = (wins) => (
     <div className="flex items-center gap-1">
@@ -938,9 +1101,10 @@ export default function Games({ user, refreshUser }) {
               t={t}
             />
           </motion.div>
-        ) : activeGame?.key === 'memory_match' ? (
-          <motion.div key="memory" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-            <MemoryMatchGame
+        ) : activeGame?.key === 'whack_dog' ? (
+          <motion.div key="whack" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <WhackDogGame
+              targetScore={activeGame.targetScore}
               onWin={handleWinAndClaim}
               onExit={() => setActiveGame(null)}
               muted={muted}
@@ -1009,44 +1173,53 @@ export default function Games({ user, refreshUser }) {
               </div>
             </div>
 
-            {/* Game 2 Card: Memory Match */}
-            <div className="rounded-3xl bg-surface border border-brand/40 overflow-hidden shadow-soft flex flex-col justify-between">
-              <div className="relative h-40 w-full bg-gradient-to-br from-purple-200 to-sky-100 overflow-hidden">
-                <img
-                  src="/games/memory-match.jpg"
-                  alt="Memory Match"
-                  className="w-full h-full object-cover"
-                />
+            {/* Game 2 Card: Whack-a-Dog */}
+            <div className="rounded-3xl bg-surface border border-success/40 overflow-hidden shadow-soft flex flex-col justify-between">
+              <div className="relative h-40 w-full bg-gradient-to-b from-sky-200 via-emerald-200 to-lime-300 dark:from-emerald-900 dark:via-emerald-950 dark:to-slate-950 overflow-hidden flex items-end justify-center gap-4 pb-5">
+                <div className="absolute -top-6 -right-6 w-28 h-28 rounded-full bg-amber-300/45 blur-xl pointer-events-none" />
+                <div className="absolute top-4 left-6 w-16 h-5 rounded-full bg-white/60 dark:bg-white/10 blur-[2px] pointer-events-none" />
+                <div className="flex flex-col items-center">
+                  <span className="text-4xl drop-shadow-md -mb-2 z-10">🐶</span>
+                  <div className="w-16 h-5 rounded-full bg-amber-900/55 border-2 border-emerald-700/30 shadow-inner" />
+                </div>
+                <div className="flex flex-col items-center -translate-y-2">
+                  <span className="text-5xl drop-shadow-lg -mb-2 z-10">👑</span>
+                  <div className="w-20 h-6 rounded-full bg-amber-900/60 border-2 border-emerald-700/30 shadow-inner" />
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="text-4xl drop-shadow-md -mb-2 z-10">🪙</span>
+                  <div className="w-16 h-5 rounded-full bg-amber-900/55 border-2 border-emerald-700/30 shadow-inner" />
+                </div>
                 <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white font-mono text-[10px] font-bold">
                   +10 DOGS / win
                 </div>
-                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-brand text-white font-mono text-[10px] font-extrabold">
+                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-success text-white font-mono text-[10px] font-extrabold">
                   30/DAY
                 </div>
               </div>
               <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold text-ink">{t('games.memoryTitle')}</h3>
-                    {renderPips(memoryGame.wins_today)}
+                    <h3 className="font-display text-lg font-bold text-ink">{t('games.whackTitle')}</h3>
+                    {renderPips(whackGame.wins_today)}
                   </div>
-                  <p className="text-xs text-ink-soft mt-1 leading-relaxed">{t('games.memoryDesc')}</p>
+                  <p className="text-xs text-ink-soft mt-1 leading-relaxed">{t('games.whackDesc')}</p>
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-[11px] font-mono text-ink-soft">
                     <span>{t('games.todayCap')}</span>
                     <span className="font-bold text-ink">
-                      {memoryGame.earned_today}/{memoryGame.daily_cap} DOGS
+                      {whackGame.earned_today}/{whackGame.daily_cap} DOGS
                     </span>
                   </div>
-                  {memoryGame.can_play ? (
+                  {whackGame.can_play ? (
                     <Button
                       variant="emerald"
                       className="w-full py-3 font-bold shadow-md"
-                      onClick={() => handleStart('memory_match')}
-                      disabled={startingKey === 'memory_match'}
+                      onClick={() => handleStart('whack_dog')}
+                      disabled={startingKey === 'whack_dog'}
                     >
-                      {startingKey === 'memory_match' ? (
+                      {startingKey === 'whack_dog' ? (
                         <Loader2 size={15} className="animate-spin" />
                       ) : (
                         <>
@@ -1057,7 +1230,7 @@ export default function Games({ user, refreshUser }) {
                   ) : (
                     <div className="w-full py-2.5 px-3 rounded-xl bg-surface-soft border border-border text-center font-mono text-xs text-ink-soft">
                       <CheckCircle2 size={13} className="inline mr-1 text-success" />
-                      {memoryGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(memoryGame.resets_at) }) : t('games.dailyDone')}
+                      {whackGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(whackGame.resets_at) }) : t('games.dailyDone')}
                     </div>
                   )}
                 </div>

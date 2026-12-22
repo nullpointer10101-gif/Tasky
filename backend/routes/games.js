@@ -3,26 +3,31 @@ const crypto = require('crypto');
 const router = express.Router();
 const { pool } = require('../db');
 
+const TOTAL_DAILY_CAP = 60;
+const MIN_CLAIM_COOLDOWN_SEC = 15;
+const MAX_SESSION_AGE_SEC = 600; // 10 minutes
+
 const GAMES_CONFIG = {
   bone_catch: {
     game_key: 'bone_catch',
     name: 'Catch the Bone',
     reward_per_win: 10,
     daily_cap: 30,
-    min_play_seconds: 6,
+    min_play_seconds: 8,
     target_score: 8,
   },
-  memory_match: {
-    game_key: 'memory_match',
-    name: 'Memory Match',
+  whack_dog: {
+    game_key: 'whack_dog',
+    name: 'Whack-a-Dog',
     reward_per_win: 10,
     daily_cap: 30,
-    min_play_seconds: 5,
-    target_score: 6,
+    min_play_seconds: 8,
+    target_score: 10,
   },
 };
 
 const WINDOW_HOURS = 24;
+const inFlightClaims = new Set();
 let _schemaReady = false;
 
 async function ensureSchema() {
@@ -40,8 +45,25 @@ async function ensureSchema() {
       status VARCHAR(16) NOT NULL DEFAULT 'started'
     );
     CREATE INDEX IF NOT EXISTS idx_game_sessions_tid_game ON game_sessions (telegram_id, game_key, claimed_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_game_sessions_tid_claimed ON game_sessions (telegram_id, claimed_at DESC) WHERE status = 'claimed';
   `);
   _schemaReady = true;
+}
+
+async function getGlobalEarnedToday(db, tidStr) {
+  const res = await db.query(
+    `SELECT COALESCE(SUM(reward_dogs), 0)::numeric AS earned,
+            MAX(claimed_at) AS last_claim
+     FROM game_sessions
+     WHERE telegram_id::text = $1
+       AND status = 'claimed'
+       AND claimed_at >= NOW() - INTERVAL '${WINDOW_HOURS} hours'`,
+    [tidStr]
+  );
+  return {
+    earned: parseFloat(res.rows[0]?.earned || 0),
+    lastClaimAt: res.rows[0]?.last_claim || null,
+  };
 }
 
 async function getGameStats(db, tidStr, gameKey) {
@@ -88,22 +110,25 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
     await ensureSchema();
-    const [uRes, boneStats, memoryStats] = await Promise.all([
+    const [uRes, boneStats, whackStats, globalStats] = await Promise.all([
       pool.query('SELECT dogs_balance FROM users WHERE telegram_id::text = $1 LIMIT 1', [tidStr]),
       getGameStats(pool, tidStr, 'bone_catch'),
-      getGameStats(pool, tidStr, 'memory_match'),
+      getGameStats(pool, tidStr, 'whack_dog'),
+      getGlobalEarnedToday(pool, tidStr),
     ]);
 
-    const games = [boneStats, memoryStats];
-    const totalEarned = games.reduce((sum, g) => sum + g.earned_today, 0);
-    const totalCap = games.reduce((sum, g) => sum + g.daily_cap, 0);
+    const globalRemaining = Math.max(0, TOTAL_DAILY_CAP - globalStats.earned);
+    const games = [boneStats, whackStats].map((g) => ({
+      ...g,
+      can_play: g.can_play && globalRemaining >= g.reward_per_win,
+    }));
 
     res.json({
       success: true,
       server_now: new Date().toISOString(),
       dogs_balance: parseFloat(uRes.rows[0]?.dogs_balance || 0),
-      total_earned_today: totalEarned,
-      total_daily_cap: totalCap,
+      total_earned_today: globalStats.earned,
+      total_daily_cap: TOTAL_DAILY_CAP,
       games,
     });
   } catch (err) {
@@ -137,7 +162,17 @@ router.post('/start', async (req, res) => {
     if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
     if (userRes.rows[0].is_banned) return res.status(403).json({ error: 'Account suspended' });
 
-    const stats = await getGameStats(pool, tidStr, game_key);
+    const [stats, globalStats] = await Promise.all([
+      getGameStats(pool, tidStr, game_key),
+      getGlobalEarnedToday(pool, tidStr),
+    ]);
+
+    if (globalStats.earned >= TOTAL_DAILY_CAP) {
+      return res.status(400).json({
+        error: `Daily Arcade limit reached (${TOTAL_DAILY_CAP}/${TOTAL_DAILY_CAP} DOGS). Come back tomorrow!`,
+      });
+    }
+
     if (!stats.can_play) {
       return res.status(400).json({
         error: `Daily limit reached for ${cfg.name} (${cfg.daily_cap}/${cfg.daily_cap} DOGS). Come back later!`,
@@ -167,10 +202,16 @@ router.post('/start', async (req, res) => {
 });
 
 // POST /api/games/claim
+// Strict anti-spam: in-flight mutex + FOR UPDATE lock + ad_completed check +
+// min play time + session expiry + 15s claim cooldown + per-game 30 cap + global 60 cap
 router.post('/claim', async (req, res) => {
-  const { telegram_id, session_token, score } = req.body || {};
+  const { telegram_id, session_token, score, ad_completed } = req.body || {};
   if (!telegram_id || !session_token) {
     return res.status(400).json({ error: 'telegram_id and session_token are required' });
+  }
+
+  if (ad_completed !== true) {
+    return res.status(400).json({ error: 'Please complete the rewarded ad first to claim your DOGS reward.' });
   }
 
   const { requireTelegramWebApp } = require('../utils/telegramAuth');
@@ -178,12 +219,18 @@ router.post('/claim', async (req, res) => {
   if (!tgAuth.ok) return;
 
   const tidStr = String(telegram_id);
+  if (inFlightClaims.has(tidStr)) {
+    return res.status(429).json({ error: 'Claim already processing. Please wait.' });
+  }
+  inFlightClaims.add(tidStr);
+
   const client = await pool.connect();
 
   try {
     await ensureSchema();
     await client.query('BEGIN');
 
+    // Lock user row to strictly serialize concurrent claims
     const userLock = await client.query(
       'SELECT telegram_id, is_banned FROM users WHERE telegram_id::text = $1 FOR UPDATE',
       [tidStr]
@@ -223,7 +270,11 @@ router.post('/claim', async (req, res) => {
     const elapsedSec = (Date.now() - new Date(sess.started_at).getTime()) / 1000;
     if (elapsedSec < cfg.min_play_seconds) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Round completed too quickly. Please play normally.' });
+      return res.status(400).json({ error: 'Round completed too quickly. Please finish the round normally.' });
+    }
+    if (elapsedSec > MAX_SESSION_AGE_SEC) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Game session expired. Please start a new round.' });
     }
 
     const numericScore = Math.max(0, parseInt(score || 0, 10) || 0);
@@ -232,8 +283,28 @@ router.post('/claim', async (req, res) => {
       return res.status(400).json({ error: `Reach score ${cfg.target_score} to claim +${cfg.reward_per_win} DOGS!` });
     }
 
+    // Check BOTH global 60 DOGS/24h cap and 15s cooldown between claims
+    const globalStats = await getGlobalEarnedToday(client, tidStr);
+    if (globalStats.lastClaimAt) {
+      const secsSinceClaim = (Date.now() - new Date(globalStats.lastClaimAt).getTime()) / 1000;
+      if (secsSinceClaim < MIN_CLAIM_COOLDOWN_SEC) {
+        const waitLeft = Math.ceil(MIN_CLAIM_COOLDOWN_SEC - secsSinceClaim);
+        await client.query('ROLLBACK');
+        return res.status(429).json({ error: `Please wait ${waitLeft}s before claiming another game reward.` });
+      }
+    }
+
+    const globalRemaining = Math.max(0, TOTAL_DAILY_CAP - globalStats.earned);
+    if (globalRemaining <= 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Daily Arcade limit reached (${TOTAL_DAILY_CAP}/${TOTAL_DAILY_CAP} DOGS).`,
+      });
+    }
+
+    // Check per-game 30 DOGS/24h cap
     const stats = await getGameStats(client, tidStr, sess.game_key);
-    if (!stats.can_play) {
+    if (!stats.can_play || stats.remaining_today <= 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         error: `Daily limit reached for ${cfg.name} (${cfg.daily_cap}/${cfg.daily_cap} DOGS).`,
@@ -241,7 +312,7 @@ router.post('/claim', async (req, res) => {
       });
     }
 
-    const award = Math.min(cfg.reward_per_win, stats.remaining_today);
+    const award = Math.min(cfg.reward_per_win, stats.remaining_today, globalRemaining);
 
     const updUser = await client.query(
       `UPDATE users
@@ -274,6 +345,7 @@ router.post('/claim', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   } finally {
     client.release();
+    inFlightClaims.delete(tidStr);
   }
 });
 

@@ -381,7 +381,7 @@
     "subtitle": "Mainkan 2 mini-game cepat setiap hari dan dapatkan hingga 60 DOGS (30 per game).",
     "newBadge": "GAME BARU",
     "homeEarnBadge": "60 DOGS/hari",
-    "homeDesc": "Tangkap Tulang (30 DOGS) & Cocok Memori (30 DOGS) tiap hari!",
+    "homeDesc": "Tangkap Tulang (30 DOGS) & Whack-a-Dog (30 DOGS) tiap hari!",
     "playShort": "Main",
     "dailyProgress": "Progres Game Harian",
     "boneTitle": "Tangkap Tulang",
@@ -406,6 +406,9 @@
     "adRequired": "Tonton iklan singkat untuk mengklaim +10 DOGS.",
     "verifyingReward": "Memverifikasi & menambah +10 DOGS...",
     "resetsIn": "Reset dalam {{time}}",
-    "dailyDone": "Batas harian selesai"
+    "dailyDone": "Batas harian selesai",
+    "whackTitle": "Whack-a-Dog",
+    "whackDesc": "Ketuk anak anjing (+1) & mahkota (+2), hindari bom (-❤️)! Capai 10 poin!",
+    "whackHint": "Ketuk 🐶 (+1) & 👑 (+2) · Hindari 💣 (-❤️)"
   }
 }

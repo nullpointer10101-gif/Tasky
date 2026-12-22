@@ -381,7 +381,7 @@
     "subtitle": "Her gün 2 hızlı mini oyun oynayarak 60 DOGS’a kadar kazanın (oyun başı 30).",
     "newBadge": "YENİ OYUNLAR",
     "homeEarnBadge": "Günde 60 DOGS",
-    "homeDesc": "Kemik Yakala (30 DOGS) ve Hafıza Eşleştirme (30 DOGS)!",
+    "homeDesc": "Kemik Yakala (30 DOGS) ve Bonk-Dog (30 DOGS) her gün!",
     "playShort": "Oyna",
     "dailyProgress": "Günlük Oyun İlerlemesi",
     "boneTitle": "Kemik Yakala",
@@ -406,6 +406,9 @@
     "adRequired": "+10 DOGS ödülünü almak için kısa reklamı izleyin.",
     "verifyingReward": "Oyun doğrulanıyor ve +10 DOGS ekleniyor...",
     "resetsIn": "Sıfırlanma: {{time}}",
-    "dailyDone": "Günlük limit tamamlandı"
+    "dailyDone": "Günlük limit tamamlandı",
+    "whackTitle": "Bonk-Dog",
+    "whackDesc": "Çıkan yavrulara (+1) ve taçlara (+2) vur, bombalardan (-❤️) kaç! 10 puana ulaş!",
+    "whackHint": "Vur 🐶 (+1) & 👑 (+2) · Kaç 💣 (-❤️)"
   }
 }

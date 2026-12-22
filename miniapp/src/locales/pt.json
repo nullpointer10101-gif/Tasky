@@ -381,7 +381,7 @@
     "subtitle": "Jogue 2 minijogos rápidos por dia e ganhe até 60 DOGS (30 por jogo).",
     "newBadge": "NOVOS JOGOS",
     "homeEarnBadge": "60 DOGS/dia",
-    "homeDesc": "Pegue o Osso (30 DOGS) e Memória (30 DOGS) todos os dias!",
+    "homeDesc": "Pegue o Osso (30 DOGS) e Whack-a-Dog (30 DOGS) todos os dias!",
     "playShort": "Jogar",
     "dailyProgress": "Progresso Diário dos Jogos",
     "boneTitle": "Pegue o Osso",
@@ -406,6 +406,9 @@
     "adRequired": "Assista ao anúncio curto para receber +10 DOGS.",
     "verifyingReward": "Verificando e creditando +10 DOGS...",
     "resetsIn": "Reinicia em {{time}}",
-    "dailyDone": "Limite diário concluído"
+    "dailyDone": "Limite diário concluído",
+    "whackTitle": "Whack-a-Dog",
+    "whackDesc": "Bata nos filhotes (+1) e coroas (+2), desvie das bombas (-❤️)! Faça 10 pontos!",
+    "whackHint": "Bata 🐶 (+1) e 👑 (+2) · Desvie 💣 (-❤️)"
   }
 }

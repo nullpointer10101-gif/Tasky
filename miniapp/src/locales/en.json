@@ -381,7 +381,7 @@
     "subtitle": "Play 2 fast mini-games daily to earn up to 60 DOGS (30 per game).",
     "newBadge": "NEW GAMES",
     "homeEarnBadge": "60 DOGS/day",
-    "homeDesc": "Catch the Bone (30 DOGS) & Memory Match (30 DOGS) daily!",
+    "homeDesc": "Catch the Bone (30 DOGS) & Whack-a-Dog (30 DOGS) daily!",
     "playShort": "Play",
     "dailyProgress": "Daily Arcade Progress",
     "boneTitle": "Catch the Bone",
@@ -406,6 +406,9 @@
     "adRequired": "Watch the short ad to claim your +10 DOGS reward.",
     "verifyingReward": "Verifying round & crediting +10 DOGS...",
     "resetsIn": "Resets in {{time}}",
-    "dailyDone": "Daily limit complete"
+    "dailyDone": "Daily limit complete",
+    "whackTitle": "Whack-a-Dog",
+    "whackDesc": "Bonk popping pups (+1) and golden crowns (+2), dodge bombs (-❤️)! Hit 10 pts to win!",
+    "whackHint": "Bonk 🐶 (+1) & 👑 (+2) · Dodge 💣 (-❤️)"
   }
 }

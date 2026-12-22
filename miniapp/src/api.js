@@ -555,7 +555,7 @@ export const getGamesOverview = withMock(
     total_daily_cap: 60,
     games: [
       { game_key: 'bone_catch', name: 'Catch the Bone', reward_per_win: 10, daily_cap: 30, target_score: 8, earned_today: 0, remaining_today: 30, wins_today: 0, can_play: true, resets_at: null },
-      { game_key: 'memory_match', name: 'Memory Match', reward_per_win: 10, daily_cap: 30, target_score: 6, earned_today: 0, remaining_today: 30, wins_today: 0, can_play: true, resets_at: null },
+      { game_key: 'whack_dog', name: 'Whack-a-Dog', reward_per_win: 10, daily_cap: 30, target_score: 10, earned_today: 0, remaining_today: 30, wins_today: 0, can_play: true, resets_at: null },
     ],
   },
   (telegram_id) => () => api.get(`/api/games/overview/${telegram_id}?_t=${Date.now()}`)
@@ -568,7 +568,8 @@ export const startGameSession = withMock(
 
 export const claimGameReward = withMock(
   { success: true, awarded_dogs: 10, message: '+10 DOGS added!' },
-  (telegram_id, session_token, score) => () => api.post('/api/games/claim', { telegram_id, session_token, score })
+  (telegram_id, session_token, score, ad_completed = false) => () =>
+    api.post('/api/games/claim', { telegram_id, session_token, score, ad_completed })
 )
 
 

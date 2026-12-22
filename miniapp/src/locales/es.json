@@ -381,7 +381,7 @@
     "subtitle": "Juega 2 minijuegos rápidos al día y gana hasta 60 DOGS (30 por juego).",
     "newBadge": "NUEVOS JUEGOS",
     "homeEarnBadge": "60 DOGS/día",
-    "homeDesc": "¡Atrapa el Hueso (30 DOGS) y Memoria (30 DOGS) cada día!",
+    "homeDesc": "¡Atrapa el Hueso (30 DOGS) y Whack-a-Dog (30 DOGS) cada día!",
     "playShort": "Jugar",
     "dailyProgress": "Progreso Diario de Juegos",
     "boneTitle": "Atrapa el Hueso",
@@ -406,6 +406,9 @@
     "adRequired": "Mira el anuncio corto para reclamar +10 DOGS.",
     "verifyingReward": "Verificando partida y acreditando +10 DOGS...",
     "resetsIn": "Reinicio en {{time}}",
-    "dailyDone": "Límite diario completado"
+    "dailyDone": "Límite diario completado",
+    "whackTitle": "Whack-a-Dog",
+    "whackDesc": "¡Toca cachorros (+1) y coronas (+2), esquiva bombas (-❤️)! Llega a 10 pts.",
+    "whackHint": "Toca 🐶 (+1) y 👑 (+2) · Esquiva 💣 (-❤️)"
   }
 }
