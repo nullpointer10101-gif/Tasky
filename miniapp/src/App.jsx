@@ -296,41 +296,87 @@ export default function App() {
   if (!user) {
     return (
       <ThemeProvider>
-        <div className="h-screen w-full flex flex-col items-center justify-center bg-bg relative overflow-hidden px-6 text-center architectural-grid">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="max-w-xs w-full bg-surface border border-border rounded-3xl p-8 shadow-soft flex flex-col items-center"
-          >
-            <img
-              src="/tasky-logo.jpg"
-              alt="Tasky"
-              className="w-16 h-16 rounded-2xl object-cover shadow-lg mb-5 border border-border"
-            />
+        <div className="h-screen w-full flex flex-col items-center justify-center relative overflow-hidden px-5 text-center bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700">
+          {/* Colorful Glowing Orbs */}
+          <div className="absolute -top-20 -left-16 w-72 h-72 rounded-full bg-cyan-400/35 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -right-16 w-80 h-80 rounded-full bg-amber-400/35 blur-3xl pointer-events-none" />
+          <div className="absolute top-1/3 right-6 w-40 h-40 rounded-full bg-emerald-400/25 blur-2xl pointer-events-none" />
 
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-ink bg-brand-soft px-2.5 py-1 rounded-full mb-3">
-              DOGS &amp; TON Rewards
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.38, ease: 'easeOut' }}
+            className="relative z-10 max-w-sm w-full flex flex-col items-center"
+          >
+            {/* Glowing Hero Puppy / Dog Mascot */}
+            <div className="relative mb-5">
+              <div className="w-28 h-28 rounded-full p-1 bg-gradient-to-tr from-amber-400 via-yellow-200 to-cyan-300 shadow-[0_12px_40px_rgba(251,191,36,0.45)]">
+                <img
+                  src="/plans/pup-starter.jpg"
+                  alt="Tasky DOGS Mascot"
+                  loading="eager"
+                  decoding="async"
+                  className="w-full h-full rounded-full object-cover border-2 border-white/80"
+                />
+              </div>
+              <motion.span
+                animate={{ y: [0, -5, 0] }}
+                transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+                className="absolute -top-1 -right-2 px-2 py-0.5 rounded-full bg-amber-400 text-black font-mono text-[10px] font-extrabold shadow-lg"
+              >
+                +DOGS
+              </motion.span>
+              <motion.span
+                animate={{ y: [0, 5, 0] }}
+                transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
+                className="absolute -bottom-1 -left-3 px-2 py-0.5 rounded-full bg-emerald-400 text-black font-mono text-[10px] font-extrabold shadow-lg"
+              >
+                🎮 PLAY
+              </motion.span>
+            </div>
+
+            <span className="font-mono text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200 bg-white/15 border border-white/25 backdrop-blur-md px-3 py-1 rounded-full mb-2.5">
+              PLAY · EARN · WITHDRAW
             </span>
 
-            <h1 className="font-display text-2xl font-bold text-ink tracking-tight mb-1.5">
+            <h1 className="font-display text-4xl font-black text-white tracking-tight drop-shadow-md">
               TASKY
             </h1>
-            <p className="text-xs text-ink-soft leading-relaxed mb-6">
-              Complete missions, earn DOGS &amp; GRAM, and withdraw directly to TON.
+            <p className="text-sm text-white/90 font-medium leading-relaxed mt-1.5 mb-5 max-w-[280px]">
+              Play fun mini-games, complete missions, and earn real <strong className="text-amber-300">DOGS</strong> &amp; <strong className="text-cyan-200">GRAM</strong> on TON.
             </p>
 
-            <div className="w-full space-y-2">
-              <div className="w-full h-1.5 bg-surface-soft rounded-full overflow-hidden">
+            {/* Colorful 3-Feature Pills */}
+            <div className="grid grid-cols-3 gap-2 w-full mb-6">
+              <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 p-2.5 text-center">
+                <span className="text-lg block leading-none mb-1">🎮</span>
+                <span className="text-[10.5px] font-bold text-white block leading-tight">Games</span>
+                <span className="text-[9.5px] font-mono text-amber-200 block">60 DOGS/d</span>
+              </div>
+              <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 p-2.5 text-center">
+                <span className="text-lg block leading-none mb-1">🦴</span>
+                <span className="text-[10.5px] font-bold text-white block leading-tight">Packs</span>
+                <span className="text-[9.5px] font-mono text-emerald-200 block">Up to 100K</span>
+              </div>
+              <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 p-2.5 text-center">
+                <span className="text-lg block leading-none mb-1">💎</span>
+                <span className="text-[10.5px] font-bold text-white block leading-tight">TON Pay</span>
+                <span className="text-[9.5px] font-mono text-cyan-200 block">Auto TX</span>
+              </div>
+            </div>
+
+            {/* Glowing Progress Loader */}
+            <div className="w-full max-w-[240px] space-y-2">
+              <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden border border-white/25">
                 <motion.div
                   initial={{ x: '-100%' }}
                   animate={{ x: '100%' }}
-                  transition={{ repeat: Infinity, duration: 1.2, ease: 'easeInOut' }}
-                  className="w-1/2 h-full bg-brand rounded-full"
+                  transition={{ repeat: Infinity, duration: 1.15, ease: 'easeInOut' }}
+                  className="w-1/2 h-full bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300 rounded-full shadow-[0_0_12px_rgba(253,224,71,0.8)]"
                 />
               </div>
-              <p className="font-mono text-[10px] text-ink-faint uppercase tracking-widest">
-                Authenticating Session
+              <p className="font-mono text-[10px] text-white/80 uppercase tracking-[0.2em]">
+                Launching Tasky...
               </p>
             </div>
           </motion.div>
