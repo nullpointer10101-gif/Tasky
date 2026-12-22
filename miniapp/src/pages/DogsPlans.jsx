@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 import {
   getDogsPlansOverview,
   activateFreeDogsPlan,
@@ -183,6 +184,23 @@ function getTierAccent(planKey) {
 
 export default function DogsPlans({ user, refreshUser, navigate }) {
   const { showToast } = useToast();
+  const { t } = useTranslation();
+
+  const getPlanName = (plan) => {
+    const key = `plans.items.${plan.plan_key}.name`;
+    const val = t(key);
+    return val !== key ? val : plan.name;
+  };
+  const getPlanDesc = (plan) => {
+    const key = `plans.items.${plan.plan_key}.description`;
+    const val = t(key);
+    return val !== key ? val : (plan.description || plan.subtitle);
+  };
+  const getPlanTag = (plan) => {
+    const key = `plans.items.${plan.plan_key}.tierTag`;
+    const val = t(key);
+    return val !== key ? val : (plan.tier_tag || plan.badge);
+  };
   const [tonConnectUI] = useTonConnectUI();
   const connectedAddress = useTonAddress();
   const telegramId = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
@@ -499,13 +517,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-warning">
-              Daily DOGS Packs
+              {t('plans.eyebrow')}
             </span>
             <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-              DOGS Plans
+              {t('plans.title')}
             </h1>
             <p className="text-xs text-ink-faint mt-1">
-              Tap any pack box to view full details, daily DOGS yield, and validity.
+              {t('plans.subtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -513,12 +531,12 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               type="button"
               onClick={() => loadOverview(false)}
               className="p-2.5 rounded-xl bg-surface border border-border text-ink-faint hover:text-ink transition-colors"
-              title="Refresh Plans"
+              title={t('plans.refresh')}
             >
               <RefreshCw size={15} />
             </button>
             <Button variant="secondary" size="sm" onClick={() => navigate?.('wallet')}>
-              Withdraw DOGS <ArrowUpRight size={14} />
+              {t('plans.withdrawDogs')} <ArrowUpRight size={14} />
             </Button>
           </div>
         </div>
@@ -532,7 +550,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               </div>
               <div>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-ink-faint block">
-                  Your DOGS Balance
+                  {t('plans.yourDogsBalance')}
                 </span>
                 <p className="font-display text-xl font-bold text-ink tabular-nums">
                   {dogsBalance.toLocaleString(undefined, { maximumFractionDigits: 2 })}{' '}
@@ -541,14 +559,14 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
               </div>
             </div>
             <div className="text-right">
-              <span className="font-mono text-[10px] text-ink-faint block">Max Pack Payout</span>
-              <span className="font-mono text-[11px] font-bold text-success">Up to 50,000 DOGS 🔥</span>
+              <span className="font-mono text-[10px] text-ink-faint block">{t('plans.maxPackPayout')}</span>
+              <span className="font-mono text-[11px] font-bold text-success">{t('plans.upTo50k')} 🔥</span>
             </div>
           </div>
           <div className="mt-3 pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-soft">
-            <span>⚡ Instant On-Chain Activation</span>
-            <span>🦴 Direct to DOGS Balance</span>
-            <span>♻️ Renewable Every Cycle</span>
+            <span>⚡ {t('plans.perkInstant')}</span>
+            <span>🦴 {t('plans.perkDirect')}</span>
+            <span>♻️ {t('plans.perkRenewable')}</span>
           </div>
         </Card>
 
@@ -558,7 +576,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
             <div className="flex items-center gap-2">
               <Sparkles size={15} className="text-success" />
               <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider">
-                My Active Packs ({activePlans.length})
+                {t('plans.myActivePacks', { count: activePlans.length })}
               </h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -591,15 +609,15 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-success">
-                              Active · {plan.claims_made}/{plan.max_claims} Claimed
+                              {t('plans.activeClaimed', { made: plan.claims_made, max: plan.max_claims })}
                             </span>
                             {plan.is_legacy && (
                               <span className="font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-warning-soft text-warning">
-                                Legacy Holder
+                                {t('plans.legacyHolder')}
                               </span>
                             )}
                           </div>
-                          <h3 className="font-display text-base font-bold text-ink">{plan.plan_name}</h3>
+                          <h3 className="font-display text-base font-bold text-ink">{getPlanName(plan)}</h3>
                         </div>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-surface-soft border border-border font-mono text-[10px] text-ink-soft tabular-nums shrink-0">
@@ -609,8 +627,8 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
                     <div>
                       <div className="flex justify-between text-[11px] font-mono text-ink-faint mb-1.5">
-                        <span>+{plan.daily_dogs.toLocaleString()} DOGS / day</span>
-                        <span>{plan.total_claimed_dogs.toLocaleString()} DOGS claimed</span>
+                        <span>+{plan.daily_dogs.toLocaleString()} {t('plans.dogsPerDay')}</span>
+                        <span>{plan.total_claimed_dogs.toLocaleString()} {t('plans.dogsClaimed')}</span>
                       </div>
                       <div className="h-2 rounded-full bg-surface-soft overflow-hidden border border-border">
                         <div
@@ -629,18 +647,18 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       >
                         {claimingPlanId === plan.id ? (
                           <>
-                            <Loader2 size={15} className="animate-spin" /> Claiming...
+                            <Loader2 size={15} className="animate-spin" /> {t('plans.claiming')}
                           </>
                         ) : (
                           <>
-                            <CheckCircle2 size={15} /> Claim +{plan.daily_dogs.toLocaleString()} DOGS Today
+                            <CheckCircle2 size={15} /> {t('plans.claimToday', { amount: plan.daily_dogs.toLocaleString() })}
                           </>
                         )}
                       </Button>
                     ) : (
                       <div className="w-full py-3 px-4 rounded-2xl bg-surface-soft border border-border flex items-center justify-center gap-2 font-mono text-xs text-ink-soft tabular-nums">
                         <Clock size={14} className="text-warning" />
-                        <span>Next claim in {formatHms(nextSec)}</span>
+                        <span>{t('plans.nextClaimIn', { time: formatHms(nextSec) })}</span>
                       </div>
                     )}
                   </Card>
@@ -654,9 +672,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider">
-              Explore DOGS Packs
+              {t('plans.explorePacks')}
             </h2>
-            <span className="font-mono text-[10px] text-ink-faint">Tap any box for details</span>
+            <span className="font-mono text-[10px] text-ink-faint">{t('plans.tapForDetails')}</span>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
@@ -681,7 +699,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       <span
                         className={`px-2 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase tracking-wider truncate ${accent.pill}`}
                       >
-                        {plan.tier_tag || plan.badge}
+                        {getPlanTag(plan)}
                       </span>
                       {activeNow && (
                         <span className="w-2 h-2 rounded-full bg-success shrink-0" title="Active" />
@@ -697,7 +715,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       {isComingSoon && (
                         <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
                           <span className="px-2.5 py-1 rounded-full bg-black/75 border border-white/20 font-mono text-[10px] font-bold text-white flex items-center gap-1">
-                            <Lock size={11} /> SOON
+                            <Lock size={11} /> {t('plans.soonBadge')}
                           </span>
                         </div>
                       )}
@@ -708,13 +726,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   <div className="space-y-2 w-full">
                     <div>
                       <h3 className="font-display text-sm font-bold text-ink leading-tight truncate">
-                        {plan.name}
+                        {getPlanName(plan)}
                       </h3>
                       <p className="font-mono text-[11px] font-bold text-warning mt-0.5">
                         {isComingSoon
-                          ? 'Coming Soon'
+                          ? t('plans.comingSoon')
                           : isFree
-                            ? 'FREE · 10 Refs'
+                            ? t('plans.free10Refs')
                             : `${plan.price_gram} GRAM`}
                       </p>
                     </div>
@@ -723,24 +741,24 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       <div className="pt-2 border-t border-border/70 space-y-1.5">
                         <div className="flex items-center justify-between text-[10px] font-mono text-ink-soft">
                           <span className="text-ink font-semibold">
-                            +{Number(plan.daily_dogs || 0).toLocaleString()}/day
+                            +{Number(plan.daily_dogs || 0).toLocaleString()}{t('plans.perDayShort')}
                           </span>
-                          <span className="text-ink-faint">{plan.validity_days}d</span>
+                          <span className="text-ink-faint">{plan.validity_days}{t('plans.daysShort')}</span>
                         </div>
                         <div className="px-2 py-1 rounded-lg bg-success-soft/70 border border-success/25 text-center font-mono text-[10px] font-bold text-success">
-                          🎁 {Number(plan.total_dogs || 0).toLocaleString()} DOGS Total
+                          🎁 {Number(plan.total_dogs || 0).toLocaleString()} {t('plans.dogsTotal')}
                         </div>
                       </div>
                     ) : (
                       <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[10px] font-mono text-ink-faint">
-                        <span>New VIP Tier</span>
-                        <span>TBA</span>
+                        <span>{t('plans.newVipTier')}</span>
+                        <span>{t('plans.tba')}</span>
                       </div>
                     )}
 
                     <div className="w-full py-1.5 px-2.5 rounded-xl bg-surface-soft border border-border flex items-center justify-between text-[10px] font-semibold text-ink-soft">
                       <span className="flex items-center gap-1">
-                        <Info size={11} /> Know More
+                        <Info size={11} /> {t('plans.knowMore')}
                       </span>
                       <ChevronRight size={12} />
                     </div>
@@ -754,7 +772,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
         {/* PAST / COMPLETED / EXPIRED PLANS */}
         {pastPlans.length > 0 && (
           <Card padding="p-5" className="space-y-3">
-            <h3 className="text-sm font-bold text-ink">Plan History</h3>
+            <h3 className="text-sm font-bold text-ink">{t('plans.planHistory')}</h3>
             <div className="space-y-2">
               {pastPlans.map((p) => (
                 <div
@@ -764,13 +782,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   <div className="flex items-center gap-2.5">
                     <img
                       src={p.image || '/plans/hound-boost.jpg'}
-                      alt={p.plan_name}
+                      alt={getPlanName(p)}
                       className="w-8 h-8 rounded-lg object-cover border border-border shrink-0"
                     />
                     <div>
-                      <span className="font-semibold text-ink block">{p.plan_name}</span>
+                      <span className="font-semibold text-ink block">{getPlanName(p)}</span>
                       <span className="font-mono text-[10px] text-ink-faint tabular-nums">
-                        Claimed {p.claims_made}/{p.max_claims} · +{p.total_claimed_dogs.toLocaleString()} DOGS
+                        {t('plans.claimedSummary', { made: p.claims_made, max: p.max_claims, dogs: p.total_claimed_dogs.toLocaleString() })}
                       </span>
                     </div>
                   </div>
@@ -781,7 +799,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                         : 'bg-surface border border-border text-ink-faint'
                     }`}
                   >
-                    {p.is_completed ? 'Completed' : 'Expired'}
+                    {p.is_completed ? t('plans.completed') : t('plans.expired')}
                   </span>
                 </div>
               ))}
@@ -818,10 +836,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                           getTierAccent(selectedPlan.plan_key).pill
                         }`}
                       >
-                        {selectedPlan.tier_tag || selectedPlan.badge}
+                        {getPlanTag(selectedPlan)}
                       </span>
                       <h2 className="font-display text-xl font-bold text-ink leading-tight">
-                        {selectedPlan.name}
+                        {getPlanName(selectedPlan)}
                       </h2>
                     </div>
                   </div>
@@ -835,24 +853,24 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 </div>
 
                 <p className="text-xs text-ink-soft leading-relaxed">
-                  {selectedPlan.description || selectedPlan.subtitle}
+                  {getPlanDesc(selectedPlan)}
                 </p>
 
                 {!selectedPlan.coming_soon && selectedPlan.payment_type !== 'coming_soon' ? (
                   <div className="grid grid-cols-2 gap-2.5 text-center">
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border">
                       <span className="text-[10px] font-mono text-ink-faint uppercase block">
-                        Investment
+                        {t('plans.investment')}
                       </span>
                       <span className="font-display text-sm font-bold text-warning">
                         {selectedPlan.payment_type === 'free'
-                          ? `${selectedPlan.required_valid_referrals || 10} Valid Refs`
+                          ? t('plans.validRefsCount', { count: selectedPlan.required_valid_referrals || 10 })
                           : `${selectedPlan.price_gram} GRAM`}
                       </span>
                     </div>
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border">
                       <span className="text-[10px] font-mono text-ink-faint uppercase block">
-                        Daily DOGS
+                        {t('plans.dailyDogs')}
                       </span>
                       <span className="font-display text-sm font-bold text-success">
                         +{Number(selectedPlan.daily_dogs || 0).toLocaleString()} DOGS
@@ -860,15 +878,15 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     </div>
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border">
                       <span className="text-[10px] font-mono text-ink-faint uppercase block">
-                        Validity
+                        {t('plans.validity')}
                       </span>
                       <span className="font-display text-sm font-bold text-ink">
-                        {selectedPlan.validity_days} Days
+                        {selectedPlan.validity_days} {t('plans.days')}
                       </span>
                     </div>
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border">
                       <span className="text-[10px] font-mono text-ink-faint uppercase block">
-                        Total Return
+                        {t('plans.totalReturn')}
                       </span>
                       <span className="font-display text-sm font-bold text-ink">
                         {Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS
@@ -878,9 +896,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 ) : (
                   <div className="p-4 rounded-2xl bg-surface-soft border border-border text-center space-y-1">
                     <Lock size={20} className="mx-auto text-ink-faint" />
-                    <p className="text-xs font-semibold text-ink">Launching Soon</p>
+                    <p className="text-xs font-semibold text-ink">{t('plans.launchingSoon')}</p>
                     <p className="text-[11px] text-ink-faint">
-                      Stay tuned in our official channel for the Apex Pack release date &amp; rewards.
+                      {t('plans.launchingSoonDesc')}
                     </p>
                   </div>
                 )}
@@ -891,7 +909,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border space-y-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-ink-soft flex items-center gap-1.5 font-medium">
-                          <Users size={13} className="text-success" /> New Valid Referrals
+                          <Users size={13} className="text-success" /> {t('plans.newValidRefs')}
                         </span>
                         <span className="font-mono font-bold text-ink tabular-nums">
                           {Math.min(activeValidRefs, 10)} / 10
@@ -914,7 +932,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                           navigate?.('referral');
                         }}
                       >
-                        <Users size={14} /> Invite Friends
+                        <Users size={14} /> {t('plans.inviteFriends')}
                       </Button>
                       <Button
                         variant={freePlanUsed ? 'secondary' : 'emerald'}
@@ -924,18 +942,18 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       >
                         {activatingFree ? (
                           <>
-                            <Loader2 size={14} className="animate-spin" /> Activating...
+                            <Loader2 size={14} className="animate-spin" /> {t('plans.activating')}
                           </>
                         ) : freePlanUsed ? (
                           <>
-                            <CheckCircle2 size={14} /> Already Claimed
+                            <CheckCircle2 size={14} /> {t('plans.alreadyClaimed')}
                           </>
                         ) : activeValidRefs < 10 ? (
                           <>
-                            <Lock size={14} /> Need {10 - activeValidRefs} More
+                            <Lock size={14} /> {t('plans.needMore', { count: 10 - activeValidRefs })}
                           </>
                         ) : (
-                          'Activate Free Pack'
+                          t('plans.activateFreePack')
                         )}
                       </Button>
                     </div>
@@ -946,7 +964,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                   <div className="space-y-3 pt-1">
                     <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-warning/10 to-purple-500/15 border border-success/30 text-center">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-success block">
-                        Guaranteed Cycle Reward
+                        {t('plans.guaranteedCycleReward')}
                       </span>
                       <span className="font-display text-lg font-extrabold text-ink">
                         +{Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS 🦴
@@ -956,22 +974,22 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     <div className="p-3 rounded-2xl bg-surface-soft border border-border space-y-1.5 text-[11px] text-ink-soft">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 size={13} className="text-success shrink-0" />
-                        <span>Instant auto-activation after TON wallet transfer</span>
+                        <span>{t('plans.checkInstant')}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <CheckCircle2 size={13} className="text-success shrink-0" />
-                        <span>Credits straight to your withdrawable DOGS balance</span>
+                        <span>{t('plans.checkDirect')}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <CheckCircle2 size={13} className="text-success shrink-0" />
-                        <span>Re-purchase again once your {selectedPlan.validity_days}-day cycle completes</span>
+                        <span>{t('plans.checkRenewable', { days: selectedPlan.validity_days })}</span>
                       </div>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2 text-[11px] text-ink-soft">
                       <AlertCircle size={14} className="text-warning shrink-0 mt-0.5" />
                       <span>
-                        External TON wallet payment only (<strong className="text-ink">{selectedPlan.price_gram} GRAM</strong>). In-game GRAM balance cannot be used.
+                        {t('plans.walletOnlyNotice', { price: selectedPlan.price_gram })}
                       </span>
                     </div>
 
@@ -983,15 +1001,15 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     >
                       {creatingInvoice ? (
                         <>
-                          <Loader2 size={15} className="animate-spin" /> Preparing Checkout...
+                          <Loader2 size={15} className="animate-spin" /> {t('plans.preparingCheckout')}
                         </>
                       ) : isPlanActive(selectedPlan.plan_key) ? (
                         <>
-                          <CheckCircle2 size={15} /> Pack Currently Active
+                          <CheckCircle2 size={15} /> {t('plans.packCurrentlyActive')}
                         </>
                       ) : (
                         <>
-                          <Wallet size={15} /> Unlock +{Number(selectedPlan.total_dogs || 0).toLocaleString()} DOGS · {selectedPlan.price_gram} GRAM
+                          <Wallet size={15} /> {t('plans.unlockDogsBtn', { dogs: Number(selectedPlan.total_dogs || 0).toLocaleString(), price: selectedPlan.price_gram })}
                         </>
                       )}
                     </Button>
@@ -1000,7 +1018,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
                 {Boolean(selectedPlan.coming_soon || selectedPlan.payment_type === 'coming_soon') && (
                   <Button variant="secondary" className="w-full py-3" disabled>
-                    <Lock size={14} /> Coming Soon
+                    <Lock size={14} /> {t('plans.comingSoon')}
                   </Button>
                 )}
               </motion.div>
@@ -1038,12 +1056,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     />
                     <div>
                       <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-warning">
-                        External Wallet Only
+                        {t('plans.externalWalletOnly')}
                       </span>
                       <h2 className="font-display text-lg font-bold text-ink">
-                        {checkoutPlan?.name ||
-                          catalog.find((c) => c.plan_key === invoice.plan_key)?.name ||
-                          'DOGS Pack'}{' '}
+                        {(checkoutPlan ? getPlanName(checkoutPlan) : null) ||
+                          (catalog.find((c) => c.plan_key === invoice.plan_key)
+                            ? getPlanName(catalog.find((c) => c.plan_key === invoice.plan_key))
+                            : 'DOGS Pack')}{' '}
                         · {invoice.price_gram} GRAM
                       </h2>
                     </div>
@@ -1060,13 +1079,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 <div className="p-3.5 rounded-2xl bg-warning-soft/50 border border-warning/25 flex items-start gap-2 text-xs text-ink-soft">
                   <AlertCircle size={15} className="text-warning shrink-0 mt-0.5" />
                   <span>
-                    Send <strong className="text-ink">{invoice.price_gram} GRAM / TON</strong> from your external TON wallet with the exact Memo below. In-game balance is not accepted.
+                    {t('plans.checkoutInstructions', { price: invoice.price_gram })}
                   </span>
                 </div>
 
                 <div className="space-y-2.5">
                   <Button variant="primary" className="w-full py-3" onClick={handlePayWithWallet}>
-                    <Wallet size={15} /> Pay {invoice.price_gram} GRAM via Wallet (Auto-Memo){' '}
+                    <Wallet size={15} /> {t('plans.payViaWallet', { price: invoice.price_gram })}{' '}
                     <ExternalLink size={13} />
                   </Button>
 
@@ -1077,7 +1096,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       onClick={handlePayWithTonConnect}
                       disabled={verifyingPay}
                     >
-                      Quick Send via Connected TonConnect Wallet
+                      {t('plans.quickSendTonConnect')}
                     </Button>
                   )}
                 </div>
@@ -1085,7 +1104,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 <div className="space-y-2 pt-2 border-t border-border">
                   <div>
                     <label className="text-[11px] font-medium text-ink-faint block mb-1">
-                      Destination Wallet Address
+                      {t('plans.destinationWallet')}
                     </label>
                     <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-soft border border-border text-xs font-mono text-ink">
                       <span className="truncate">{invoice.admin_wallet || adminWallet}</span>
@@ -1101,7 +1120,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
                   <div>
                     <label className="text-[11px] font-semibold text-warning block mb-1">
-                      Required Memo / Comment
+                      {t('plans.requiredMemo')}
                     </label>
                     <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-warning-soft border border-warning/30 text-xs font-mono text-warning font-bold">
                       <span>{invoice.memo}</span>
@@ -1117,13 +1136,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
 
                   <div>
                     <label className="text-[11px] font-medium text-ink-faint block mb-1">
-                      Transaction Hash (Optional if Memo was included)
+                      {t('plans.txHashLabel')}
                     </label>
                     <input
                       type="text"
                       value={txHashInput}
                       onChange={(e) => setTxHashInput(e.target.value)}
-                      placeholder="Paste TON TX hash if memo was omitted"
+                      placeholder={t('plans.txHashPlaceholder')}
                       className="w-full px-3 py-2 rounded-xl bg-surface-soft border border-border text-xs font-mono text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
                   </div>
@@ -1137,17 +1156,17 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                 >
                   {verifyingPay ? (
                     <>
-                      <Loader2 size={15} className="animate-spin" /> Checking Blockchain...
+                      <Loader2 size={15} className="animate-spin" /> {t('plans.checkingBlockchain')}
                     </>
                   ) : (
                     <>
-                      <ShieldCheck size={15} /> Verify Payment &amp; Activate Pack
+                      <ShieldCheck size={15} /> {t('plans.verifyAndActivate')}
                     </>
                   )}
                 </Button>
                 {awaitingPayPoll && !verifyingPay && (
                   <p className="text-[11px] font-mono text-success text-center flex items-center justify-center gap-1.5">
-                    <Loader2 size={11} className="animate-spin" /> Auto-checking TON blockchain for your transfer...
+                    <Loader2 size={11} className="animate-spin" /> {t('plans.autoChecking')}
                   </p>
                 )}
               </motion.div>

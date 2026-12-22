@@ -18,6 +18,7 @@ import Card from '../components/Card';
 import Button from '../components/Button';
 import { getReferral, getReferralLeaderboard, claimReferralCommission, getDogsStatus } from '../api';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 
 export default function Referral({ user, onOpenDogsCampaign }) {
   const [activeTab, setActiveTab] = useState('stats');
@@ -25,6 +26,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
   const [dogsData, setDogsData] = useState(null);
   const [claimingComm, setClaimingComm] = useState(false);
   const { showToast } = useToast();
+  const { t } = useTranslation();
 
   const handleClaimCommission = async () => {
     const telegramId = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
@@ -118,20 +120,20 @@ export default function Referral({ user, onOpenDogsCampaign }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
-            Partner Program
+            {t('referral.eyebrow')}
           </span>
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-            Referrals &amp; Commissions
+            {t('referral.title')}
           </h1>
           <p className="text-xs text-ink-soft mt-0.5">
-            Invite friends to unlock +100 DOGS per 3-task referral, TASKY bonuses, and spin rewards.
+            {t('referral.subtitle')}
           </p>
         </div>
 
         <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
           {[
-            { id: 'stats', label: 'Squad Overview' },
-            { id: 'leaderboard', label: 'Season 2 Ranks' },
+            { id: 'stats', label: t('referral.squadOverview') },
+            { id: 'leaderboard', label: t('referral.season2Ranks') },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -139,7 +141,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               onClick={() => {
                 setActiveTab(tab.id);
                 if (tab.id === 'leaderboard' && showToast) {
-                  showToast('Leaderboard is currently locked. Season 2 coming soon.', 'info');
+                  showToast(t('referral.leaderboardLockedToast'), 'info');
                 }
               }}
               className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.id
@@ -159,11 +161,11 @@ export default function Referral({ user, onOpenDogsCampaign }) {
         <div className="hero-mesh-card rounded-3xl p-5 flex flex-col justify-between gap-4">
           <div>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-ink">
-              Personal Referral Link
+              {t('referral.personalLink')}
             </p>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">Share &amp; Track Invites</h2>
+            <h2 className="font-display text-lg font-bold text-ink mt-0.5">{t('referral.shareTrack')}</h2>
             <p className="text-xs text-ink-soft mt-1">
-              Every verified friend adds rewards directly to your portfolio.
+              {t('referral.shareTrackDesc')}
             </p>
           </div>
 
@@ -176,11 +178,11 @@ export default function Referral({ user, onOpenDogsCampaign }) {
                 className="bg-transparent flex-1 px-2.5 font-mono text-xs text-ink focus:outline-none min-w-0"
               />
               <Button variant="secondary" size="sm" onClick={handleCopy}>
-                <Copy size={14} /> Copy
+                <Copy size={14} /> {t('common.copy')}
               </Button>
             </div>
             <Button variant="primary" className="w-full" onClick={handleShare}>
-              <Share size={15} /> Share Invite Link
+              <Share size={15} /> {t('referral.shareInviteLink')}
             </Button>
           </div>
         </div>
@@ -193,18 +195,18 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-ink">DOGS Referral Campaign</h3>
+                  <h3 className="text-sm font-bold text-ink">{t('referral.dogsCampaign')}</h3>
                   <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-success-soft text-success">
-                    Auto-Claim
+                    {t('referral.autoClaim')}
                   </span>
                 </div>
                 <p className="text-xs text-ink-soft mt-0.5">
-                  +{perRef} DOGS per friend ({Number(dogsData?.tasks_required ?? 3)} tasks) · Min {minW} DOGS
+                  {t('referral.dogsCampaignSub', { perRef, tasks: Number(dogsData?.tasks_required ?? 3), minW })}
                 </p>
               </div>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-[10px] uppercase text-ink-soft font-medium">Balance</p>
+              <p className="text-[10px] uppercase text-ink-soft font-medium">{t('referral.balance')}</p>
               <p className="font-mono text-lg font-bold text-ink tabular-nums">
                 {dogsBalance.toFixed(0)} <span className="text-xs text-warning">DOGS</span>
               </p>
@@ -220,7 +222,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               className="w-full"
               onClick={() => onOpenDogsCampaign && onOpenDogsCampaign()}
             >
-              Open DOGS Campaign &amp; Claim <ArrowUpRight size={14} />
+              {t('referral.openDogsCampaign')} <ArrowUpRight size={14} />
             </Button>
           </div>
         </div>
@@ -232,26 +234,26 @@ export default function Referral({ user, onOpenDogsCampaign }) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               {
-                label: 'Total Invites',
+                label: t('referral.totalInvites'),
                 value: refData?.total_referrals ?? user?.total_referrals ?? 0,
                 icon: Users,
                 tone: 'bg-brand-soft text-brand-ink border-brand/20',
               },
               {
-                label: 'Valid Invites',
+                label: t('referral.validInvites'),
                 value: refData?.valid_referrals ?? user?.valid_referrals ?? 0,
                 icon: CheckCircle2,
                 tone: 'bg-success-soft text-success border-success/20',
               },
               {
-                label: 'Pending',
+                label: t('referral.pending'),
                 value: refData?.pending_referrals || 0,
                 icon: Clock,
                 tone: 'bg-warning-soft text-warning border-warning/20',
               },
               {
-                label: 'Reward / Invite',
-                value: `+${refData?.reward_per_referral || 200} & ${refData?.spin_reward_per_referral || 1} Spin`,
+                label: t('referral.rewardPerInvite'),
+                value: `+${refData?.reward_per_referral || 200} & ${refData?.spin_reward_per_referral || 1} ${t('referral.spin')}`,
                 icon: Gift,
                 tone: 'bg-sky/10 text-sky border-sky/20',
               },
@@ -305,17 +307,14 @@ export default function Referral({ user, onOpenDogsCampaign }) {
           )}
 
           <Card padding="p-5" className="space-y-3">
-            <h3 className="text-sm font-bold text-ink">Program Guidelines</h3>
+            <h3 className="text-sm font-bold text-ink">{t('referral.guidelinesTitle')}</h3>
             <ul className="space-y-2 text-xs text-ink-soft leading-relaxed">
-              <li>• Share your unique invite link above with friends.</li>
-              <li>• Completing {Number(dogsData?.tasks_required ?? 3)} tasks qualifies a friend for the +{perRef} DOGS referral bonus.</li>
-              <li>
-                • Completing a Gram claim/withdrawal unlocks +{refData?.reward_per_referral || 300} TASKY +{' '}
-                {refData?.spin_reward_per_referral || 1} Spin.
-              </li>
+              <li>• {t('referral.guide1')}</li>
+              <li>• {t('referral.guide2', { tasks: Number(dogsData?.tasks_required ?? 3), perRef })}</li>
+              <li>• {t('referral.guide3', { tasky: refData?.reward_per_referral || 300, spins: refData?.spin_reward_per_referral || 1 })}</li>
             </ul>
             <div className="p-3 bg-warning-soft text-warning rounded-xl text-xs font-medium border border-warning/20">
-              Fake accounts or bot abuse results in permanent account suspension.
+              {t('referral.antiAbuse')}
             </div>
           </Card>
         </div>
@@ -326,19 +325,19 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               <Lock size={24} />
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-soft text-brand-ink text-[10.5px] font-mono font-semibold uppercase tracking-wider">
-              <Sparkles size={12} /> Season 2 · Coming Soon
+              <Sparkles size={12} /> {t('referral.season2Soon')}
             </span>
-            <h2 className="font-display text-xl font-bold text-ink">Leaderboard Rewards Locked</h2>
+            <h2 className="font-display text-xl font-bold text-ink">{t('referral.leaderboardLocked')}</h2>
             <p className="text-xs text-ink-soft max-w-sm leading-relaxed">
-              Season 1 payouts have concluded. Season 2 prize pools are currently being configured.
+              {t('referral.leaderboardLockedDesc')}
             </p>
             <div className="grid grid-cols-2 gap-3 w-full max-w-xs">
               <div className="p-3 bg-surface-soft rounded-xl border border-border">
-                <p className="text-[10px] font-mono uppercase text-ink-soft">Next Event</p>
-                <p className="text-xs font-bold text-ink mt-0.5">Season 2</p>
+                <p className="text-[10px] font-mono uppercase text-ink-soft">{t('referral.nextEvent')}</p>
+                <p className="text-xs font-bold text-ink mt-0.5">{t('referral.season2')}</p>
               </div>
               <div className="p-3 bg-surface-soft rounded-xl border border-border">
-                <p className="text-[10px] font-mono uppercase text-ink-soft">Prize Pool</p>
+                <p className="text-[10px] font-mono uppercase text-ink-soft">{t('referral.prizePool')}</p>
                 <p className="text-xs font-bold text-success mt-0.5">1,000+ USDT</p>
               </div>
             </div>
@@ -348,7 +347,7 @@ export default function Referral({ user, onOpenDogsCampaign }) {
               rel="noreferrer"
               className="inline-flex items-center gap-2 text-xs font-semibold text-brand-ink bg-brand-soft px-4 py-2.5 rounded-xl border border-brand/20"
             >
-              <Trophy size={14} /> Follow Community Announcements
+              <Trophy size={14} /> {t('referral.followAnnouncements')}
             </a>
           </Card>
         </motion.div>

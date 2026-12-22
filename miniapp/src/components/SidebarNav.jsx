@@ -14,35 +14,37 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
+import { useTranslation } from '../i18n/I18nContext';
 import { openSupportChat } from './Header';
 
 const SIDEBAR_GROUPS = [
   {
-    title: 'Core',
+    titleKey: 'sidebar.core',
     items: [
-      { id: 'home', label: 'Overview', icon: LayoutGrid },
-      { id: 'tasks', label: 'Missions', icon: CheckSquare, badge: '+10 DOGS' },
-      { id: 'wallet', label: 'Treasury', icon: Wallet },
+      { id: 'home', labelKey: 'sidebar.overview', icon: LayoutGrid },
+      { id: 'tasks', labelKey: 'sidebar.missions', icon: CheckSquare, badgeKey: 'sidebar.tasksBadge' },
+      { id: 'wallet', labelKey: 'sidebar.treasury', icon: Wallet },
     ],
   },
   {
-    title: 'Yield',
+    titleKey: 'sidebar.yield',
     items: [
-      { id: 'plans', label: 'DOGS Plans', icon: Crown, badge: 'NEW' },
-      { id: 'gram', label: '50-Ad Quest', icon: Sparkles },
+      { id: 'plans', labelKey: 'sidebar.dogsPlans', icon: Crown, badgeKey: 'sidebar.newBadge' },
+      { id: 'gram', labelKey: 'sidebar.adQuest', icon: Sparkles },
     ],
   },
   {
-    title: 'Network',
+    titleKey: 'sidebar.network',
     items: [
-      { id: 'referral', label: 'Partner Squad', icon: Users },
-      { id: 'profile', label: 'Account', icon: UserCircle2 },
+      { id: 'referral', labelKey: 'sidebar.partnerSquad', icon: Users },
+      { id: 'profile', labelKey: 'sidebar.account', icon: UserCircle2 },
     ],
   },
 ];
 
 export default function SidebarNav({ active, onChange, collapsed = false, onToggleCollapse }) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <aside
@@ -94,14 +96,16 @@ export default function SidebarNav({ active, onChange, collapsed = false, onTogg
       {/* Navigation Groups */}
       <nav className="flex-1 p-2.5 space-y-4 overflow-y-auto hide-scrollbar">
         {SIDEBAR_GROUPS.map((group) => (
-          <div key={group.title} className="space-y-1">
+          <div key={group.titleKey} className="space-y-1">
             {!collapsed && (
               <div className="px-3 text-[10px] font-mono font-semibold uppercase tracking-wider text-ink-faint">
-                {group.title}
+                {t(group.titleKey)}
               </div>
             )}
-            {group.items.map(({ id, label, icon: Icon, badge }) => {
+            {group.items.map(({ id, labelKey, icon: Icon, badgeKey }) => {
               const isActive = active === id;
+              const label = t(labelKey);
+              const badge = badgeKey ? t(badgeKey) : null;
               return (
                 <button
                   key={id}
@@ -143,19 +147,19 @@ export default function SidebarNav({ active, onChange, collapsed = false, onTogg
           }`}
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          {!collapsed && <span>{theme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>}
+          {!collapsed && <span>{theme === 'dark' ? t('sidebar.lightTheme') : t('sidebar.darkTheme')}</span>}
         </button>
 
         <button
           type="button"
           onClick={openSupportChat}
-          title="Live Support (@Bonkcs99)"
+          title={t('sidebar.support')}
           className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-brand-ink bg-brand-soft/60 hover:bg-brand-soft transition-colors ${
             collapsed ? 'justify-center px-0' : ''
           }`}
         >
           <Headphones size={16} />
-          {!collapsed && <span>Support @Bonkcs99</span>}
+          {!collapsed && <span>{t('sidebar.support')}</span>}
         </button>
       </div>
     </aside>

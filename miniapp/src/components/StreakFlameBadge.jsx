@@ -1,7 +1,9 @@
 import React from 'react';
 import { Flame, Clock, AlertTriangle } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
 
 export default function StreakFlameBadge({ streakDays = 0, lastCheckin }) {
+  const { t } = useTranslation();
   const streak = Number(streakDays) || 0;
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
   const FORTY_EIGHT_HOURS = 48 * 60 * 60 * 1000;
@@ -20,13 +22,13 @@ export default function StreakFlameBadge({ streakDays = 0, lastCheckin }) {
     }
   }
 
-  let tierLabel = 'Active Streak';
+  let tierLabel = t('streak.active');
   let toneClass = 'bg-warning-soft text-warning border-warning/25';
   if (streak >= 8) {
-    tierLabel = 'Apex Streak';
+    tierLabel = t('streak.apex');
     toneClass = 'bg-brand-soft text-brand-ink border-brand/25';
   } else if (streak >= 4) {
-    tierLabel = 'Rising Streak';
+    tierLabel = t('streak.rising');
   }
 
   return (
@@ -38,7 +40,7 @@ export default function StreakFlameBadge({ streakDays = 0, lastCheckin }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-sm font-bold text-ink tabular-nums">
-              {streak} Day{streak === 1 ? '' : 's'}
+              {t('streak.daysCount', { count: streak })}
             </span>
             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${toneClass}`}>
               {tierLabel}
@@ -46,21 +48,21 @@ export default function StreakFlameBadge({ streakDays = 0, lastCheckin }) {
           </div>
           <p className="text-[11px] text-ink-soft truncate mt-0.5">
             {checkedInToday
-              ? 'Daily check-in verified for today.'
+              ? t('streak.verifiedToday')
               : isUnderRisk
-              ? `Check in within ${hoursUntilReset}h to preserve your streak.`
-              : 'Check in daily to stack up to 100 DOGS per 7-day cycle.'}
+              ? t('streak.riskWarning', { hours: hoursUntilReset })
+              : t('streak.stackDaily')}
           </p>
         </div>
       </div>
 
       {isUnderRisk ? (
         <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-danger bg-danger-soft px-2.5 py-1 rounded-lg border border-danger/20 shrink-0 tabular-nums">
-          <AlertTriangle size={12} /> {hoursUntilReset}h left
+          <AlertTriangle size={12} /> {hoursUntilReset}h
         </span>
       ) : (
         <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-ink-soft bg-surface-soft px-2.5 py-1 rounded-lg border border-border shrink-0">
-          <Clock size={12} /> {checkedInToday ? 'Synced' : 'Ready'}
+          <Clock size={12} /> {checkedInToday ? t('streak.synced') : t('streak.ready')}
         </span>
       )}
     </div>

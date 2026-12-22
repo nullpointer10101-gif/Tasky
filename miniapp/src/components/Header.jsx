@@ -2,6 +2,7 @@ import React from 'react';
 import { TonConnectButton } from '@tonconnect/ui-react';
 import { ChevronLeft, Headphones, Sun, Moon } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
+import { useTranslation } from '../i18n/I18nContext';
 
 const SUPPORT_URL = 'https://t.me/Bonkcs99';
 
@@ -20,21 +21,22 @@ export function openSupportChat() {
   window.open(SUPPORT_URL, '_blank');
 }
 
-const PAGE_LABELS = {
-  home: 'Workspace',
-  tasks: 'Missions',
-  plans: 'DOGS Plans',
-  rig: 'DOGS Plans',
-  gram: '50-Ad Quest',
-  referral: 'Partner Squad',
-  wallet: 'Treasury',
-  profile: 'Account',
+const PAGE_LABEL_KEYS = {
+  home: 'header.workspace',
+  tasks: 'header.missions',
+  plans: 'header.dogsPlans',
+  rig: 'header.dogsPlans',
+  gram: 'header.adQuest',
+  referral: 'header.partnerSquad',
+  wallet: 'header.treasury',
+  profile: 'header.account',
 };
 
 export default function Header({ right, user, navigate, activePage }) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useTranslation();
   const isProfile = activePage === 'profile';
-  const pageTitle = PAGE_LABELS[activePage] || 'Workspace';
+  const pageTitle = t(PAGE_LABEL_KEYS[activePage] || 'header.workspace');
   const dogsBal = Math.floor(Number(user?.dogs_balance || 0));
 
   return (
@@ -59,7 +61,7 @@ export default function Header({ right, user, navigate, activePage }) {
             )}
             <div className="flex flex-col text-left leading-none">
               <span className="font-semibold text-[12.5px] text-ink truncate max-w-[85px] sm:max-w-[140px]">
-                {isProfile ? 'Back' : user.first_name || 'Member'}
+                {isProfile ? t('header.back') : user.first_name || t('header.member')}
               </span>
               {!isProfile && (
                 <span className="text-[10px] font-mono font-medium text-ink-soft md:hidden mt-0.5">

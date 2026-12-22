@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { showRewardedAd } from '../adUtils';
+import { useTranslation } from '../i18n/I18nContext';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -92,6 +93,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [gramStatusData, setGramStatusData] = useState(null);
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const reactorTimer = useReactorTimer();
 
   const [hasVisited, setHasVisited] = useState(false);
@@ -340,22 +342,22 @@ export default function Tasks({ user, refreshUser, navigate }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
-              Mission Board
+              {t('tasks.eyebrow')}
             </span>
             <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-              Tasks &amp; Bounties
+              {t('tasks.title')}
             </h1>
             <p className="text-xs text-ink-soft mt-0.5">
-              Every completed mission pays <span className="font-semibold text-ink">+10 DOGS 🦴</span>. Non-YouTube manual proofs auto-clear in 1h.
+              {t('tasks.subtitle')}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <div className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs font-medium text-ink-soft tabular-nums">
-              Available: <strong className="text-ink font-mono">{tasks.length}</strong>
+              {t('tasks.available')}: <strong className="text-ink font-mono">{tasks.length}</strong>
             </div>
             <div className="bg-surface border border-border rounded-xl px-3 py-1.5 text-xs font-medium text-ink-soft tabular-nums">
-              History: <strong className="text-ink font-mono">{submissions.length}</strong>
+              {t('tasks.history')}: <strong className="text-ink font-mono">{submissions.length}</strong>
             </div>
           </div>
         </div>
@@ -374,13 +376,13 @@ export default function Tasks({ user, refreshUser, navigate }) {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-bold text-ink">Cyber Ad Reactor</span>
+                    <span className="text-sm font-bold text-ink">{t('home.cyberReactorTitle')}</span>
                     <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/10 text-sky tabular-nums">
                       {reactorTimer.formatted}
                     </span>
                   </div>
                   <p className="text-[11px] text-ink-soft truncate mt-0.5">
-                    1,000 Ads &rarr; 2.00 GRAM + 20K TASKY
+                    {t('tasks.reactorSub')}
                   </p>
                 </div>
               </div>
@@ -401,13 +403,13 @@ export default function Tasks({ user, refreshUser, navigate }) {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-ink">Redeem Bounty Code</span>
+                  <span className="text-sm font-bold text-ink">{t('home.redeemBountyTitle')}</span>
                   <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-success-soft text-success">
                     +50 DOGS
                   </span>
                 </div>
                 <p className="text-[11px] text-ink-soft truncate mt-0.5">
-                  Claim today&apos;s secret channel drop code
+                  {t('tasks.bountySub')}
                 </p>
               </div>
             </div>
@@ -419,8 +421,8 @@ export default function Tasks({ user, refreshUser, navigate }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
             {[
-              { id: 'available', label: `Missions (${tasks.length})` },
-              { id: 'submissions', label: `History (${submissions.length})` },
+              { id: 'available', label: `${t('tasks.missionsTab')} (${tasks.length})` },
+              { id: 'submissions', label: `${t('tasks.historyTab')} (${submissions.length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -440,8 +442,8 @@ export default function Tasks({ user, refreshUser, navigate }) {
           {activeTab === 'available' && (
             <div className="inline-flex p-1 rounded-xl bg-surface-soft border border-border w-full sm:w-auto">
               {[
-                { id: 'internal', label: 'Tasky Missions' },
-                { id: 'partner', label: 'Partner Promos' },
+                { id: 'internal', label: t('tasks.internalTab') },
+                { id: 'partner', label: t('tasks.partnerTab') },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -476,7 +478,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-ink truncate">Gram Daily Quest</h3>
+                      <h3 className="text-sm font-bold text-ink truncate">{t('tasks.gramDailyQuest')}</h3>
                       {gramStatusData?.ads_watched_today >= (gramStatusData?.total_required_ads || 50) &&
                         !gramStatusData?.claimed_in_last_24h && (
                           <span className="w-2 h-2 rounded-full bg-success" />
@@ -484,8 +486,8 @@ export default function Tasks({ user, refreshUser, navigate }) {
                     </div>
                     <p className="text-xs text-ink-soft truncate mt-0.5 tabular-nums">
                       {gramStatusData
-                        ? `${gramStatusData.ads_watched_today}/${gramStatusData.total_required_ads || 50} ads watched today`
-                        : 'Watch 50 quick ads to claim 0.02 GRAM daily'}
+                        ? t('tasks.adsWatchedToday', { count: gramStatusData.ads_watched_today, total: gramStatusData.total_required_ads || 50 })
+                        : t('tasks.watch50AdsSub')}
                     </p>
                   </div>
                 </div>
@@ -514,33 +516,33 @@ export default function Tasks({ user, refreshUser, navigate }) {
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-brand text-white">
-                          Partner Launchpad
+                          {t('tasks.partnerLaunchpad')}
                         </span>
                         <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-warning-soft text-warning border border-warning/25">
-                          From 1.00 GRAM
+                          {t('tasks.from1Gram')}
                         </span>
                       </div>
                       <h3 className="font-display text-lg font-bold text-ink leading-snug">
-                        Promote Your Project to Active Tasky Users
+                        {t('tasks.promoteTitle')}
                       </h3>
                       <p className="text-xs text-ink-soft leading-relaxed">
-                        Acquire real Telegram channel members, bot users, or website visitors with instant TON or Vault checkout.
+                        {t('tasks.promoteDesc')}
                       </p>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-surface-soft border border-border text-ink-soft">
                           500 Users = 0.5 GRAM
                         </span>
                         <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-surface-soft border border-border text-ink-soft">
-                          Channels · Bots · Web
+                          {t('tasks.channelsBotsWeb')}
                         </span>
                         <span className="text-[10.5px] font-mono px-2.5 py-1 rounded-lg bg-success-soft border border-success/20 text-success">
-                          Instant Activation
+                          {t('tasks.instantActivation')}
                         </span>
                       </div>
                     </div>
                   </div>
                   <Button variant="primary" size="md" className="shrink-0 sm:self-center">
-                    Launch Campaign
+                    {t('tasks.launchCampaign')}
                     <ExternalLink size={14} />
                   </Button>
                 </div>
@@ -549,9 +551,9 @@ export default function Tasks({ user, refreshUser, navigate }) {
 
             {/* Task Grid */}
             {tasks.length === 0 ? (
-              <EmptyState title="All missions completed" message="You have completed every available mission for now." />
+              <EmptyState title={t('tasks.allCompletedTitle')} message={t('tasks.allCompletedMsg')} />
             ) : filteredTasks.length === 0 ? (
-              <EmptyState title="No missions in this tab" message="Switch categories or check back soon for new drops." />
+              <EmptyState title={t('tasks.noMissionsTabTitle')} message={t('tasks.noMissionsTabMsg')} />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredTasks.map((task) => {
@@ -622,7 +624,7 @@ export default function Tasks({ user, refreshUser, navigate }) {
             )}
           </div>
         ) : submissions.length === 0 ? (
-          <EmptyState title="No submissions yet" message="Complete a mission to track verification status here." />
+          <EmptyState title={t('tasks.noSubmissionsTitle')} message={t('tasks.noSubmissionsMsg')} />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {submissions.map((sub) => {

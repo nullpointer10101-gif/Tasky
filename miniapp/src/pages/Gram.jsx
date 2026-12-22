@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 import { getGramStatus, claimGramReward, watchGramAd, startWatchGramAd, verifyGramSuffix } from '../api';
 import triggerConfetti from '../confetti';
 import { showRewardedAd, prefetchGramAd } from '../adUtils';
@@ -43,6 +44,7 @@ export default function Gram({ user, refreshUser }) {
   const [rewardCelebration, setRewardCelebration] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
   const { showToast } = useToast();
+  const { t } = useTranslation();
 
   const refCode = status?.referral_code || user?.referral_code || user?.telegram_id || '';
   const refLink = `https://t.me/TaskyAppbot?start=${refCode}`;
@@ -311,13 +313,13 @@ export default function Gram({ user, refreshUser }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-success">
-            Daily Sponsor Quest
+            {t('gram.eyebrow')}
           </span>
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-            50-Ad GRAM Quest
+            {t('gram.title')}
           </h1>
           <p className="text-xs text-ink-soft mt-0.5">
-            Complete 50 daily sponsor ads to unlock an automated 0.02 GRAM payout on TON.
+            {t('gram.subtitle')}
           </p>
         </div>
 
@@ -329,12 +331,12 @@ export default function Gram({ user, refreshUser }) {
               {status.gram_wallet_address.slice(0, 6)}...{status.gram_wallet_address.slice(-4)}
             </span>
             <span className="text-[10px] font-mono font-bold bg-success-soft text-success px-2 py-0.5 rounded-full">
-              Auto Payout
+              {t('gram.autoPayout')}
             </span>
           </div>
         ) : (
           <Button variant="secondary" size="sm" onClick={() => tonConnectUI.openModal()}>
-            <Wallet size={14} /> Connect TON Wallet
+            <Wallet size={14} /> {t('gram.connectTonWallet')}
           </Button>
         )}
       </div>
@@ -348,8 +350,8 @@ export default function Gram({ user, refreshUser }) {
                 <Lock size={24} />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold text-ink">Daily Quota Completed</h2>
-                <p className="text-xs text-ink-soft mt-0.5">Next 0.02 GRAM quest unlocks in</p>
+                <h2 className="font-display text-lg font-bold text-ink">{t('gram.quotaCompleted')}</h2>
+                <p className="text-xs text-ink-soft mt-0.5">{t('gram.nextQuestIn')}</p>
               </div>
               <div className="bg-surface-soft border border-border rounded-2xl py-4 px-6 font-mono text-3xl font-bold text-ink tabular-nums">
                 {claimCountdown}
@@ -366,8 +368,8 @@ export default function Gram({ user, refreshUser }) {
                     {isQuestFinished ? <Trophy size={20} /> : <Coins size={20} />}
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-ink">Daily Quest Progress</h2>
-                    <p className="text-xs text-ink-soft">Reward: 0.02 GRAM</p>
+                    <h2 className="text-base font-bold text-ink">{t('gram.questProgress')}</h2>
+                    <p className="text-xs text-ink-soft">{t('gram.rewardLabel')}</p>
                   </div>
                 </div>
                 <span className="font-mono text-lg font-bold text-ink tabular-nums">
@@ -398,11 +400,11 @@ export default function Gram({ user, refreshUser }) {
                 <Button variant="primary" className="w-full py-3.5" onClick={handleWatchAd} disabled={isWatchingAd}>
                   {isWatchingAd ? (
                     <>
-                      <Loader2 size={15} className="animate-spin" /> Opening Sponsor Ad...
+                      <Loader2 size={15} className="animate-spin" /> {t('gram.openingAd')}
                     </>
                   ) : (
                     <>
-                      <Play size={15} /> Watch Ad ({reqAdexium - adexiumCount} Left)
+                      <Play size={15} /> {t('gram.watchAdLeft', { left: reqAdexium - adexiumCount })}
                     </>
                   )}
                 </Button>
@@ -410,16 +412,16 @@ export default function Gram({ user, refreshUser }) {
                 <div className="space-y-3 pt-1">
                   {!suffixOk && (
                     <div className="bg-warning-soft border border-warning/25 rounded-2xl p-4 space-y-2.5">
-                      <p className="text-xs font-bold text-warning">Add | Tasky 🐾 to your Telegram Name before claiming</p>
+                      <p className="text-xs font-bold text-warning">{t('gram.addSuffixPrompt')}</p>
                       <div className="flex items-center gap-2">
                         <div className="flex-1 bg-surface border border-border rounded-xl px-3 py-2 flex items-center justify-between">
                           <span className="font-mono text-xs font-bold text-ink">{SUFFIX}</span>
                           <button onClick={copySuffix} className="text-xs font-semibold text-brand-ink">
-                            {suffixCopied ? 'Copied' : 'Copy'}
+                            {suffixCopied ? t('common.copied') : t('common.copy')}
                           </button>
                         </div>
                         <Button variant="secondary" size="sm" onClick={recheckName} disabled={suffixChecking}>
-                          {suffixChecking ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Recheck
+                          {suffixChecking ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} {t('gram.recheck')}
                         </Button>
                       </div>
                     </div>
@@ -428,11 +430,11 @@ export default function Gram({ user, refreshUser }) {
                   {status?.requires_referrals && !status?.referral_requirement_met && (
                     <div className="bg-warning-soft border border-warning/25 rounded-2xl p-4 space-y-2.5">
                       <p className="text-xs font-bold text-warning">
-                        1-Time Verification: Invite 2 friends ({status?.total_referrals || 0}/2)
+                        {t('gram.invite2Friends', { count: status?.total_referrals || 0 })}
                       </p>
                       <div className="flex gap-2">
                         <Button variant="primary" size="sm" className="flex-1" onClick={handleShareReferral}>
-                          <Users size={13} /> Invite Friends
+                          <Users size={13} /> {t('plans.inviteFriends')}
                         </Button>
                         <Button variant="secondary" size="sm" onClick={handleCopyReferral}>
                           {copiedRef ? <Check size={13} /> : <Copy size={13} />}
@@ -453,14 +455,14 @@ export default function Gram({ user, refreshUser }) {
                     }
                   >
                     {isSubmitting
-                      ? 'Processing Claim...'
+                      ? t('gram.processingClaim')
                       : !isWalletConnected
-                        ? 'Connect TON Wallet First'
+                        ? t('gram.connectWalletFirst')
                         : !suffixOk
-                          ? 'Add | Tasky 🐾 Suffix Above'
+                          ? t('gram.addSuffixBtn')
                           : status?.requires_referrals && !status?.referral_requirement_met
-                            ? 'Complete 2-Friend Verification Above'
-                            : 'Claim 0.02 GRAM Now'}
+                            ? t('gram.complete2RefBtn')
+                            : t('gram.claimNow')}
                   </Button>
                 </div>
               )}
@@ -472,8 +474,8 @@ export default function Gram({ user, refreshUser }) {
         <div className="lg:col-span-5 space-y-4">
           <Card padding="p-5" className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-ink">Claim History</h3>
-              <span className="font-mono text-[10px] text-ink-soft">Daily 0.02 GRAM</span>
+              <h3 className="text-sm font-bold text-ink">{t('gram.claimHistory')}</h3>
+              <span className="font-mono text-[10px] text-ink-soft">{t('gram.dailyAmount')}</span>
             </div>
 
             {claimsHistory.length > 0 ? (
@@ -519,16 +521,16 @@ export default function Gram({ user, refreshUser }) {
                 })}
               </div>
             ) : (
-              <p className="text-xs text-ink-soft py-4 text-center">No claim history yet.</p>
+              <p className="text-xs text-ink-soft py-4 text-center">{t('gram.noHistory')}</p>
             )}
           </Card>
 
           <Card padding="p-4" className="border-danger/30 bg-danger-soft/40 space-y-1.5">
             <h4 className="text-xs font-bold text-danger uppercase tracking-wider flex items-center gap-1.5">
-              <AlertCircle size={14} /> Payment Proof Rule
+              <AlertCircle size={14} /> {t('gram.proofRuleTitle')}
             </h4>
             <p className="text-xs text-ink-soft leading-relaxed">
-              Share a screenshot of your payout in{' '}
+              {t('gram.proofRuleDesc')}{' '}
               <a
                 href="https://t.me/TaskyOfficialCommunity"
                 target="_blank"
@@ -536,8 +538,7 @@ export default function Gram({ user, refreshUser }) {
                 className="text-brand-ink underline font-semibold"
               >
                 @TaskyOfficialCommunity
-              </a>{' '}
-              after receiving payment.
+              </a>
             </p>
           </Card>
         </div>

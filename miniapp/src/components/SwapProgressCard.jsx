@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRightLeft, ChevronRight } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
 
 export default function SwapProgressCard({
   balance = 0,
@@ -8,6 +9,7 @@ export default function SwapProgressCard({
   targetUsd = 1.0,
   onNavigate,
 }) {
+  const { t } = useTranslation();
   const safeRate = Number(taskyPerUsdt) > 0 ? Number(taskyPerUsdt) : 20000;
   const safeTargetUsd = Number(targetUsd) > 0 ? Number(targetUsd) : 1.0;
   const currentBalance = Number(balance) || 0;
@@ -58,7 +60,7 @@ export default function SwapProgressCard({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <ArrowRightLeft size={13} className="text-success shrink-0" />
-              <h3 className="text-sm font-bold text-ink leading-tight truncate">USDT Swap Goal</h3>
+              <h3 className="text-sm font-bold text-ink leading-tight truncate">{t('swapCard.title')}</h3>
             </div>
             <p className="font-mono text-xs font-semibold text-success tabular-nums mt-0.5">
               ${currentUsd.toFixed(2)} <span className="text-ink-faint">/ ${safeTargetUsd.toFixed(2)}</span>
@@ -71,7 +73,7 @@ export default function SwapProgressCard({
           onClick={() => onNavigate && onNavigate('wallet')}
           className="shrink-0 px-3.5 py-2 rounded-xl bg-brand text-white font-semibold text-xs hover:opacity-95 active:scale-95 transition-all flex items-center gap-1 shadow-sm"
         >
-          <span>{isEligible ? 'Swap' : 'Open'}</span>
+          <span>{isEligible ? t('swapCard.swap') : t('home.open')}</span>
           <ChevronRight size={13} />
         </button>
       </div>
@@ -88,10 +90,10 @@ export default function SwapProgressCard({
         <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft tabular-nums">
           <span>
             {isEligible ? (
-              <strong className="text-success">Unlocked for swap</strong>
+              <strong className="text-success">{t('swapCard.unlocked')}</strong>
             ) : (
               <>
-                <strong className="text-ink">${Math.max(0, safeTargetUsd - currentUsd).toFixed(2)}</strong> left ({Math.max(0, targetTasky - Math.floor(currentBalance)).toLocaleString()} TSK)
+                <strong className="text-ink">${Math.max(0, safeTargetUsd - currentUsd).toFixed(2)}</strong> {t('swapCard.left')} ({Math.max(0, targetTasky - Math.floor(currentBalance)).toLocaleString()} TSK)
               </>
             )}
           </span>

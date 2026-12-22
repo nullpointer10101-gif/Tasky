@@ -43,9 +43,11 @@ import {
 } from '../api';
 import triggerConfetti from '../confetti';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 import { useTonAddress, useTonConnectUI } from '@tonconnect/ui-react';
 
 export default function Wallet({ user, refreshUser, navigate }) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState('withdraw');
   const [rates, setRates] = useState([]);
   const [history, setHistory] = useState([]);
@@ -485,9 +487,9 @@ export default function Wallet({ user, refreshUser, navigate }) {
   };
 
   const tabs = [
-    { id: 'withdraw', label: 'Withdraw', icon: WalletIcon },
-    { id: 'swap', label: 'Swap', icon: ArrowRightLeft },
-    { id: 'history', label: 'Ledger', icon: History },
+    { id: 'withdraw', label: t('wallet.tabWithdraw'), icon: WalletIcon },
+    { id: 'swap', label: t('wallet.tabSwap'), icon: ArrowRightLeft },
+    { id: 'history', label: t('wallet.tabLedger'), icon: History },
   ];
 
   const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
@@ -500,10 +502,10 @@ export default function Wallet({ user, refreshUser, navigate }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-ink">
-            TON Treasury
+            {t('wallet.eyebrow')}
           </span>
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
-            Withdrawals &amp; Swaps
+            {t('wallet.title')}
           </h1>
         </div>
 
@@ -534,7 +536,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
       <div className="hero-mesh-card rounded-3xl p-4 sm:p-5 grid grid-cols-3 gap-3">
         <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
           <span className="text-[10px] font-mono uppercase tracking-wider text-brand-ink block">
-            TASKY Vault
+            {t('wallet.taskyVault')}
           </span>
           <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
             {Math.floor(Number(balance || 0)).toLocaleString()}
@@ -542,7 +544,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
         </div>
         <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
           <span className="text-[10px] font-mono uppercase tracking-wider text-success block">
-            GRAM Balance
+            {t('wallet.gramBalance')}
           </span>
           <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
             {parseFloat(gramInfo?.gram_balance || 0).toFixed(4)}
@@ -550,7 +552,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
         </div>
         <div className="bg-surface-soft/80 border border-border rounded-2xl p-3">
           <span className="text-[10px] font-mono uppercase tracking-wider text-warning block">
-            DOGS Balance
+            {t('wallet.dogsBalance')}
           </span>
           <span className="font-mono text-base sm:text-lg font-bold text-ink tabular-nums mt-1 block truncate">
             {dogsAvail.toFixed(0)} 🦴
@@ -572,13 +574,13 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     </div>
                     <div>
                       <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-warning">
-                        Auto Jetton Payout
+                        {t('wallet.autoJettonPayout')}
                       </span>
-                      <h3 className="text-base font-bold text-ink leading-tight">DOGS Withdrawal</h3>
+                      <h3 className="text-base font-bold text-ink leading-tight">{t('wallet.dogsWithdrawal')}</h3>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-[10px] font-medium uppercase text-ink-soft">Available</p>
+                    <p className="text-[10px] font-medium uppercase text-ink-soft">{t('wallet.available')}</p>
                     <p className="font-mono text-base font-bold text-ink tabular-nums">
                       {dogsAvail.toFixed(0)} <span className="text-xs text-ink-soft">DOGS</span>
                     </p>
@@ -593,7 +595,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       step="1"
                       value={withdrawDogsAmount}
                       onChange={(e) => setWithdrawDogsAmount(e.target.value)}
-                      placeholder={`Min ${minDogs} DOGS`}
+                      placeholder={t('wallet.minDogsPlaceholder', { min: minDogs })}
                       className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
                     <button
@@ -601,7 +603,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       onClick={() => setWithdrawDogsAmount(String(Math.floor(dogsAvail)))}
                       className="px-3.5 py-2.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-ink text-xs font-mono font-bold transition-colors"
                     >
-                      MAX
+                      {t('wallet.max')}
                     </button>
                   </div>
 
@@ -609,18 +611,18 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     type="text"
                     value={withdrawDogsWallet}
                     onChange={(e) => setWithdrawDogsWallet(e.target.value)}
-                    placeholder="TON Wallet Address (UQ... / EQ...)"
+                    placeholder={t('wallet.tonAddressPlaceholder')}
                     className="w-full bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-xs text-ink font-mono placeholder:text-ink-faint focus:outline-none focus:border-brand"
                   />
 
                   <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
                     <span>
-                      Min: {minDogs} DOGS · Daily Limit:{' '}
+                      {t('wallet.minDogsLimit', { min: minDogs })}{' '}
                       <strong className={dogsInfo?.has_reached_daily_limit ? 'text-danger' : 'text-ink'}>
                         {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
                       </strong>
                     </span>
-                    <span className="text-success font-semibold">Auto On-Chain TX</span>
+                    <span className="text-success font-semibold">{t('wallet.autoOnChainTx')}</span>
                   </div>
 
                   {(() => {

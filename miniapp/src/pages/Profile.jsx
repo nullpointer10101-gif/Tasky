@@ -166,9 +166,9 @@ function Profile({ user }) {
                   {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink">Appearance Theme</p>
+                  <p className="text-sm font-semibold text-ink">{t('profile.appearanceTheme')}</p>
                   <p className="text-[11px] text-ink-soft">
-                    {theme === 'dark' ? 'Obsidian Slate (Dark)' : 'Alabaster Paper (Light)'}
+                    {theme === 'dark' ? t('profile.darkThemeName') : t('profile.lightThemeName')}
                   </p>
                 </div>
                 <button
@@ -176,7 +176,7 @@ function Profile({ user }) {
                   onClick={toggleTheme}
                   className="px-3 py-1.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-xs font-semibold text-ink transition-colors"
                 >
-                  Switch to {theme === 'dark' ? 'Light' : 'Dark'}
+                  {theme === 'dark' ? t('profile.switchToLight') : t('profile.switchToDark')}
                 </button>
               </div>
 
@@ -206,14 +206,12 @@ function Profile({ user }) {
                 <button
                   type="button"
                   onClick={handleToggleNotifs}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${
-                    notificationsOn ? 'bg-brand' : 'bg-surface-soft border border-border-strong'
-                  }`}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${notificationsOn ? 'bg-brand' : 'bg-surface-soft border border-border-strong'
+                    }`}
                 >
                   <div
-                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
-                      notificationsOn ? 'left-5' : 'left-0.5'
-                    }`}
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${notificationsOn ? 'left-5' : 'left-0.5'
+                      }`}
                   />
                 </button>
               </div>
@@ -344,11 +342,10 @@ function Profile({ user }) {
                   <button
                     key={l.code}
                     onClick={() => handleSelectLang(l.code, l.label)}
-                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-colors ${
-                      lang === l.code
-                        ? 'bg-brand-soft border-brand/30 text-brand-ink'
-                        : 'bg-surface-soft border-border text-ink hover:bg-surface-hover'
-                    }`}
+                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-colors ${lang === l.code
+                      ? 'bg-brand-soft border-brand/30 text-brand-ink'
+                      : 'bg-surface-soft border-border text-ink hover:bg-surface-hover'
+                      }`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-xl">{l.flag}</span>

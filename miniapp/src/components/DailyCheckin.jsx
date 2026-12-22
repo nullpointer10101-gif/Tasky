@@ -6,6 +6,7 @@ import Card from './Card';
 import Button from './Button';
 import { checkin } from '../api';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 import triggerConfetti from '../confetti';
 
 const DOGS_CHECKIN_REWARDS = [5, 7, 10, 12, 16, 20, 30];
@@ -16,6 +17,7 @@ export default function DailyCheckin({ user, refreshUser }) {
   const [reward, setReward] = useState(null);
   const [timeRemaining, setTimeRemaining] = useState('');
   const { showToast } = useToast();
+  const { t } = useTranslation();
 
   let checkedInToday = false;
   let msRemaining = 0;
@@ -121,14 +123,14 @@ export default function DailyCheckin({ user, refreshUser }) {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-display text-sm sm:text-base font-bold text-ink leading-tight">
-                7-Day DOGS Streak
+                {t('checkin.title')}
               </h2>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning">
                 100 DOGS / wk
               </span>
             </div>
             <p className="text-[11px] text-ink-soft mt-0.5">
-              Continuous check-in boosts your DOGS toward 100 DOGS withdrawal
+              {t('checkin.subtitle')}
             </p>
           </div>
         </div>
@@ -188,8 +190,8 @@ export default function DailyCheckin({ user, refreshUser }) {
               <div className="text-[11px] text-ink-soft flex items-center justify-between sm:justify-start gap-2 bg-surface-soft border border-border rounded-2xl px-3.5 py-2.5 flex-1">
                 <span>
                   {checkedInToday
-                    ? 'Today claimed — keep the streak unbroken tomorrow'
-                    : `Day ${nextDayToClaim} reward ready to unlock`}
+                    ? t('checkin.claimedSubtitle')
+                    : t('checkin.dayReady', { day: nextDayToClaim })}
                 </span>
                 <span className="font-mono font-bold text-warning shrink-0">
                   +{nextRewardDogs} DOGS
@@ -203,13 +205,13 @@ export default function DailyCheckin({ user, refreshUser }) {
                 className="sm:w-auto w-full shrink-0 font-mono text-xs uppercase tracking-wide py-3 px-5 rounded-2xl"
               >
                 {claiming ? (
-                  'Claiming...'
+                  t('checkin.claiming')
                 ) : checkedInToday ? (
-                  timeRemaining ? `Next in ${timeRemaining}` : 'Claimed Today ✓'
+                  timeRemaining ? t('checkin.nextIn', { time: timeRemaining }) : t('checkin.claimedToday')
                 ) : (
                   <span className="inline-flex items-center gap-1.5">
                     <Sparkles size={14} />
-                    Claim +{nextRewardDogs} DOGS
+                    {t('checkin.claimBtn', { amount: nextRewardDogs })}
                   </span>
                 )}
               </Button>
@@ -227,13 +229,13 @@ export default function DailyCheckin({ user, refreshUser }) {
               <span className="text-[9px] font-bold uppercase mt-0.5">DOGS</span>
             </div>
             <h3 className="text-base font-bold text-ink mb-1">
-              Day {reward.day_in_cycle || 1} Check-In Recorded
+              {t('checkin.recordedTitle', { day: reward.day_in_cycle || 1 })}
             </h3>
             <p className="text-xs text-ink-soft mb-4">
-              Active streak: {reward.new_streak} day{reward.new_streak === 1 ? '' : 's'}.
+              {t('checkin.activeStreak', { count: reward.new_streak })}
             </p>
             <Button variant="primary" size="sm" onClick={() => setReward(null)}>
-              Continue
+              {t('common.continue')}
             </Button>
           </motion.div>
         )}

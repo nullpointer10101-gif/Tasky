@@ -7,8 +7,8 @@ import { getGramStatus } from '../api';
 const NAV_ITEMS = [
   { id: 'home', key: 'nav.home', Icon: LayoutGrid },
   { id: 'tasks', key: 'nav.tasks', Icon: CheckSquare },
-  { id: 'plans', key: 'Plans', Icon: Crown },
-  { id: 'gram', key: 'Gram', Icon: Sparkles },
+  { id: 'plans', key: 'nav.plans', Icon: Crown },
+  { id: 'gram', key: 'nav.gram', Icon: Sparkles },
   { id: 'referral', key: 'nav.referral', Icon: Users },
   { id: 'wallet', key: 'nav.wallet', Icon: Wallet },
 ];
@@ -33,7 +33,7 @@ export default function BottomNav({ active, onChange, user }) {
         {NAV_ITEMS.map(({ id, key, Icon }) => {
           const isActive = active === id;
           const showDot = id === 'gram' && gramStatus && !gramStatus.claimed_in_last_24h;
-          const label = key.startsWith('nav.') ? t(key) : key;
+          const label = t(key);
 
           return (
             <button

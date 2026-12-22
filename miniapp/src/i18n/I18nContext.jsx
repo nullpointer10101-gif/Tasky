@@ -14,10 +14,21 @@ const I18nContext = createContext(null);
 
 export const useTranslation = () => useContext(I18nContext);
 
+function resolveInitialLang() {
+  const saved = localStorage.getItem('tasky_lang');
+  if (saved && dictionaries[saved]) return saved;
+  const tgCode = (window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code || '').toLowerCase().slice(0, 2);
+  if (tgCode && dictionaries[tgCode]) return tgCode;
+  return 'en';
+}
+
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(() => {
-    return localStorage.getItem('tasky_lang') || 'en';
-  });
+  const [lang, setLang] = useState(resolveInitialLang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
 
   const changeLanguage = (newLang) => {
     if (dictionaries[newLang]) {
@@ -26,21 +37,25 @@ export function I18nProvider({ children }) {
     }
   };
 
-  const t = (key) => {
+  const t = (key, params) => {
     const keys = key.split('.');
     let value = dictionaries[lang];
     for (const k of keys) {
       if (value === undefined || value === null) break;
       value = value[k];
     }
-    // Fallback to English if key doesn't exist in selected language
     if (value === undefined || value === null) {
       let fallback = dictionaries['en'];
       for (const k of keys) {
         if (fallback === undefined || fallback === null) break;
         fallback = fallback[k];
       }
-      return fallback || key; // Return key if not even in English
+      value = fallback ?? key;
+    }
+    if (typeof value === 'string' && params && typeof params === 'object') {
+      return value.replace(/\{\{(\w+)\}\}/g, (_, p) =>
+        params[p] !== undefined && params[p] !== null ? String(params[p]) : ''
+      );
     }
     return value;
   };

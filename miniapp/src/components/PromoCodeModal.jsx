@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Gift, X, Sparkles, Loader2, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { useToast } from '../App';
+import { useTranslation } from '../i18n/I18nContext';
 import triggerConfetti from '../confetti';
 import { showRewardedAd } from '../adUtils';
 import { redeemPromoCode } from '../api';
@@ -10,6 +11,7 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
   const [code, setCode] = useState('');
   const [isRedeeming, setIsRedeeming] = useState(false);
   const { showToast } = useToast();
+  const { t } = useTranslation();
 
   const handleRedeem = async () => {
     const cleanCode = code.trim().toUpperCase();
@@ -90,20 +92,19 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
                 </div>
                 <div>
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-brand block">
-                    Daily Drop Code
+                    {t('promo.eyebrow')}
                   </span>
-                  <h2 className="font-display text-lg font-bold text-ink">Redeem Bounty</h2>
+                  <h2 className="font-display text-lg font-bold text-ink">{t('promo.title')}</h2>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-surface-soft border border-border mb-4 flex items-center justify-between">
-                <span className="text-xs text-ink-soft">Daily Bounty Payout</span>
+                <span className="text-xs text-ink-soft">{t('promo.dailyPayout')}</span>
                 <span className="font-mono text-sm font-bold text-warning">+50 DOGS 🦴</span>
               </div>
 
               <p className="text-xs text-ink-soft mb-3.5 leading-relaxed">
-                Enter today&apos;s daily code from the official channel to claim instant{' '}
-                <strong className="text-ink">+50 DOGS 🦴</strong> rewards.
+                {t('promo.desc')}
               </p>
 
               {/* Get Today's Code Button */}
@@ -123,7 +124,7 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
               >
                 <span className="flex items-center gap-2">
                   <Sparkles size={14} />
-                  Get Today&apos;s Promo Code
+                  {t('promo.getTodaysCode')}
                 </span>
                 <span className="inline-flex items-center gap-1 font-mono text-[10.5px] opacity-90">
                   @Tasky_Official <ExternalLink size={12} />
@@ -151,12 +152,12 @@ export default function PromoCodeModal({ isOpen, onClose, onRedeemSuccess, user 
                 {isRedeeming ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
-                    Verifying Code...
+                    {t('promo.verifying')}
                   </>
                 ) : (
                   <>
                     <Sparkles size={16} />
-                    Claim +50 DOGS Bounty
+                    {t('promo.claimBtn')}
                     <ArrowUpRight size={15} />
                   </>
                 )}

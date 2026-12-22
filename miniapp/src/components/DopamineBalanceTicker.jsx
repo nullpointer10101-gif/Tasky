@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, TrendingUp } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
 
 export default function DopamineBalanceTicker({
   balance = 0,
@@ -9,6 +10,7 @@ export default function DopamineBalanceTicker({
   usdtRate = 20000,
   onNavigate,
 }) {
+  const { t } = useTranslation();
   const safeUsdtRate = Number(usdtRate) > 0 ? Number(usdtRate) : 20000;
   const baseBalance = Number(balance) || 0;
   const gramNum = Number(gramBalance) || 0;
@@ -50,7 +52,7 @@ export default function DopamineBalanceTicker({
       id: 'gram',
       label: 'GRAM',
       primary: formattedGram,
-      secondary: '0.01 Min Payout',
+      secondary: t('ticker.gramMinPayout'),
       barColor: 'bg-sky',
       ringClass: 'border-sky/25 hover:border-sky/50',
       badgeTone: 'text-sky',
@@ -61,7 +63,7 @@ export default function DopamineBalanceTicker({
       id: 'dogs',
       label: 'DOGS',
       primary: formattedDogs,
-      secondary: '50 Min Payout',
+      secondary: t('ticker.dogsMinPayout'),
       barColor: 'bg-warning',
       ringClass: 'border-warning/25 hover:border-warning/50',
       badgeTone: 'text-warning',
@@ -76,7 +78,7 @@ export default function DopamineBalanceTicker({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.16em] text-ink-soft">
-              TASKY Valuation
+              {t('ticker.taskyValuation')}
             </span>
             <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-success bg-success-soft border border-success/20 px-2 py-0.5 rounded-full tabular-nums">
               <TrendingUp size={10} />

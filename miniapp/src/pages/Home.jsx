@@ -26,11 +26,11 @@ import { useTranslation } from '../i18n/I18nContext';
 import { getReferral, getSwapRates, getMiningStatus } from '../api';
 import { useToast } from '../App';
 
-function getGreeting() {
+function getGreetingKey() {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return 'home.goodMorning';
+  if (h < 18) return 'home.goodAfternoon';
+  return 'home.goodEvening';
 }
 
 export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, onOpenPromoModal }) {
@@ -80,28 +80,28 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
 
   const quickActions = [
     {
-      label: 'Missions',
+      label: t('home.missions'),
       badge: '+10 🦴',
       icon: ListChecks,
       tone: 'bg-success-soft text-success border-success/25',
       onClick: () => navigate && navigate('tasks'),
     },
     {
-      label: 'Daily Code',
+      label: t('home.dailyCode'),
       badge: '+50 🦴',
       icon: Gift,
       tone: 'bg-warning-soft text-warning border-warning/25',
       onClick: () => (onOpenPromoModal ? onOpenPromoModal() : navigate && navigate('tasks')),
     },
     {
-      label: 'Cash Out',
+      label: t('home.cashOut'),
       badge: 'TON',
       icon: ArrowRightLeft,
       tone: 'bg-brand-soft text-brand-ink border-brand/25',
       onClick: () => navigate && navigate('wallet'),
     },
     {
-      label: 'Invite',
+      label: t('home.invite'),
       badge: '+100 🦴',
       icon: Users,
       tone: 'bg-sky/10 text-sky border-sky/25',
@@ -147,11 +147,11 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-ink-soft">
-            {getGreeting()},{' '}
-            <span className="text-ink font-semibold">{user.first_name || 'Member'}</span>
+            {t(getGreetingKey())},{' '}
+            <span className="text-ink font-semibold">{user.first_name || t('header.member')}</span>
           </p>
           <h1 className="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-ink">
-            Command Center
+            {t('home.commandCenter')}
           </h1>
         </div>
 
@@ -162,7 +162,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
         >
           <div className="flex items-center gap-2">
             <Rocket size={14} className="text-brand-ink" />
-            <span className="text-xs font-semibold text-ink">TGE Roadmap</span>
+            <span className="text-xs font-semibold text-ink">{t('home.tgeRoadmap')}</span>
           </div>
           <span className="font-mono text-[10.5px] font-bold text-brand-ink bg-brand-soft px-2 py-0.5 rounded-full">
             87%
@@ -253,22 +253,22 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="px-2 py-0.5 rounded-full bg-warning text-black font-mono text-[9px] font-extrabold uppercase tracking-wider animate-pulse">
-                NEW PACKS LIVE
+                {t('home.newPacksLive')}
               </span>
               <span className="font-mono text-[10px] font-bold text-success">
-                Up to 50,000 DOGS 🦴
+                {t('home.upTo50kDogs')} 🦴
               </span>
             </div>
             <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-1 truncate">
-              DOGS Earning Packs · Daily Payouts
+              {t('home.packsSpotlightTitle')}
             </h3>
             <p className="text-[11px] text-ink-soft truncate">
-              Free Pup Pack or 0.5–2.5 GRAM packs · Instant activation &amp; withdrawable DOGS
+              {t('home.packsSpotlightDesc')}
             </p>
           </div>
         </div>
         <div className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-2xl bg-warning text-black font-bold text-xs shadow-sm group-hover:scale-105 transition-transform">
-          <span className="hidden sm:inline">View Packs</span>
+          <span className="hidden sm:inline">{t('home.viewPacks')}</span>
           <ChevronRight size={15} />
         </div>
       </button>
@@ -286,13 +286,13 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
               🦴
             </div>
             <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning-soft text-warning">
-              +{referralData?.reward_per_referral || 100} DOGS / Ref
+              +{referralData?.reward_per_referral || 100} {t('home.dogsPerRef')}
             </span>
           </div>
           <div>
-            <h3 className="font-display text-sm font-bold text-ink">DOGS Referral Vault</h3>
+            <h3 className="font-display text-sm font-bold text-ink">{t('home.dogsRefVaultTitle')}</h3>
             <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              3 tasks per friend unlocks auto-payout on TON at 300 DOGS.
+              {t('home.dogsRefVaultDesc')}
             </p>
           </div>
           <div className="space-y-1.5">
@@ -302,7 +302,7 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
             <div className="flex items-center justify-between text-[10px] font-mono text-ink-faint tabular-nums">
               <span>{dogsBal.toFixed(0)} / 300 DOGS</span>
               <span className="text-warning font-semibold inline-flex items-center gap-0.5">
-                Open <ArrowUpRight size={11} />
+                {t('home.open')} <ArrowUpRight size={11} />
               </span>
             </div>
           </div>
@@ -319,17 +319,17 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
               <Gift size={18} />
             </div>
             <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-success-soft text-success border border-success/25">
-              +50 DOGS Daily
+              {t('home.dailyDogsBadge')}
             </span>
           </div>
           <div>
-            <h3 className="font-display text-sm font-bold text-ink">Redeem Bounty Code</h3>
+            <h3 className="font-display text-sm font-bold text-ink">{t('home.redeemBountyTitle')}</h3>
             <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-              Daily drop posted in @Tasky_Official. Enter code for instant DOGS.
+              {t('home.redeemBountyDesc')}
             </p>
           </div>
           <div className="flex items-center justify-between text-[11px] font-semibold text-brand-ink pt-1">
-            <span>Enter daily code</span>
+            <span>{t('home.enterDailyCode')}</span>
             <ChevronRight size={15} />
           </div>
         </button>
@@ -350,13 +350,13 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
               </span>
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-ink">Cyber Ad Reactor</h3>
+              <h3 className="font-display text-sm font-bold text-ink">{t('home.cyberReactorTitle')}</h3>
               <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-                Complete 1,000 ad views for 2.00 GRAM + 20K TASKY jackpot.
+                {t('home.cyberReactorDesc')}
               </p>
             </div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-sky pt-1">
-              <span>Inspect reactor</span>
+              <span>{t('home.inspectReactor')}</span>
               <ChevronRight size={15} />
             </div>
           </button>
@@ -371,17 +371,17 @@ export default function Home({ user, refreshUser, navigate, onOpenDogsCampaign, 
                 <Crown size={18} />
               </div>
               <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning-soft text-warning">
-                Up to 5,000/day
+                {t('home.upTo5000Day')}
               </span>
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-ink">DOGS Packs</h3>
+              <h3 className="font-display text-sm font-bold text-ink">{t('home.dogsPacksTitle')}</h3>
               <p className="text-[11px] text-ink-soft mt-1 leading-relaxed">
-                Free 10-ref Pup Pack or 0.5–2.5 GRAM packs paying up to 5,000 DOGS/day!
+                {t('home.dogsPacksDesc')}
               </p>
             </div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-warning pt-1">
-              <span>Open DOGS Plans</span>
+              <span>{t('home.openDogsPlans')}</span>
               <ChevronRight size={15} />
             </div>
           </button>
