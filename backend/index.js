@@ -29,7 +29,7 @@ const app = express();
 // Maximum Gzip compression for all responses — level 9 saves the most bandwidth
 // threshold: 512 ensures even small JSON API responses are compressed
 app.use(compression({
-  threshold: 512,
+  threshold: 128,
   level: 9,
   filter: (req, res) => {
     // Always compress unless the client explicitly opts out

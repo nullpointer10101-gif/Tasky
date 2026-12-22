@@ -1213,6 +1213,7 @@ router.get('/users', async (req, res) => {
       }
     }
 
+    const maxRows = Math.min(1000, Math.max(50, parseInt(req.query.limit, 10) || 200));
     const query = `
       SELECT 
         u.id, u.telegram_id, u.username, u.first_name, u.balance, u.gram_balance, COALESCE(u.dogs_balance, 0) as dogs_balance, COALESCE(u.is_trusted_dogs, FALSE) as is_trusted_dogs, u.total_referrals, u.valid_referrals, u.streak_days, u.is_banned, u.created_at, u.spins_available, u.withdrawal_ads_watched, u.total_ads_watched, u.gram_wallet_address, u.referrals_paused,
@@ -1221,7 +1222,7 @@ router.get('/users', async (req, res) => {
       FROM users u
       ${whereClause}
       ORDER BY ${orderClause}
-      LIMIT 1000
+      LIMIT ${maxRows}
     `;
     const { rows } = await pool.query(query, queryParams);
     res.json(rows);
