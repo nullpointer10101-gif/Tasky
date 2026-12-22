@@ -105,13 +105,15 @@ const TEMPLATES = [
     button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '7. 👑 NEW: DOGS Daily Yield Plans',
+    label: '7. 👑 NEW: DOGS Packs (Up to 100K DOGS)',
     text:
-      `👑 <b>NEW: DOGS DAILY PLANS ARE LIVE!</b>\n\n` +
-      `• 🎁 <b>Free Plan (10 New Refs):</b> <b>500 DOGS/day</b> × 3 Days\n` +
-      `• 💎 <b>Pro Plan (0.2 GRAM Wallet):</b> <b>1,500 DOGS/day</b> × 5 Days\n\n` +
-      `Claims add directly to your DOGS balance! 👇`,
-    button: '👑 Open DOGS Plans'
+      `👑 <b>NEW DOGS PACKS ARE LIVE!</b> 🔥\n\n` +
+      `• 🎁 <b>Pup Starter (Free · 10 Refs):</b> 500/day × 3d (1,500 DOGS)\n` +
+      `• 🐶 <b>Hound Boost (0.5 GRAM):</b> <b>3,000/day</b> × 5d (15K DOGS)\n` +
+      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <b>5,000/day</b> × 7d (35K DOGS)\n` +
+      `• 👑 <b>Top Dog (2.5 GRAM):</b> <b>10,000/day</b> × 10d (100K DOGS)\n\n` +
+      `⚡ Instant activation · Direct to DOGS balance! 👇`,
+    button: '👑 Open DOGS Packs'
   },
   {
     label: '8. 🔥 Tasks + Check-In + 50-Ad GRAM',
@@ -119,7 +121,7 @@ const TEMPLATES = [
       `💎 <b>STACK DOGS + GRAM EVERY DAY</b>\n\n` +
       `• Complete <b>50 ads</b> daily for <b>0.02 GRAM</b> 💎\n` +
       `• Earn <b>+10 DOGS</b>/task & <b>+100 DOGS</b>/ref 🦴\n` +
-      `• Claim daily DOGS Plans up to <b>1,500 DOGS/day</b> 👑\n\n` +
+      `• Claim daily DOGS Packs up to <b>10,000 DOGS/day</b> 👑\n\n` +
       `👇 Open @TaskyAppbot & grow both balances:`,
     button: '💎 Boost Earnings Now'
   },
@@ -131,6 +133,17 @@ const TEMPLATES = [
       `Real on-chain TX proofs posted on @TaskyPayouts ⚡\n\n` +
       `👇 Launch Tasky & earn today:`,
     button: '👑 Launch Tasky Vault'
+  },
+  {
+    label: '10. 🔥 2X DOGS Pack Offer (Up to 10K/day)',
+    text:
+      `🔥 <b>2X REWARDS — NEW DOGS OFFER!</b> 🦴\n\n` +
+      `Legacy 0.2 GRAM pack is gone — bigger packs are here:\n` +
+      `• <b>0.5 GRAM</b> ➔ <b>15,000 DOGS</b> (5 Days)\n` +
+      `• <b>1.0 GRAM</b> ➔ <b>35,000 DOGS</b> (7 Days) ⭐\n` +
+      `• <b>2.5 GRAM</b> ➔ <b>100,000 DOGS</b> (10 Days) 👑\n\n` +
+      `♻️ Re-buy anytime after your cycle completes! 👇`,
+    button: '🚀 Claim DOGS Pack'
   }
 ];
 
