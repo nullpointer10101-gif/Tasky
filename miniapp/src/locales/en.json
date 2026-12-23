@@ -193,19 +193,34 @@
         "description": "Invite 10 new active friends who complete at least 3 tasks. Once unlocked, claim +500 DOGS every 24h straight to your DOGS balance for 3 days (1,500 DOGS total)."
       },
       "hound_1500": {
-        "name": "Hound Boost Pack",
-        "tierTag": "STARTER",
-        "description": "Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (110,000 DOGS total)."
+        "name": "Legacy 0.5 GRAM Pack",
+        "tierTag": "LEGACY",
+        "description": "This 0.5 GRAM pack is no longer available for purchase. Existing holders can continue claiming until their remaining days expire."
       },
       "alpha_2500": {
         "name": "Alpha Pack",
-        "tierTag": "MOST POPULAR",
-        "description": "Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +5,000 DOGS every 24h for 7 days (310,000 DOGS total)."
+        "tierTag": "STARTER",
+        "description": "Entry-level paid DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (15,000 DOGS total)."
       },
       "top_dog_5000": {
         "name": "Top Dog Pack",
+        "tierTag": "MOST POPULAR",
+        "description": "Our most popular DOGS pack! Deposit 2.5 GRAM from your external TON wallet to unlock +6,000 DOGS every 24h for 7 days (42,000 DOGS total)."
+      },
+      "titan_5g": {
+        "name": "Titan Pack",
+        "tierTag": "PRO TIER",
+        "description": "Step up your daily DOGS yield! Deposit 5.0 GRAM from your external TON wallet and claim +9,000 DOGS every 24h for 10 days (90,000 DOGS total)."
+      },
+      "legend_8g": {
+        "name": "Legend Pack",
+        "tierTag": "VIP TIER",
+        "description": "Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +13,000 DOGS every 24h for 12 days (156,000 DOGS total)."
+      },
+      "whale_10g": {
+        "name": "Whale King Pack",
         "tierTag": "BEST VALUE",
-        "description": "Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +10,000 DOGS every 24h for 10 days (100,000 DOGS total)."
+        "description": "Our highest-tier DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +17,500 DOGS every 24h for 12 days (210,000 DOGS total)."
       },
       "apex_coming_soon": {
         "name": "Apex Pack",

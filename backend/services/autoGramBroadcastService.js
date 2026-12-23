@@ -105,13 +105,15 @@ const TEMPLATES = [
     button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '7. 👑 NEW: DOGS Packs (Up to 100K DOGS)',
+    label: '7. 👑 NEW: DOGS Packs (Up to 210K DOGS)',
     text:
       `👑 <b>NEW DOGS PACKS ARE LIVE!</b> 🔥\n\n` +
       `• 🎁 <b>Pup Starter (Free · 10 Refs):</b> 500/day × 3d (1,500 DOGS)\n` +
-      `• 🐶 <b>Hound Boost (0.5 GRAM):</b> <b>3,000/day</b> × 5d (15K DOGS)\n` +
-      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <b>5,000/day</b> × 7d (35K DOGS)\n` +
-      `• 👑 <b>Top Dog (2.5 GRAM):</b> <b>10,000/day</b> × 10d (100K DOGS)\n\n` +
+      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <b>3,000/day</b> × 5d (15K DOGS)\n` +
+      `• 👑 <b>Top Dog (2.5 GRAM):</b> <b>6,000/day</b> × 7d (42K DOGS)\n` +
+      `• ⚡ <b>Titan (5.0 GRAM):</b> <b>9,000/day</b> × 10d (90K DOGS)\n` +
+      `• 🔥 <b>Legend (8.0 GRAM):</b> <b>13,000/day</b> × 12d (156K DOGS)\n` +
+      `• 🐋 <b>Whale King (10.0 GRAM):</b> <b>17,500/day</b> × 12d (210K DOGS)\n\n` +
       `⚡ Instant activation · Direct to DOGS balance! 👇`,
     button: '👑 Open DOGS Packs'
   },
@@ -135,13 +137,14 @@ const TEMPLATES = [
     button: '👑 Launch Tasky Vault'
   },
   {
-    label: '10. 🔥 2X DOGS Pack Offer (Up to 10K/day)',
+    label: '10. 🔥 DOGS Packs (1.0 to 10.0 GRAM · Up to 210K DOGS)',
     text:
-      `🔥 <b>2X REWARDS — NEW DOGS OFFER!</b> 🦴\n\n` +
-      `Legacy 0.2 GRAM pack is gone — bigger packs are here:\n` +
-      `• <b>0.5 GRAM</b> ➔ <b>15,000 DOGS</b> (5 Days)\n` +
-      `• <b>1.0 GRAM</b> ➔ <b>35,000 DOGS</b> (7 Days) ⭐\n` +
-      `• <b>2.5 GRAM</b> ➔ <b>100,000 DOGS</b> (10 Days) 👑\n\n` +
+      `🔥 <b>NEW DOGS PACKS — START FROM 1.0 GRAM!</b> 🦴\n\n` +
+      `• <b>1.0 GRAM</b> ➔ <b>15,000 DOGS</b> (5 Days)\n` +
+      `• <b>2.5 GRAM</b> ➔ <b>42,000 DOGS</b> (7 Days) ⭐\n` +
+      `• <b>5.0 GRAM</b> ➔ <b>90,000 DOGS</b> (10 Days)\n` +
+      `• <b>8.0 GRAM</b> ➔ <b>156,000 DOGS</b> (12 Days)\n` +
+      `• <b>10.0 GRAM</b> ➔ <b>210,000 DOGS</b> (12 Days) 👑\n\n` +
       `♻️ Re-buy anytime after your cycle completes! 👇`,
     button: '🚀 Claim DOGS Pack'
   },

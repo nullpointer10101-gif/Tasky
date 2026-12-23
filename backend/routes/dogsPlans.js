@@ -75,12 +75,12 @@ const DOGS_PLANS_CATALOG = {
   },
   hound_1500: {
     plan_key: 'hound_1500',
-    name: 'Hound Boost Pack',
-    subtitle: 'Starter paid pack · 3,000 DOGS daily for 5 days via TON wallet',
+    name: 'Legacy 0.5 GRAM Pack',
+    subtitle: 'Discontinued pack · Existing holders can finish claiming remaining days',
     description:
-      'Entry-level DOGS earning pack. Deposit 0.5 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (15,000 DOGS total).',
-    badge: '0.5 GRAM · WALLET ONLY',
-    tier_tag: 'STARTER',
+      'This 0.5 GRAM pack is no longer available for purchase. Existing holders can continue claiming until their remaining days expire.',
+    badge: 'LEGACY · HOLDER ONLY',
+    tier_tag: 'LEGACY',
     image: '/plans/hound-boost.jpg',
     payment_type: 'wallet_gram',
     price_gram: 0.5,
@@ -89,44 +89,102 @@ const DOGS_PLANS_CATALOG = {
     validity_days: 5,
     max_claims: 5,
     total_dogs: 15000,
-    is_visible: true,
-    is_purchasable: true,
+    is_visible: false,
+    is_purchasable: false,
+    is_legacy: true,
   },
   alpha_2500: {
     plan_key: 'alpha_2500',
     name: 'Alpha Pack',
-    subtitle: 'Most popular pack · 5,000 DOGS daily for 7 days via TON wallet',
+    subtitle: 'Starter paid pack · 3,000 DOGS daily for 5 days via TON wallet',
     description:
-      'Our most popular DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +5,000 DOGS every 24h for 7 days (35,000 DOGS total).',
-    badge: '1.0 GRAM · MOST POPULAR',
-    tier_tag: 'MOST POPULAR',
+      'Entry-level paid DOGS pack! Deposit 1.0 GRAM from your external TON wallet and claim +3,000 DOGS every 24h for 5 days (15,000 DOGS total).',
+    badge: '1.0 GRAM · STARTER',
+    tier_tag: 'STARTER',
     image: '/plans/alpha-pack.jpg',
     payment_type: 'wallet_gram',
     price_gram: 1.0,
     required_valid_referrals: 0,
-    daily_dogs: 5000,
-    validity_days: 7,
-    max_claims: 7,
-    total_dogs: 35000,
+    daily_dogs: 3000,
+    validity_days: 5,
+    max_claims: 5,
+    total_dogs: 15000,
     is_visible: true,
     is_purchasable: true,
   },
   top_dog_5000: {
     plan_key: 'top_dog_5000',
     name: 'Top Dog Pack',
-    subtitle: 'Maximum yield pack · 10,000 DOGS daily for 10 days via TON wallet',
+    subtitle: 'Most popular pack · 6,000 DOGS daily for 7 days via TON wallet',
     description:
-      'Built for top earners! Deposit 2.5 GRAM from your external TON wallet to unlock +10,000 DOGS every 24h for 10 days (100,000 DOGS total).',
-    badge: '2.5 GRAM · BEST VALUE',
-    tier_tag: 'BEST VALUE',
+      'Our most popular DOGS pack! Deposit 2.5 GRAM from your external TON wallet to unlock +6,000 DOGS every 24h for 7 days (42,000 DOGS total).',
+    badge: '2.5 GRAM · MOST POPULAR',
+    tier_tag: 'MOST POPULAR',
     image: '/plans/top-dog.jpg',
     payment_type: 'wallet_gram',
     price_gram: 2.5,
     required_valid_referrals: 0,
-    daily_dogs: 10000,
+    daily_dogs: 6000,
+    validity_days: 7,
+    max_claims: 7,
+    total_dogs: 42000,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  titan_5g: {
+    plan_key: 'titan_5g',
+    name: 'Titan Pack',
+    subtitle: 'High-yield pack · 9,000 DOGS daily for 10 days via TON wallet',
+    description:
+      'Step up your daily DOGS yield! Deposit 5.0 GRAM from your external TON wallet and claim +9,000 DOGS every 24h for 10 days (90,000 DOGS total).',
+    badge: '5.0 GRAM · PRO TIER',
+    tier_tag: 'PRO TIER',
+    image: '/plans/hound-boost.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 5.0,
+    required_valid_referrals: 0,
+    daily_dogs: 9000,
     validity_days: 10,
     max_claims: 10,
-    total_dogs: 100000,
+    total_dogs: 90000,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  legend_8g: {
+    plan_key: 'legend_8g',
+    name: 'Legend Pack',
+    subtitle: 'VIP yield pack · 13,000 DOGS daily for 12 days via TON wallet',
+    description:
+      'Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +13,000 DOGS every 24h for 12 days (156,000 DOGS total).',
+    badge: '8.0 GRAM · VIP TIER',
+    tier_tag: 'VIP TIER',
+    image: '/plans/alpha-pack.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 8.0,
+    required_valid_referrals: 0,
+    daily_dogs: 13000,
+    validity_days: 12,
+    max_claims: 12,
+    total_dogs: 156000,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  whale_10g: {
+    plan_key: 'whale_10g',
+    name: 'Whale King Pack',
+    subtitle: 'Maximum yield pack · 17,500 DOGS daily for 12 days via TON wallet',
+    description:
+      'Our highest-tier DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +17,500 DOGS every 24h for 12 days (210,000 DOGS total).',
+    badge: '10.0 GRAM · BEST VALUE',
+    tier_tag: 'BEST VALUE',
+    image: '/plans/top-dog.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 10.0,
+    required_valid_referrals: 0,
+    daily_dogs: 17500,
+    validity_days: 12,
+    max_claims: 12,
+    total_dogs: 210000,
     is_visible: true,
     is_purchasable: true,
   },
@@ -176,9 +234,11 @@ const DOGS_PLANS_CATALOG = {
 
 const VISIBLE_CATALOG_KEYS = [
   'free_500',
-  'hound_1500',
   'alpha_2500',
   'top_dog_5000',
+  'titan_5g',
+  'legend_8g',
+  'whale_10g',
   'apex_coming_soon',
 ];
 
@@ -469,7 +529,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
         [tidStr]
       ),
       pool.query(
-        `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' AND plan_key != 'pro_1500' ORDER BY created_at DESC LIMIT 1`,
+        `SELECT * FROM dogs_plan_invoices WHERE telegram_id::text = $1 AND status = 'pending_payment' AND plan_key NOT IN ('pro_1500', 'hound_1500') ORDER BY created_at DESC LIMIT 1`,
         [tidStr]
       ),
     ]);
@@ -626,14 +686,14 @@ router.post('/create-invoice', async (req, res) => {
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
   const tidStr = String(telegram_id);
-  const requestedKey = String(plan_key || 'hound_1500').trim();
+  const requestedKey = String(plan_key || 'alpha_2500').trim();
   const spec = DOGS_PLANS_CATALOG[requestedKey];
 
   if (!spec || !spec.is_purchasable || spec.payment_type !== 'wallet_gram') {
     return res.status(400).json({
       error:
-        requestedKey === 'pro_1500'
-          ? 'The 0.2 GRAM pack has been discontinued. Please choose one of our active DOGS packs.'
+        requestedKey === 'pro_1500' || requestedKey === 'hound_1500'
+          ? 'This legacy pack has been discontinued. Paid plans now start from 1.0 GRAM.'
           : 'Selected DOGS pack is not available for purchase.',
     });
   }

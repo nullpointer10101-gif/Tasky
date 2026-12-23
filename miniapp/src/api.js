@@ -525,8 +525,8 @@ export const activateFreeDogsPlan = withMock(
 )
 
 export const createDogsPlanInvoice = withMock(
-  { success: true, invoice: { id: 1, plan_key: 'hound_1500', price_gram: 0.5, memo: 'DPLAN_123456_TEST', admin_wallet: 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6' } },
-  (telegram_id, plan_key = 'hound_1500') => () => api.post('/api/dogs/plans/create-invoice', { telegram_id, plan_key })
+  { success: true, invoice: { id: 1, plan_key: 'alpha_2500', price_gram: 1.0, memo: 'DPLAN_123456_TEST', admin_wallet: 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6' } },
+  (telegram_id, plan_key = 'alpha_2500') => () => api.post('/api/dogs/plans/create-invoice', { telegram_id, plan_key })
 )
 
 export const verifyDogsPlanPayment = withMock(
