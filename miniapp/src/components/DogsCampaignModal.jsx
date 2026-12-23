@@ -55,6 +55,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   const [loading, setLoading] = useState(true);
   const [walletAddress, setWalletAddress] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
+  const [maxLimitModal, setMaxLimitModal] = useState(null);
   const [activeTab, setActiveTab] = useState('claims'); // 'claims' | 'friends'
   const [copied, setCopied] = useState(false);
   const [cooldownStr, setCooldownStr] = useState('');
@@ -199,6 +200,32 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
     }
   };
 
+  const executeCampaignWithdraw = async (amountToWithdraw, cleanWallet) => {
+    setWithdrawing(true);
+    try {
+      const { data, error } = await requestDogsWithdrawal(
+        telegramId,
+        amountToWithdraw,
+        cleanWallet,
+        'campaign'
+      );
+      if (error || !data?.success) {
+        showToast(error || data?.error || 'Withdrawal request failed.', 'error');
+        return;
+      }
+
+      triggerConfetti({ particleCount: 100, spread: 75, origin: { y: 0.6 } });
+      showToast(data.message || 'DOGS automatic payout queued!', 'success');
+      await loadCampaign(true);
+      if (refreshUser) refreshUser();
+    } catch (err) {
+      console.error('DOGS campaign withdraw error:', err);
+      showToast('Network error submitting withdrawal.', 'error');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
   const handleWithdraw = async () => {
     const cleanWallet = walletAddress.trim();
     if (!cleanWallet || cleanWallet.length < 15) {
@@ -223,29 +250,12 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
       return;
     }
 
-    setWithdrawing(true);
-    try {
-      const { data, error } = await requestDogsWithdrawal(
-        telegramId,
-        campaignWithdrawAmount,
-        cleanWallet,
-        'campaign'
-      );
-      if (error || !data?.success) {
-        showToast(error || data?.error || 'Withdrawal request failed.', 'error');
-        return;
-      }
-
-      triggerConfetti({ particleCount: 100, spread: 75, origin: { y: 0.6 } });
-      showToast(data.message || 'DOGS automatic payout queued!', 'success');
-      await loadCampaign(true);
-      if (refreshUser) refreshUser();
-    } catch (err) {
-      console.error('DOGS campaign withdraw error:', err);
-      showToast('Network error submitting withdrawal.', 'error');
-    } finally {
-      setWithdrawing(false);
+    if (maxWithdrawal !== null && dogsBalance > maxWithdrawal) {
+      setMaxLimitModal({ maxLimit: maxWithdrawal, requested: dogsBalance, wallet: cleanWallet });
+      return;
     }
+
+    await executeCampaignWithdraw(campaignWithdrawAmount, cleanWallet);
   };
 
   return (
@@ -560,6 +570,78 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
               )}
             </div>
           </motion.div>
+
+          {maxLimitModal && (
+            <div
+              className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMaxLimitModal(null);
+              }}
+            >
+              <div
+                className="w-full max-w-sm bg-surface border border-warning/30 rounded-3xl p-6 space-y-4 shadow-2xl relative"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => setMaxLimitModal(null)}
+                  className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-surface-soft flex items-center justify-center text-ink-soft hover:text-ink"
+                >
+                  <X size={16} />
+                </button>
+                <div className="flex items-center gap-3 pr-8">
+                  <div className="w-11 h-11 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center text-xl shrink-0">
+                    🦴
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-ink leading-tight">Withdrawal Limit Reached</h3>
+                    <p className="text-xs text-ink-soft mt-0.5">Standard Account Limit</p>
+                  </div>
+                </div>
+                <div className="bg-surface-soft border border-border rounded-2xl p-4 space-y-2 text-xs text-ink-soft leading-relaxed">
+                  <p>
+                    Normal accounts can withdraw up to{' '}
+                    <strong className="text-ink font-mono">
+                      {Number(maxLimitModal.maxLimit || 2000).toLocaleString()} DOGS
+                    </strong>{' '}
+                    per withdrawal.
+                  </p>
+                  <p>
+                    Your balance is{' '}
+                    <strong className="text-warning font-mono">
+                      {Number(maxLimitModal.requested || 0).toLocaleString()} DOGS
+                    </strong>
+                    . You can withdraw{' '}
+                    <strong className="text-ink font-mono">
+                      {Number(maxLimitModal.maxLimit || 2000).toLocaleString()} DOGS
+                    </strong>{' '}
+                    now or purchase a <strong className="text-ink">DOGS Plan</strong> to remove the maximum withdrawal limit.
+                  </p>
+                </div>
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const { maxLimit, wallet } = maxLimitModal;
+                      setMaxLimitModal(null);
+                      await executeCampaignWithdraw(maxLimit, wallet);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-brand text-black font-bold text-xs hover:opacity-90 transition-opacity"
+                  >
+                    Withdraw {Number(maxLimitModal.maxLimit || 2000).toLocaleString()} DOGS Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMaxLimitModal(null)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-surface-soft border border-border text-ink font-semibold text-xs hover:bg-surface-hover transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AnimatePresence>

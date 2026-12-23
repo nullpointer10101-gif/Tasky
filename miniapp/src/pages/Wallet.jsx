@@ -80,6 +80,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [dogsUnlockTimeStr, setDogsUnlockTimeStr] = useState('');
   const [currentTimeStr, setCurrentTimeStr] = useState('');
   const [dogsQueuedModal, setDogsQueuedModal] = useState(null);
+  const [dogsMaxLimitModal, setDogsMaxLimitModal] = useState(null);
   const dogsInfoRef = React.useRef(null);
 
   const { showToast } = useToast();
@@ -201,10 +202,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
       );
     }
     if (maxWalletDogs !== null && amt > maxWalletDogs) {
-      return showToast(
-        `Normal users can withdraw up to ${maxWalletDogs.toLocaleString()} DOGS per withdrawal. Purchase a DOGS Plan to remove this limit.`,
-        'error'
-      );
+      setDogsMaxLimitModal({ maxLimit: maxWalletDogs, requested: amt });
+      return;
     }
     if (amt > availDogs) {
       return showToast(`Insufficient DOGS balance (${availDogs.toFixed(0)} DOGS available)`, 'error');
@@ -511,12 +510,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
   const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
   const minDogs = Number(dogsInfo?.effective_min_withdrawal ?? dogsInfo?.wallet_min_withdrawal ?? 100);
-  const maxDogs =
-    dogsInfo?.max_withdrawal !== undefined && dogsInfo?.max_withdrawal !== null
-      ? Number(dogsInfo.max_withdrawal)
-      : null;
   const isFirstDogsWithdraw = Boolean(dogsInfo?.is_first_withdrawal);
-  const maxWithdrawAllowed = maxDogs !== null ? Math.min(Math.floor(dogsAvail), maxDogs) : Math.floor(dogsAvail);
   const dogsHistory = dogsInfo?.withdrawals || [];
 
   return (
@@ -608,20 +602,15 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     <input
                       type="number"
                       min={minDogs}
-                      max={maxDogs ?? undefined}
                       step="1"
                       value={withdrawDogsAmount}
                       onChange={(e) => setWithdrawDogsAmount(e.target.value)}
-                      placeholder={
-                        maxDogs !== null
-                          ? `Min ${minDogs} · Max ${maxDogs.toLocaleString()} DOGS`
-                          : t('wallet.minDogsPlaceholder', { min: minDogs })
-                      }
+                      placeholder={t('wallet.minDogsPlaceholder', { min: minDogs })}
                       className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
                     <button
                       type="button"
-                      onClick={() => setWithdrawDogsAmount(String(maxWithdrawAllowed))}
+                      onClick={() => setWithdrawDogsAmount(String(Math.floor(dogsAvail)))}
                       className="px-3.5 py-2.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-ink text-xs font-mono font-bold transition-colors"
                     >
                       {t('wallet.max')}
@@ -636,12 +625,11 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     className="w-full bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-xs text-ink font-mono placeholder:text-ink-faint focus:outline-none focus:border-brand"
                   />
 
-                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums gap-2 flex-wrap">
+                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
                     <span>
                       {isFirstDogsWithdraw
                         ? `1st Min: ${minDogs} DOGS`
                         : `Min: ${minDogs} DOGS`}
-                      {maxDogs !== null ? ` · Max: ${maxDogs.toLocaleString()}` : ' · No Max Cap'}
                       {' · Daily: '}
                       <strong className={dogsInfo?.has_reached_daily_limit ? 'text-danger' : 'text-ink'}>
                         {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
@@ -649,11 +637,6 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     </span>
                     <span className="text-success font-semibold">Auto-paid under 30m</span>
                   </div>
-                  {maxDogs !== null && (
-                    <div className="text-[11px] font-medium text-ink-soft px-0.5">
-                      Normal user max: <strong>{maxDogs.toLocaleString()} DOGS</strong> per withdrawal. Buy a DOGS Plan to remove the max limit.
-                    </div>
-                  )}
 
                   {(() => {
                     const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
@@ -693,8 +676,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       dogsInfo?.has_reached_daily_limit ||
                       Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ||
                       !withdrawDogsAmount ||
-                      parseFloat(withdrawDogsAmount) < minDogs ||
-                      (maxDogs !== null && parseFloat(withdrawDogsAmount) > maxDogs)
+                      parseFloat(withdrawDogsAmount) < minDogs
                     }
                     className="w-full"
                   >
@@ -1312,6 +1294,81 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     <RefreshCw size={14} /> I Have Deposited — Verify
                   </>
                 )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DOGS Max Withdrawal Limit Popup (shown only when normal user tries > 2,000 DOGS) */}
+      {dogsMaxLimitModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDogsMaxLimitModal(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-surface border border-warning/30 rounded-3xl p-6 space-y-4 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setDogsMaxLimitModal(null)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-surface-soft flex items-center justify-center text-ink-soft hover:text-ink"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="flex items-center gap-3 pr-8">
+              <div className="w-11 h-11 rounded-2xl bg-warning-soft border border-warning/30 flex items-center justify-center text-xl shrink-0">
+                🦴
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-ink leading-tight">Withdrawal Limit Reached</h3>
+                <p className="text-xs text-ink-soft mt-0.5">Standard Account Limit</p>
+              </div>
+            </div>
+
+            <div className="bg-surface-soft border border-border rounded-2xl p-4 space-y-2 text-xs text-ink-soft leading-relaxed">
+              <p>
+                Normal accounts can withdraw up to{' '}
+                <strong className="text-ink font-mono">
+                  {Number(dogsMaxLimitModal.maxLimit || 2000).toLocaleString()} DOGS
+                </strong>{' '}
+                per withdrawal.
+              </p>
+              <p>
+                You entered{' '}
+                <strong className="text-warning font-mono">
+                  {Number(dogsMaxLimitModal.requested || 0).toLocaleString()} DOGS
+                </strong>
+                . Lower your amount to{' '}
+                <strong className="text-ink font-mono">
+                  {Number(dogsMaxLimitModal.maxLimit || 2000).toLocaleString()} DOGS
+                </strong>{' '}
+                or purchase any <strong className="text-ink">DOGS Plan</strong> to remove the maximum withdrawal limit.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <Button
+                variant="primary"
+                className="w-full"
+                onClick={() => {
+                  setDogsMaxLimitModal(null);
+                  navigate?.('plans');
+                }}
+              >
+                👑 View DOGS Plans
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  setWithdrawDogsAmount(String(dogsMaxLimitModal.maxLimit || 2000));
+                  setDogsMaxLimitModal(null);
+                }}
+              >
+                Set Amount to {Number(dogsMaxLimitModal.maxLimit || 2000).toLocaleString()} DOGS
               </Button>
             </div>
           </div>

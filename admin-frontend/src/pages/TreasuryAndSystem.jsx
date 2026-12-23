@@ -49,9 +49,22 @@ export default function TreasuryAndSystem() {
   const treasury = data?.treasuryWallet || {};
   const system = data?.systemInfo || {};
   const totals = data?.totals || {};
+  const spend = data?.spend || {};
+  const dogsSpend = spend.dogs || {};
+  const gramSpend = spend.gram || {};
   const db = data?.databaseStatus || {};
   const tonRpc = data?.tonRpcStatus || {};
   const transactions = data?.transactions || [];
+  const dogsWalletBal = Number(
+    treasury.balanceDogs ??
+    treasury.jettons?.find((j) => String(j.symbol || '').toUpperCase() === 'DOGS')?.balance ??
+    0
+  );
+  const gramWalletBal = Number(
+    treasury.balanceGram ??
+    treasury.jettons?.find((j) => String(j.symbol || '').toUpperCase() === 'GRAM')?.balance ??
+    0
+  );
 
   // Filter transactions
   const filteredTransactions = transactions.filter((tx) => {
@@ -118,14 +131,14 @@ export default function TreasuryAndSystem() {
         </div>
       </div>
 
-      {/* Top 4 Summary Cards */}
+      {/* Top 4 Live Balance Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Treasury TON Balance */}
         <div className="bg-slate-900/90 backdrop-blur-md border border-cyan-500/30 rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-cyan-500/5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Treasury Balance</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${treasury.lowBalanceWarning ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'}`}>
-              {treasury.lowBalanceWarning ? '⚠️ Top-up Needed' : '🟢 Ready'}
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">TON (Gas) Balance</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${Number(treasury.balanceTon || 0) < 0.2 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'}`}>
+              {Number(treasury.balanceTon || 0) < 0.2 ? '⚠️ Top-up Gas' : '🟢 Ready'}
             </span>
           </div>
           <div className="flex items-baseline gap-2">
@@ -134,55 +147,54 @@ export default function TreasuryAndSystem() {
             </span>
             <span className="text-sm font-extrabold text-cyan-400">TON</span>
           </div>
-          {treasury.jettons && treasury.jettons.length > 0 && (
-            <div className="mt-2 text-xs font-bold text-emerald-400 flex items-center gap-1.5 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
-              <Gem size={13} className="text-emerald-400" />
-              <span>{treasury.jettons.find(j => j.symbol === 'GRAM')?.balance || '0.4000'} GRAM Jetton Token</span>
-            </div>
-          )}
           <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
             <Zap size={12} className="text-amber-400" />
-            Auto-Payouts active (Gas: native TON required)
+            Batch of 4 DOGS tx needs ≥ 0.162 TON
           </p>
         </div>
 
-        {/* Circulating / Deposited GRAM */}
+        {/* Treasury DOGS Balance */}
+        <div className="bg-slate-900/90 backdrop-blur-md border border-amber-500/30 rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-amber-500/5">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">DOGS Balance</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${dogsWalletBal < Number(totals.pending_dogs_amount || 0) ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'}`}>
+              {totals.pending_dogs_payouts || 0} Pending
+            </span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-black text-amber-400 tracking-tight">
+              {dogsWalletBal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </span>
+            <span className="text-sm font-extrabold text-amber-300">DOGS</span>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
+            <Coins size={12} className="text-amber-400" />
+            Queue: {Number(totals.pending_dogs_amount || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} DOGS
+            {dogsWalletBal < Number(totals.pending_dogs_amount || 0) && (
+              <span className="text-red-400 font-bold">
+                (Need +{(Number(totals.pending_dogs_amount || 0) - dogsWalletBal).toFixed(0)})
+              </span>
+            )}
+          </p>
+        </div>
+
+        {/* Treasury GRAM Balance */}
         <div className="bg-slate-900/90 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-emerald-500/5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total GRAM Deposited</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">GRAM Balance</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              {totals.count_deposits || 0} Deposits
+              {totals.pending_gram_payouts || 0} Pending
             </span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-emerald-400 tracking-tight">
-              +{Number(totals.total_gram_deposited || 0).toFixed(3)}
+              {gramWalletBal.toFixed(4)}
             </span>
-            <span className="text-sm font-extrabold text-emerald-400">GRAM</span>
+            <span className="text-sm font-extrabold text-emerald-300">GRAM</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
-            <ArrowDownLeft size={12} className="text-emerald-400" />
-            Direct user on-chain deposits
-          </p>
-        </div>
-
-        {/* Total GRAM Payouts Distributed */}
-        <div className="bg-slate-900/90 backdrop-blur-md border border-purple-500/30 rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-purple-500/5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">GRAM Paid Out</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-purple-500/20 text-purple-400 border border-purple-500/30">
-              {totals.count_gram_paid || 0} Paid
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-purple-300 tracking-tight">
-              {Number(totals.total_gram_paid || 0).toFixed(3)}
-            </span>
-            <span className="text-sm font-extrabold text-purple-400">GRAM</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
-            <ArrowUpRight size={12} className="text-purple-400" />
-            {totals.pending_gram_payouts || 0} pending review
+            <Gem size={12} className="text-emerald-400" />
+            Queue: {Number(totals.pending_gram_amount || 0).toFixed(3)} GRAM · {totals.count_deposits || 0} deposits
           </p>
         </div>
 
@@ -201,6 +213,78 @@ export default function TreasuryAndSystem() {
             <Cpu size={12} className="text-indigo-400" />
             RAM: {system.memory?.rssMB || '0'} MB (Heap: {system.memory?.heapUsedMB || '0'} MB)
           </p>
+        </div>
+      </div>
+
+      {/* Daily Payout Spend — Today vs Yesterday */}
+      <div className="space-y-3">
+        <h2 className="text-lg font-black text-white flex items-center gap-2">
+          <BarChart3 className="text-amber-400" size={20} /> Payout Spend (Today vs Yesterday · UTC)
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* DOGS Spend Card */}
+          <div className="bg-slate-900/90 border border-amber-500/25 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                <Coins size={15} /> DOGS Payouts
+              </span>
+              <span className="text-[11px] text-slate-400 font-semibold">
+                All-time: <strong className="text-white">{Number(totals.total_dogs_paid || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} DOGS</strong> ({totals.count_dogs_paid || 0})
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <p className="text-[10px] font-bold uppercase text-emerald-400 tracking-wider">Today Spent</p>
+                <p className="text-2xl font-black text-white mt-1 tabular-nums">
+                  {Number(dogsSpend.today || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {dogsSpend.today_count || 0} payouts · {dogsSpend.tx_today || 0} on-chain TX
+                </p>
+              </div>
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <p className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Yesterday Spent</p>
+                <p className="text-2xl font-black text-slate-200 mt-1 tabular-nums">
+                  {Number(dogsSpend.yesterday || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {dogsSpend.yesterday_count || 0} payouts · {dogsSpend.tx_yesterday || 0} on-chain TX
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* GRAM Spend Card */}
+          <div className="bg-slate-900/90 border border-purple-500/25 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-purple-400 flex items-center gap-2">
+                <Gem size={15} /> GRAM Payouts
+              </span>
+              <span className="text-[11px] text-slate-400 font-semibold">
+                All-time: <strong className="text-white">{Number(totals.total_gram_paid || 0).toFixed(3)} GRAM</strong> ({totals.count_gram_paid || 0})
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <p className="text-[10px] font-bold uppercase text-emerald-400 tracking-wider">Today Spent</p>
+                <p className="text-2xl font-black text-white mt-1 tabular-nums">
+                  {Number(gramSpend.today || 0).toFixed(3)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {gramSpend.today_count || 0} payouts · Deposited: +{Number(totals.total_gram_deposited || 0).toFixed(2)}
+                </p>
+              </div>
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                <p className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Yesterday Spent</p>
+                <p className="text-2xl font-black text-slate-200 mt-1 tabular-nums">
+                  {Number(gramSpend.yesterday || 0).toFixed(3)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {gramSpend.yesterday_count || 0} payouts
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

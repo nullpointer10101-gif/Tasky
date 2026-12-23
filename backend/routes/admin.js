@@ -3591,7 +3591,7 @@ router.get('/treasury-status', async (req, res) => {
     // Derive wallet address first (CPU-only, fast)
     let treasuryWallet = {
       configured: false, addressFriendly: null, addressRaw: null,
-      balanceTon: 0, balanceNano: '0', jettons: [],
+      balanceTon: 0, balanceDogs: 0, balanceGram: 0, balanceNano: '0', jettons: [],
       explorerTonviewer: null, explorerTonscan: null, lowBalanceWarning: false
     };
     const mnemonicStr = process.env.TREASURY_MNEMONIC || '';
@@ -3675,8 +3675,18 @@ router.get('/treasury-status', async (req, res) => {
         // Apply jettons
         if (jettonResult?.balances && Array.isArray(jettonResult.balances)) {
           treasuryWallet.jettons = jettonResult.balances.map(j => {
-            const dec = j.jetton?.decimals || 9;
-            return { symbol: j.jetton?.symbol || 'Jetton', name: j.jetton?.name || '', balance: (parseFloat(j.balance) / Math.pow(10, dec)).toFixed(4), address: j.jetton?.address };
+            const dec = Number(j.jetton?.decimals ?? 9);
+            const numericBal = parseFloat(j.balance || '0') / Math.pow(10, dec);
+            const sym = String(j.jetton?.symbol || 'Jetton').toUpperCase();
+            if (sym === 'DOGS') treasuryWallet.balanceDogs = numericBal;
+            if (sym === 'GRAM') treasuryWallet.balanceGram = numericBal;
+            return {
+              symbol: j.jetton?.symbol || 'Jetton',
+              name: j.jetton?.name || '',
+              balance: numericBal.toFixed(4),
+              numericBalance: numericBal,
+              address: j.jetton?.address
+            };
           });
         }
 
@@ -3741,7 +3751,7 @@ router.get('/treasury-status', async (req, res) => {
 
 
     // 6. Aggregate Transactions (Payouts & Deposits) - use allSettled so DB failure still returns system info
-    const [payoutsResult, depositsResult, taskyWithdrawalsResult, totalsResult] = await Promise.allSettled([
+    const [payoutsResult, dogsPayoutsResult, depositsResult, taskyWithdrawalsResult, totalsResult, spendResult] = await Promise.allSettled([
       pool.query(`
         SELECT 
           'gram_payout' as category,
@@ -3760,6 +3770,26 @@ router.get('/treasury-status', async (req, res) => {
         FROM gram_withdrawals gw
         LEFT JOIN users u ON gw.telegram_id = u.telegram_id
         ORDER BY gw.requested_at DESC
+        LIMIT 35
+      `),
+      pool.query(`
+        SELECT
+          'dogs_payout' as category,
+          dw.id,
+          dw.telegram_id,
+          dw.dogs_amount as amount,
+          'DOGS' as currency,
+          dw.wallet_address,
+          dw.tx_hash,
+          dw.status,
+          dw.requested_at as created_at,
+          dw.processed_at,
+          true as is_auto_payout,
+          u.username,
+          u.first_name
+        FROM dogs_withdrawals dw
+        LEFT JOIN users u ON dw.telegram_id = u.telegram_id
+        ORDER BY dw.requested_at DESC
         LIMIT 35
       `),
       pool.query(`
@@ -3807,18 +3837,54 @@ router.get('/treasury-status', async (req, res) => {
           (SELECT COALESCE(SUM(amount), 0) FROM gram_withdrawals WHERE status IN ('done', 'approved')) as total_gram_paid,
           (SELECT COUNT(*) FROM gram_withdrawals WHERE status IN ('done', 'approved')) as count_gram_paid,
           (SELECT COUNT(*) FROM gram_withdrawals WHERE status = 'pending') as pending_gram_payouts,
+          (SELECT COALESCE(SUM(amount), 0) FROM gram_withdrawals WHERE status = 'pending') as pending_gram_amount,
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status = 'approved') as total_dogs_paid,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'approved') as count_dogs_paid,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status IN ('pending', 'processing')) as pending_dogs_payouts,
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status IN ('pending', 'processing')) as pending_dogs_amount,
           (SELECT COALESCE(SUM(amount_gram), 0) FROM gram_deposits WHERE status = 'approved') as total_gram_deposited,
           (SELECT COUNT(*) FROM gram_deposits WHERE status = 'approved') as count_deposits,
           (SELECT COALESCE(SUM(amount), 0) FROM withdrawals WHERE status = 'completed') as total_tasky_paid
+      `),
+      pool.query(`
+        SELECT
+          -- DOGS spent today / yesterday (UTC)
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW())) AS dogs_today,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW())) AS dogs_today_count,
+          (SELECT COALESCE(SUM(dogs_amount), 0) FROM dogs_withdrawals WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW())) AS dogs_yesterday,
+          (SELECT COUNT(*) FROM dogs_withdrawals WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW())) AS dogs_yesterday_count,
+          -- GRAM spent today / yesterday (gram_withdrawals + gram_claims)
+          (
+            (SELECT COALESCE(SUM(amount), 0) FROM gram_withdrawals WHERE status IN ('done', 'approved') AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW())) +
+            (SELECT COALESCE(SUM(amount), 0) FROM gram_claims WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()))
+          ) AS gram_today,
+          (
+            (SELECT COUNT(*) FROM gram_withdrawals WHERE status IN ('done', 'approved') AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW())) +
+            (SELECT COUNT(*) FROM gram_claims WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()))
+          ) AS gram_today_count,
+          (
+            (SELECT COALESCE(SUM(amount), 0) FROM gram_withdrawals WHERE status IN ('done', 'approved') AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW())) +
+            (SELECT COALESCE(SUM(amount), 0) FROM gram_claims WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW()))
+          ) AS gram_yesterday,
+          (
+            (SELECT COUNT(*) FROM gram_withdrawals WHERE status IN ('done', 'approved') AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW())) +
+            (SELECT COUNT(*) FROM gram_claims WHERE status = 'approved' AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW()))
+          ) AS gram_yesterday_count,
+          -- DOGS unique on-chain TX count today / yesterday (for gas tracking)
+          (SELECT COUNT(DISTINCT tx_hash) FROM dogs_withdrawals WHERE status = 'approved' AND tx_hash IS NOT NULL AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW())) AS dogs_tx_today,
+          (SELECT COUNT(DISTINCT tx_hash) FROM dogs_withdrawals WHERE status = 'approved' AND tx_hash IS NOT NULL AND COALESCE(processed_at, requested_at) >= DATE_TRUNC('day', NOW()) - INTERVAL '1 day' AND COALESCE(processed_at, requested_at) < DATE_TRUNC('day', NOW())) AS dogs_tx_yesterday
       `)
     ]);
 
     const payoutsRows = payoutsResult.status === 'fulfilled' ? payoutsResult.value.rows : [];
+    const dogsPayoutsRows = dogsPayoutsResult.status === 'fulfilled' ? dogsPayoutsResult.value.rows : [];
     const depositsRows = depositsResult.status === 'fulfilled' ? depositsResult.value.rows : [];
     const taskyWithdrawalsRows = taskyWithdrawalsResult.status === 'fulfilled' ? taskyWithdrawalsResult.value.rows : [];
     const totalsRow = totalsResult.status === 'fulfilled' ? (totalsResult.value.rows[0] || {}) : {};
+    const spendRow = spendResult.status === 'fulfilled' ? (spendResult.value.rows[0] || {}) : {};
 
     const combinedTx = [
+      ...dogsPayoutsRows,
       ...payoutsRows,
       ...depositsRows,
       ...taskyWithdrawalsRows,
@@ -3839,10 +3905,31 @@ router.get('/treasury-status', async (req, res) => {
       tonRpcStatus,
       botStatus,
       adNetworks,
+      spend: {
+        dogs: {
+          today: parseFloat(spendRow.dogs_today || 0),
+          today_count: parseInt(spendRow.dogs_today_count || 0, 10),
+          yesterday: parseFloat(spendRow.dogs_yesterday || 0),
+          yesterday_count: parseInt(spendRow.dogs_yesterday_count || 0, 10),
+          tx_today: parseInt(spendRow.dogs_tx_today || 0, 10),
+          tx_yesterday: parseInt(spendRow.dogs_tx_yesterday || 0, 10),
+        },
+        gram: {
+          today: parseFloat(spendRow.gram_today || 0),
+          today_count: parseInt(spendRow.gram_today_count || 0, 10),
+          yesterday: parseFloat(spendRow.gram_yesterday || 0),
+          yesterday_count: parseInt(spendRow.gram_yesterday_count || 0, 10),
+        },
+      },
       totals: {
         total_gram_paid: parseFloat(totals.total_gram_paid || 0),
         count_gram_paid: parseInt(totals.count_gram_paid || 0, 10),
         pending_gram_payouts: parseInt(totals.pending_gram_payouts || 0, 10),
+        pending_gram_amount: parseFloat(totals.pending_gram_amount || 0),
+        total_dogs_paid: parseFloat(totals.total_dogs_paid || 0),
+        count_dogs_paid: parseInt(totals.count_dogs_paid || 0, 10),
+        pending_dogs_payouts: parseInt(totals.pending_dogs_payouts || 0, 10),
+        pending_dogs_amount: parseFloat(totals.pending_dogs_amount || 0),
         total_gram_deposited: parseFloat(totals.total_gram_deposited || 0),
         count_deposits: parseInt(totals.count_deposits || 0, 10),
         total_tasky_paid: parseFloat(totals.total_tasky_paid || 0)
