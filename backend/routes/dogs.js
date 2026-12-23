@@ -22,13 +22,16 @@ const DEFAULT_DOGS_SETTINGS = {
 
 /**
  * Dynamically computes per-user DOGS withdrawal limits:
- * - 1st withdrawal (0 previous non-rejected/failed withdrawals): min 100 DOGS
- * - 2nd withdrawal onwards: min 500 DOGS
- * - Normal users (no paid DOGS plan purchase): max 2,000 DOGS per withdrawal
- * - Paid plan buyers (payment_method = 'wallet_gram' and paid_gram > 0): no max cap (null)
+ * - Admin per-user override (users.dogs_min_withdrawal / users.dogs_max_withdrawal) takes precedence
+ *   for ANY user (both paid plan buyers and non-paid users) when set (non-NULL).
+ * - Otherwise default dynamic rules apply:
+ *   - 1st withdrawal (0 previous non-rejected/failed withdrawals): min 100 DOGS
+ *   - 2nd withdrawal onwards: min 500 DOGS
+ *   - Normal users (no paid DOGS plan purchase): max 2,000 DOGS per withdrawal
+ *   - Paid plan buyers (payment_method = 'wallet_gram' and paid_gram > 0): no max cap (null)
  */
 async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTINGS) {
-  const [prevRes, paidPlanRes] = await Promise.all([
+  const [prevRes, paidPlanRes, overrideRes] = await Promise.all([
     db.query(
       `SELECT COUNT(*)::int AS cnt
        FROM dogs_withdrawals
@@ -44,6 +47,16 @@ async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTING
          AND COALESCE(paid_gram, 0) > 0`,
       [tidStr]
     ),
+    Promise.resolve()
+      .then(() =>
+        db.query(
+          `SELECT dogs_min_withdrawal, dogs_max_withdrawal
+           FROM users
+           WHERE telegram_id::text = $1`,
+          [tidStr]
+        )
+      )
+      .catch(() => ({ rows: [] })),
   ]);
 
   const previousWithdrawalsCount = parseInt(prevRes.rows[0]?.cnt || 0, 10);
@@ -54,8 +67,23 @@ async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTING
   const subsequentMinWithdrawal = Math.max(1, Number(settings?.subsequent_min_withdrawal ?? 500));
   const normalMaxWithdrawal = Math.max(subsequentMinWithdrawal, Number(settings?.normal_max_withdrawal ?? 2000));
 
-  const effectiveMinWithdrawal = isFirstWithdrawal ? firstMinWithdrawal : subsequentMinWithdrawal;
-  const maxWithdrawal = hasPurchasedPlan ? null : normalMaxWithdrawal;
+  const overrideRow = overrideRes?.rows?.[0] || null;
+  const rawCustomMin = overrideRow?.dogs_min_withdrawal;
+  const rawCustomMax = overrideRow?.dogs_max_withdrawal;
+  const customMinWithdrawal =
+    rawCustomMin !== null && rawCustomMin !== undefined && rawCustomMin !== '' && Number.isFinite(Number(rawCustomMin))
+      ? Number(rawCustomMin)
+      : null;
+  const customMaxWithdrawal =
+    rawCustomMax !== null && rawCustomMax !== undefined && rawCustomMax !== '' && Number.isFinite(Number(rawCustomMax))
+      ? Number(rawCustomMax)
+      : null;
+
+  const defaultMinWithdrawal = isFirstWithdrawal ? firstMinWithdrawal : subsequentMinWithdrawal;
+  const defaultMaxWithdrawal = hasPurchasedPlan ? null : normalMaxWithdrawal;
+
+  const effectiveMinWithdrawal = customMinWithdrawal !== null ? customMinWithdrawal : defaultMinWithdrawal;
+  const maxWithdrawal = customMaxWithdrawal !== null ? customMaxWithdrawal : defaultMaxWithdrawal;
 
   return {
     previousWithdrawalsCount,
@@ -64,6 +92,9 @@ async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTING
     firstMinWithdrawal,
     subsequentMinWithdrawal,
     normalMaxWithdrawal,
+    customMinWithdrawal,
+    customMaxWithdrawal,
+    hasCustomLimits: customMinWithdrawal !== null || customMaxWithdrawal !== null,
     effectiveMinWithdrawal,
     maxWithdrawal,
   };
@@ -321,6 +352,9 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       is_first_withdrawal: userLimits.isFirstWithdrawal,
       previous_withdrawals_count: userLimits.previousWithdrawalsCount,
       has_purchased_plan: userLimits.hasPurchasedPlan,
+      has_custom_limits: userLimits.hasCustomLimits,
+      custom_min_withdrawal: userLimits.customMinWithdrawal,
+      custom_max_withdrawal: userLimits.customMaxWithdrawal,
       normal_max_withdrawal: userLimits.normalMaxWithdrawal,
       max_withdrawal: userLimits.maxWithdrawal,
       daily_withdrawal_limit: dailyLimit,
@@ -432,25 +466,32 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     if (!Number.isFinite(amount) || amount < minWithdraw) {
       await client.query('ROLLBACK');
-      const minMsg = userLimits.isFirstWithdrawal
-        ? `Minimum 1st DOGS withdrawal is ${minWithdraw} DOGS.`
-        : `Minimum DOGS withdrawal from your 2nd withdrawal onwards is ${minWithdraw} DOGS.`;
+      const minMsg = userLimits.customMinWithdrawal !== null
+        ? `Minimum DOGS withdrawal for your account is ${minWithdraw} DOGS.`
+        : userLimits.isFirstWithdrawal
+          ? `Minimum 1st DOGS withdrawal is ${minWithdraw} DOGS.`
+          : `Minimum DOGS withdrawal from your 2nd withdrawal onwards is ${minWithdraw} DOGS.`;
       return res.status(400).json({
         error: minMsg,
         min_withdrawal: minWithdraw,
         max_withdrawal: maxWithdraw,
         is_first_withdrawal: userLimits.isFirstWithdrawal,
         has_purchased_plan: userLimits.hasPurchasedPlan,
+        has_custom_limits: userLimits.hasCustomLimits,
       });
     }
     if (maxWithdraw !== null && amount > maxWithdraw) {
       await client.query('ROLLBACK');
+      const maxMsg = userLimits.customMaxWithdrawal !== null
+        ? `Maximum DOGS withdrawal for your account is ${maxWithdraw.toLocaleString()} DOGS.`
+        : `Normal users can withdraw up to ${maxWithdraw.toLocaleString()} DOGS per withdrawal. Purchase a DOGS Plan to unlock unlimited max withdrawal.`;
       return res.status(400).json({
-        error: `Normal users can withdraw up to ${maxWithdraw.toLocaleString()} DOGS per withdrawal. Purchase a DOGS Plan to unlock unlimited max withdrawal.`,
+        error: maxMsg,
         min_withdrawal: minWithdraw,
         max_withdrawal: maxWithdraw,
         is_first_withdrawal: userLimits.isFirstWithdrawal,
         has_purchased_plan: userLimits.hasPurchasedPlan,
+        has_custom_limits: userLimits.hasCustomLimits,
       });
     }
     if (amount > currentBalance) {

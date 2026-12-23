@@ -1216,7 +1216,7 @@ router.get('/users', async (req, res) => {
     const maxRows = Math.min(1000, Math.max(50, parseInt(req.query.limit, 10) || 200));
     const query = `
       SELECT 
-        u.id, u.telegram_id, u.username, u.first_name, u.balance, u.gram_balance, COALESCE(u.dogs_balance, 0) as dogs_balance, COALESCE(u.is_trusted_dogs, FALSE) as is_trusted_dogs, u.total_referrals, u.valid_referrals, u.streak_days, u.is_banned, u.created_at, u.spins_available, u.withdrawal_ads_watched, u.total_ads_watched, u.gram_wallet_address, u.referrals_paused,
+        u.id, u.telegram_id, u.username, u.first_name, u.balance, u.gram_balance, COALESCE(u.dogs_balance, 0) as dogs_balance, u.dogs_min_withdrawal, u.dogs_max_withdrawal, COALESCE(u.is_trusted_dogs, FALSE) as is_trusted_dogs, u.total_referrals, u.valid_referrals, u.streak_days, u.is_banned, u.created_at, u.spins_available, u.withdrawal_ads_watched, u.total_ads_watched, u.gram_wallet_address, u.referrals_paused,
         (SELECT COUNT(*) FROM user_tasks ut JOIN tasks t ON ut.task_id = t.id WHERE ut.telegram_id = u.telegram_id AND t.verification_type = 'auto_ad' AND ut.status = 'approved') as task_ads_watched,
         (SELECT COUNT(*) FROM referrals WHERE referrer_telegram_id = u.telegram_id AND created_at >= NOW() - INTERVAL '24 hours') as referrals_today
       FROM users u
@@ -1354,6 +1354,48 @@ router.post('/users/:id/dogs-balance', async (req, res) => {
   try {
     await pool.query('UPDATE users SET dogs_balance = $1 WHERE telegram_id = $2', [dogs_balance, telegramId]);
     res.json({ success: true, message: 'DOGS balance updated successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Per-user DOGS withdrawal min/max override (works for ANY user: paid or non-paid)
+router.post('/users/:id/dogs-limits', async (req, res) => {
+  const telegramId = String(req.params.id);
+  const { dogs_min_withdrawal, dogs_max_withdrawal } = req.body || {};
+
+  const parseNullablePositive = (val) => {
+    if (val === null || val === undefined || String(val).trim() === '') return { ok: true, value: null };
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 1) return { ok: false, value: null };
+    return { ok: true, value: n };
+  };
+
+  const minParsed = parseNullablePositive(dogs_min_withdrawal);
+  const maxParsed = parseNullablePositive(dogs_max_withdrawal);
+  if (!minParsed.ok) return res.status(400).json({ error: 'Custom min DOGS must be blank or a number >= 1' });
+  if (!maxParsed.ok) return res.status(400).json({ error: 'Custom max DOGS must be blank or a number >= 1' });
+  if (minParsed.value !== null && maxParsed.value !== null && minParsed.value > maxParsed.value) {
+    return res.status(400).json({ error: 'Custom min DOGS cannot be greater than custom max DOGS' });
+  }
+
+  try {
+    const upd = await pool.query(
+      `UPDATE users
+       SET dogs_min_withdrawal = $1, dogs_max_withdrawal = $2
+       WHERE telegram_id::text = $3
+       RETURNING telegram_id, dogs_min_withdrawal, dogs_max_withdrawal`,
+      [minParsed.value, maxParsed.value, telegramId]
+    );
+    if (upd.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+    res.json({
+      success: true,
+      dogs_min_withdrawal: upd.rows[0].dogs_min_withdrawal !== null ? Number(upd.rows[0].dogs_min_withdrawal) : null,
+      dogs_max_withdrawal: upd.rows[0].dogs_max_withdrawal !== null ? Number(upd.rows[0].dogs_max_withdrawal) : null,
+      message: (minParsed.value === null && maxParsed.value === null)
+        ? 'Per-user DOGS limits reset to default'
+        : 'Per-user DOGS withdrawal limits saved'
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

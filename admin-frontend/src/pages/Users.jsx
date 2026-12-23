@@ -19,6 +19,27 @@ export default function Users() {
 
   // New state for the user management modal
   const [selectedManageUser, setSelectedManageUser] = useState(null);
+  const [customMinInput, setCustomMinInput] = useState('');
+  const [customMaxInput, setCustomMaxInput] = useState('');
+  const [savingDogsLimits, setSavingDogsLimits] = useState(false);
+
+  useEffect(() => {
+    if (selectedManageUser) {
+      setCustomMinInput(
+        selectedManageUser.dogs_min_withdrawal !== null && selectedManageUser.dogs_min_withdrawal !== undefined
+          ? String(Number(selectedManageUser.dogs_min_withdrawal))
+          : ''
+      );
+      setCustomMaxInput(
+        selectedManageUser.dogs_max_withdrawal !== null && selectedManageUser.dogs_max_withdrawal !== undefined
+          ? String(Number(selectedManageUser.dogs_max_withdrawal))
+          : ''
+      );
+    } else {
+      setCustomMinInput('');
+      setCustomMaxInput('');
+    }
+  }, [selectedManageUser?.telegram_id]);
 
   useEffect(() => {
     const delayDebounce = setTimeout(() => {
@@ -162,6 +183,44 @@ export default function Users() {
       }
     } catch (error) {
       toast.error('Failed to update DOGS balance');
+    }
+  };
+
+  const handleSaveDogsLimits = async (user, reset = false) => {
+    const minVal = reset ? null : (customMinInput.trim() === '' ? null : Number(customMinInput.trim()));
+    const maxVal = reset ? null : (customMaxInput.trim() === '' ? null : Number(customMaxInput.trim()));
+
+    if (minVal !== null && (!Number.isFinite(minVal) || minVal < 1)) {
+      return toast.error('Custom min DOGS must be blank or >= 1');
+    }
+    if (maxVal !== null && (!Number.isFinite(maxVal) || maxVal < 1)) {
+      return toast.error('Custom max DOGS must be blank or >= 1');
+    }
+    if (minVal !== null && maxVal !== null && minVal > maxVal) {
+      return toast.error('Custom min DOGS cannot exceed custom max DOGS');
+    }
+
+    setSavingDogsLimits(true);
+    try {
+      const res = await api.post(`/users/${user.telegram_id}/dogs-limits`, {
+        dogs_min_withdrawal: minVal,
+        dogs_max_withdrawal: maxVal,
+      });
+      const updatedMin = res.data?.dogs_min_withdrawal ?? null;
+      const updatedMax = res.data?.dogs_max_withdrawal ?? null;
+      toast.success(res.data?.message || 'DOGS limits updated');
+      setUsers(users.map(u => u.telegram_id === user.telegram_id
+        ? { ...u, dogs_min_withdrawal: updatedMin, dogs_max_withdrawal: updatedMax }
+        : u));
+      setSelectedManageUser(prev => prev && prev.telegram_id === user.telegram_id
+        ? { ...prev, dogs_min_withdrawal: updatedMin, dogs_max_withdrawal: updatedMax }
+        : prev);
+      setCustomMinInput(updatedMin !== null ? String(updatedMin) : '');
+      setCustomMaxInput(updatedMax !== null ? String(updatedMax) : '');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to update DOGS limits');
+    } finally {
+      setSavingDogsLimits(false);
     }
   };
 
@@ -480,6 +539,11 @@ export default function Users() {
                                <UsersIcon size={10}/> Ref Paused
                              </span>
                           )}
+                          {(user.dogs_min_withdrawal != null || user.dogs_max_withdrawal != null) && (
+                             <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-500/10 text-amber-400 rounded-md border border-amber-500/20 flex items-center gap-1 w-fit">
+                               <Coins size={10}/> Limit: {user.dogs_min_withdrawal != null ? Number(user.dogs_min_withdrawal) : 'def'}–{user.dogs_max_withdrawal != null ? Number(user.dogs_max_withdrawal) : 'def'}
+                             </span>
+                          )}
                         </div>
                       </td>
                       <td className="p-4 text-right">
@@ -583,6 +647,75 @@ export default function Users() {
                       </div>
                     </div>
                     <button onClick={() => handleEditGramWallet(selectedManageUser)} className="text-xs font-bold text-indigo-400 hover:text-indigo-300 whitespace-nowrap">Edit</button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-User DOGS Withdrawal Limits (Overrides Default for Paid & Non-Paid Users) */}
+              <div className="bg-surface-soft border border-amber-500/30 rounded-2xl overflow-hidden">
+                <div className="p-3 bg-surface border-b border-border flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-400 uppercase tracking-wider px-1 flex items-center gap-1.5">
+                    <Coins size={14} /> Per-User DOGS Withdrawal Limits
+                  </span>
+                  {(selectedManageUser.dogs_min_withdrawal != null || selectedManageUser.dogs_max_withdrawal != null) ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-500/15 text-amber-300 border border-amber-500/30 rounded-md">
+                      Custom Active
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-surface-soft text-ink-soft border border-border rounded-md">
+                      Using Default Rules
+                    </span>
+                  )}
+                </div>
+                <div className="p-4 space-y-3">
+                  <p className="text-[11px] text-ink-soft leading-relaxed">
+                    Overrides default limits (1st: 100, 2nd+: 500, Normal max: 2,000, Paid max: unlimited) for <strong>both paid and non-paid users</strong>. Leave blank to keep default.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-ink-soft mb-1">
+                        Custom Min DOGS
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={customMinInput}
+                        onChange={(e) => setCustomMinInput(e.target.value)}
+                        placeholder="Default (100 / 500)"
+                        className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-ink-soft mb-1">
+                        Custom Max DOGS
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={customMaxInput}
+                        onChange={(e) => setCustomMaxInput(e.target.value)}
+                        placeholder="Default (2,000 / Unlim.)"
+                        className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm font-mono text-ink placeholder:text-ink-soft/60 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleSaveDogsLimits(selectedManageUser, false)}
+                      disabled={savingDogsLimits}
+                      className="flex-1 px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-bold text-xs rounded-xl transition-colors"
+                    >
+                      {savingDogsLimits ? 'Saving...' : 'Save Limits'}
+                    </button>
+                    <button
+                      onClick={() => handleSaveDogsLimits(selectedManageUser, true)}
+                      disabled={savingDogsLimits || (selectedManageUser.dogs_min_withdrawal == null && selectedManageUser.dogs_max_withdrawal == null)}
+                      className="px-4 py-2 bg-surface hover:bg-border disabled:opacity-40 text-ink-soft font-bold text-xs rounded-xl border border-border transition-colors"
+                    >
+                      Reset Default
+                    </button>
                   </div>
                 </div>
               </div>
