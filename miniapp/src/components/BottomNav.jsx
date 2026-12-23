@@ -34,6 +34,7 @@ export default function BottomNav({ active, onChange, user }) {
         {NAV_ITEMS.map(({ id, key, Icon, isCenterGame }) => {
           const isActive = active === id;
           const showDot = id === 'gram' && gramStatus && !gramStatus.claimed_in_last_24h;
+          const showPlansDot = id === 'plans';
           const label = t(key);
 
           if (isCenterGame) {
@@ -101,6 +102,12 @@ export default function BottomNav({ active, onChange, user }) {
                 />
                 {showDot && (
                   <span className="absolute -top-0.5 -right-1 w-2 h-2 bg-danger rounded-full border border-surface" />
+                )}
+                {showPlansDot && (
+                  <span className="absolute -top-0.5 -right-1 flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-warning border border-surface" />
+                  </span>
                 )}
               </div>
               <span

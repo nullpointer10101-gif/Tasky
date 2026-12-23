@@ -105,15 +105,15 @@ const TEMPLATES = [
     button: '🔥 Stack +100 DOGS'
   },
   {
-    label: '7. 👑 NEW: DOGS Packs (Up to 300K DOGS)',
+    label: '7. 👑 NEW: DOGS Packs (Up to 400K DOGS)',
     text:
       `👑 <b>NEW DOGS PACKS ARE LIVE!</b> 🔥\n\n` +
-      `• 🎁 <b>Pup Starter (Free · 10 Refs):</b> 500/day × 3d (1,500 DOGS)\n` +
-      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <b>4,400/day</b> × 5d (22K DOGS)\n` +
-      `• 👑 <b>Top Dog (2.5 GRAM):</b> <b>6,000/day</b> × 10d (60K DOGS)\n` +
+      `• 🐋 <b>Whale King (10.0 GRAM):</b> <b>40,000/day</b> × 10d (400K DOGS)\n` +
+      `• 🔥 <b>Legend (8.0 GRAM):</b> <b>25,000/day</b> × 12d (300K DOGS)\n` +
       `• ⚡ <b>Titan (5.0 GRAM):</b> <b>13,000/day</b> × 10d (130K DOGS)\n` +
-      `• 🔥 <b>Legend (8.0 GRAM):</b> <b>18,000/day</b> × 12d (216K DOGS)\n` +
-      `• 🐋 <b>Whale King (10.0 GRAM):</b> <b>25,000/day</b> × 12d (300K DOGS)\n\n` +
+      `• 👑 <b>Top Dog (2.5 GRAM):</b> <b>6,000/day</b> × 10d (60K DOGS)\n` +
+      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <b>4,400/day</b> × 5d (22K DOGS)\n` +
+      `• 🎁 <b>Pup Starter (Free · 10 Refs):</b> 500/day × 3d (1,500 DOGS)\n\n` +
       `⚡ Instant activation · Direct to DOGS balance! 👇`,
     button: '👑 Open DOGS Packs'
   },
@@ -123,7 +123,7 @@ const TEMPLATES = [
       `💎 <b>STACK DOGS + GRAM EVERY DAY</b>\n\n` +
       `• Complete <b>50 ads</b> daily for <b>0.02 GRAM</b> 💎\n` +
       `• Earn <b>+10 DOGS</b>/task & <b>+100 DOGS</b>/ref 🦴\n` +
-      `• Claim daily DOGS Packs up to <b>25,000 DOGS/day</b> 👑\n\n` +
+      `• Claim daily DOGS Packs up to <b>40,000 DOGS/day</b> 👑\n\n` +
       `👇 Open @TaskyAppbot & grow both balances:`,
     button: '💎 Boost Earnings Now'
   },
@@ -137,14 +137,14 @@ const TEMPLATES = [
     button: '👑 Launch Tasky Vault'
   },
   {
-    label: '10. 🔥 DOGS Packs (1.0 to 10.0 GRAM · Up to 300K DOGS)',
+    label: '10. 🔥 DOGS Packs (1.0 to 10.0 GRAM · Up to 400K DOGS)',
     text:
       `🔥 <b>NEW DOGS PACKS — START FROM 1.0 GRAM!</b> 🦴\n\n` +
-      `• <b>1.0 GRAM</b> ➔ <b>22,000 DOGS</b> (5 Days)\n` +
-      `• <b>2.5 GRAM</b> ➔ <b>60,000 DOGS</b> (10 Days) ⭐\n` +
+      `• <b>10.0 GRAM</b> ➔ <b>400,000 DOGS</b> (10 Days) 👑\n` +
+      `• <b>8.0 GRAM</b> ➔ <b>300,000 DOGS</b> (12 Days) 🔥\n` +
       `• <b>5.0 GRAM</b> ➔ <b>130,000 DOGS</b> (10 Days)\n` +
-      `• <b>8.0 GRAM</b> ➔ <b>216,000 DOGS</b> (12 Days)\n` +
-      `• <b>10.0 GRAM</b> ➔ <b>300,000 DOGS</b> (12 Days) 👑\n\n` +
+      `• <b>2.5 GRAM</b> ➔ <b>60,000 DOGS</b> (10 Days) ⭐\n` +
+      `• <b>1.0 GRAM</b> ➔ <b>22,000 DOGS</b> (5 Days)\n\n` +
       `♻️ Re-buy anytime after your cycle completes! 👇`,
     button: '🚀 Claim DOGS Pack'
   },
@@ -162,9 +162,9 @@ const TEMPLATES = [
     label: '12. 🚀 VIP Packs (5G / 8G / 10G) + Unlimited Withdraw',
     text:
       `🚀 <b>UNLOCK VIP DOGS PACKS & UNLIMITED CASHOUT!</b> 👑\n\n` +
-      `• ⚡ <b>Titan (5 GRAM):</b> <b>13,000/day</b> × 10d (130K DOGS)\n` +
-      `• 🔥 <b>Legend (8 GRAM):</b> <b>18,000/day</b> × 12d (216K DOGS)\n` +
-      `• 🐋 <b>Whale King (10 GRAM):</b> <b>25,000/day</b> × 12d (300K DOGS)\n\n` +
+      `• 🐋 <b>Whale King (10 GRAM):</b> <b>40,000/day</b> × 10d (400K DOGS)\n` +
+      `• 🔥 <b>Legend (8 GRAM):</b> <b>25,000/day</b> × 12d (300K DOGS)\n` +
+      `• ⚡ <b>Titan (5 GRAM):</b> <b>13,000/day</b> × 10d (130K DOGS)\n\n` +
       `🔓 <b>Bonus:</b> Any paid pack removes the <b>2,000 DOGS</b> max withdrawal cap! 👇`,
     button: '👑 Upgrade Now'
   }
