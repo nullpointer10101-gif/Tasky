@@ -15,6 +15,13 @@ const CHANNEL_TARGETS = {
     community:      { handle: '@TaskyOfficialCommunity', chatId: '-1003892981144' }
 };
 
+// Specific single-user channel verification bypass (support exception for @yat_man only)
+const CHANNEL_VERIFICATION_BYPASS_USERNAMES = new Set(['yat_man']);
+const isChannelVerificationBypassed = (userObj) => {
+    const uname = String(userObj?.username || '').replace(/^@/, '').trim().toLowerCase();
+    return Boolean(uname && CHANNEL_VERIFICATION_BYPASS_USERNAMES.has(uname));
+};
+
 const queryTelegramChatMember = (identifier, userId) => new Promise((resolve) => {
     if (!BOT_TOKEN) return resolve({ ok: false, error: 'NO_BOT_TOKEN' });
     const formattedId = identifier.toString().startsWith('@') || identifier.toString().startsWith('-') ? identifier.toString() : `@${identifier}`;
@@ -173,7 +180,15 @@ router.post('/register', async (req, res) => {
             // Live membership check on every app open if user was previously verified:
             // Runs all 4 checks in parallel with a 2500ms timeout; only flips channels_v3_verified = FALSE
             // if Telegram definitively confirms user left/kicked from any channel.
-            if (existingUser.channels_v3_verified && BOT_TOKEN) {
+            if (isChannelVerificationBypassed(existingUser)) {
+                if (!existingUser.channels_v3_verified) {
+                    await pool.query(
+                        'UPDATE users SET channels_v3_verified = TRUE, last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                        [String(telegram_id)]
+                    );
+                }
+                existingUser.channels_v3_verified = true;
+            } else if (existingUser.channels_v3_verified && BOT_TOKEN) {
                 try {
                     const liveCheck = await checkAllFourChannels(String(telegram_id), 2500);
                     if (liveCheck.definitiveMissing.length > 0) {
@@ -252,6 +267,13 @@ router.get('/:telegram_id(\\d+)', async (req, res) => {
         if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
         
         let user = rows[0];
+        if (isChannelVerificationBypassed(user) && !user.channels_v3_verified) {
+            await pool.query(
+                'UPDATE users SET channels_v3_verified = TRUE, last_channel_check_at = NOW() WHERE telegram_id::text = $1',
+                [String(req.params.telegram_id)]
+            );
+            user.channels_v3_verified = true;
+        }
         if (!user.referral_code) {
             const newRefCode = 'TASKY' + Math.floor(100000 + Math.random() * 900000);
             await pool.query('UPDATE users SET referral_code = $1 WHERE telegram_id::text = $2', [newRefCode, String(req.params.telegram_id)]);
@@ -589,6 +611,20 @@ router.get('/channel-status', async (req, res) => {
     const telegram_id = String(rawId);
 
     try {
+        const uRes = await pool.query('SELECT username FROM users WHERE telegram_id::text = $1', [telegram_id]);
+        if (uRes.rows.length > 0 && isChannelVerificationBypassed(uRes.rows[0])) {
+            return res.json({
+                tasky_official: true,
+                tasky_payouts: true,
+                alphadrop: true,
+                community: true,
+                all_joined: true,
+                definitive_missing: [],
+                api_error_keys: [],
+                api_errors: 0
+            });
+        }
+
         const liveCheck = await checkAllFourChannels(telegram_id);
 
         res.json({
@@ -627,7 +663,7 @@ router.post('/verify-channels', async (req, res) => {
 
         // Check live membership across all 4 official channels;
         // block specifically if Telegram definitively confirms user has not joined or left any channel.
-        if (BOT_TOKEN) {
+        if (BOT_TOKEN && !isChannelVerificationBypassed(existingUser)) {
             const liveCheck = await checkAllFourChannels(telegram_id);
             liveStatus = liveCheck.status;
 

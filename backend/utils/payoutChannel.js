@@ -662,20 +662,22 @@ async function broadcastPlanPurchaseProof(bot, {
 
     const explorerLink = getExplorerLink(tx_hash);
     const isPaid = payment_method === 'wallet_gram' || parseFloat(paid_gram || 0) > 0;
+    const displayPlanName = String(plan_name || (isPaid ? 'DOGS Plan' : 'Pup Starter Pack')).trim();
+    const displayPlanUpper = displayPlanName.toUpperCase();
 
     const caption = isPaid
-      ? `👑 <b>PRO 1500 PLAN UNLOCKED</b>\n\n` +
+      ? `👑 <b>${displayPlanUpper} UNLOCKED</b>\n\n` +
         `👤 <b>Member:</b> ${userHandle}\n` +
         `🦴 <b>Yield:</b> ${Number(daily_dogs).toLocaleString()} DOGS/day × ${validity_days}d (<b>${Number(total_dogs).toLocaleString()} DOGS</b>)\n` +
         `💎 <b>Paid:</b> ${parseFloat(paid_gram || 0.2)} GRAM · Verified ✅` +
         (explorerLink ? `\n\n🔗 <a href="${explorerLink}">View TX on Tonviewer</a>` : '')
-      : `🦴 <b>STARTER 500 PLAN UNLOCKED</b>\n\n` +
+      : `🦴 <b>${displayPlanUpper} UNLOCKED</b>\n\n` +
         `👤 <b>Member:</b> ${userHandle}\n` +
         `🎁 <b>Yield:</b> ${Number(daily_dogs).toLocaleString()} DOGS/day × ${validity_days}d (<b>${Number(total_dogs).toLocaleString()} DOGS</b>)\n` +
         `✅ <b>Unlocked:</b> 10 Valid Refs (Free)`;
 
     const inline_keyboard = [[
-      { text: isPaid ? '👑 Get Pro 1500 Plan' : '🦴 Unlock DOGS Plan', url: 'https://t.me/TaskyAppbot?start=open' }
+      { text: isPaid ? `👑 Get ${displayPlanName}` : '🦴 Unlock DOGS Plan', url: 'https://t.me/TaskyAppbot?start=open' }
     ]];
     if (explorerLink) {
       inline_keyboard[0].push({ text: '🌐 View TX', url: explorerLink });
@@ -683,7 +685,7 @@ async function broadcastPlanPurchaseProof(bot, {
 
     const pngBuffer = generatePromoCardPngBuffer({
       mode: 'plan',
-      badgeText: isPaid ? 'PRO 1500 PLAN' : 'STARTER 500 PLAN',
+      badgeText: displayPlanUpper,
       headline: `${Number(total_dogs).toLocaleString()} DOGS`,
       subheadline: `+${Number(daily_dogs).toLocaleString()} DOGS/day for ${validity_days} Days`,
       detailTitle: isPaid ? 'PAID ON-CHAIN' : 'UNLOCKED VIA',

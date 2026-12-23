@@ -11,11 +11,63 @@ const DEFAULT_DOGS_SETTINGS = {
   auto_payout: true,
   reward_per_referral: 100,
   tasks_required: 3,
-  min_withdrawal: 300,
+  first_min_withdrawal: 100,
+  subsequent_min_withdrawal: 500,
+  normal_max_withdrawal: 2000,
+  min_withdrawal: 500,
   wallet_min_withdrawal: 100,
   daily_withdrawal_limit: 1,
   jetton_master: DOGS_JETTON_MASTER
 };
+
+/**
+ * Dynamically computes per-user DOGS withdrawal limits:
+ * - 1st withdrawal (0 previous non-rejected/failed withdrawals): min 100 DOGS
+ * - 2nd withdrawal onwards: min 500 DOGS
+ * - Normal users (no paid DOGS plan purchase): max 2,000 DOGS per withdrawal
+ * - Paid plan buyers (payment_method = 'wallet_gram' and paid_gram > 0): no max cap (null)
+ */
+async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTINGS) {
+  const [prevRes, paidPlanRes] = await Promise.all([
+    db.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM dogs_withdrawals
+       WHERE telegram_id::text = $1
+         AND status NOT IN ('rejected', 'failed')`,
+      [tidStr]
+    ),
+    db.query(
+      `SELECT COUNT(*)::int AS cnt
+       FROM user_dogs_plans
+       WHERE telegram_id::text = $1
+         AND payment_method = 'wallet_gram'
+         AND COALESCE(paid_gram, 0) > 0`,
+      [tidStr]
+    ),
+  ]);
+
+  const previousWithdrawalsCount = parseInt(prevRes.rows[0]?.cnt || 0, 10);
+  const hasPurchasedPlan = parseInt(paidPlanRes.rows[0]?.cnt || 0, 10) > 0;
+  const isFirstWithdrawal = previousWithdrawalsCount === 0;
+
+  const firstMinWithdrawal = Math.max(1, Number(settings?.first_min_withdrawal ?? 100));
+  const subsequentMinWithdrawal = Math.max(1, Number(settings?.subsequent_min_withdrawal ?? 500));
+  const normalMaxWithdrawal = Math.max(subsequentMinWithdrawal, Number(settings?.normal_max_withdrawal ?? 2000));
+
+  const effectiveMinWithdrawal = isFirstWithdrawal ? firstMinWithdrawal : subsequentMinWithdrawal;
+  const maxWithdrawal = hasPurchasedPlan ? null : normalMaxWithdrawal;
+
+  return {
+    previousWithdrawalsCount,
+    isFirstWithdrawal,
+    hasPurchasedPlan,
+    firstMinWithdrawal,
+    subsequentMinWithdrawal,
+    normalMaxWithdrawal,
+    effectiveMinWithdrawal,
+    maxWithdrawal,
+  };
+}
 
 async function getDogsCampaignSettings(db = pool) {
   try {
@@ -237,10 +289,13 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
     const activeWallet = user.gram_wallet_address || user.wallet_address || '';
     const refLink = `https://t.me/${process.env.BOT_USERNAME || 'TaskyAppbot'}?start=${user.referral_code || user.telegram_id}`;
     const dailyLimit = Math.max(1, Number(settings.daily_withdrawal_limit ?? 1));
-    const userQuota = await computeDailyDogsQuota(pool, tidStr, dailyLimit);
-    const walletQuota = activeWallet
-      ? await computeWalletDailyDogsQuota(pool, activeWallet, dailyLimit)
-      : { dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null, secondsUntilNextWithdrawal: 0, serverNowIso: userQuota.serverNowIso };
+    const [userQuota, walletQuota, userLimits] = await Promise.all([
+      computeDailyDogsQuota(pool, tidStr, dailyLimit),
+      activeWallet
+        ? computeWalletDailyDogsQuota(pool, activeWallet, dailyLimit)
+        : Promise.resolve({ dailyUsed: 0, hasReachedDailyLimit: false, nextWithdrawalAt: null, secondsUntilNextWithdrawal: 0, serverNowIso: new Date().toISOString() }),
+      computeUserDogsLimits(pool, tidStr, settings),
+    ]);
 
     const useWalletLock = walletQuota.hasReachedDailyLimit &&
       (!userQuota.hasReachedDailyLimit || walletQuota.secondsUntilNextWithdrawal > userQuota.secondsUntilNextWithdrawal);
@@ -258,8 +313,16 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       auto_payout: settings.auto_payout !== false,
       reward_per_referral: Number(settings.reward_per_referral ?? 100),
       tasks_required: Math.max(1, Number(settings.tasks_required ?? 3)),
-      min_withdrawal: Number(settings.min_withdrawal ?? 300),
-      wallet_min_withdrawal: Number(settings.wallet_min_withdrawal ?? 100),
+      min_withdrawal: userLimits.effectiveMinWithdrawal,
+      wallet_min_withdrawal: userLimits.effectiveMinWithdrawal,
+      effective_min_withdrawal: userLimits.effectiveMinWithdrawal,
+      first_min_withdrawal: userLimits.firstMinWithdrawal,
+      subsequent_min_withdrawal: userLimits.subsequentMinWithdrawal,
+      is_first_withdrawal: userLimits.isFirstWithdrawal,
+      previous_withdrawals_count: userLimits.previousWithdrawalsCount,
+      has_purchased_plan: userLimits.hasPurchasedPlan,
+      normal_max_withdrawal: userLimits.normalMaxWithdrawal,
+      max_withdrawal: userLimits.maxWithdrawal,
       daily_withdrawal_limit: dailyLimit,
       daily_withdrawals_used: dailyUsed,
       daily_withdrawals_remaining: Math.max(0, dailyLimit - dailyUsed),
@@ -311,9 +374,9 @@ publicRouter.post('/withdraw', async (req, res) => {
       return res.status(403).json({ error: 'DOGS withdrawals are temporarily paused.' });
     }
 
-    const minWithdraw = claim_source === 'wallet'
-      ? Number(settings.wallet_min_withdrawal ?? 100)
-      : Number(settings.min_withdrawal ?? 300);
+    const userLimits = await computeUserDogsLimits(client, tidStr, settings);
+    const minWithdraw = userLimits.effectiveMinWithdrawal;
+    const maxWithdraw = userLimits.maxWithdrawal;
     const userRes = await client.query(
       `SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address,
               is_banned, total_ads_watched, created_at, channels_v3_verified, referred_by
@@ -369,7 +432,26 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     if (!Number.isFinite(amount) || amount < minWithdraw) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: `Minimum DOGS withdrawal is ${minWithdraw} DOGS.` });
+      const minMsg = userLimits.isFirstWithdrawal
+        ? `Minimum 1st DOGS withdrawal is ${minWithdraw} DOGS.`
+        : `Minimum DOGS withdrawal from your 2nd withdrawal onwards is ${minWithdraw} DOGS.`;
+      return res.status(400).json({
+        error: minMsg,
+        min_withdrawal: minWithdraw,
+        max_withdrawal: maxWithdraw,
+        is_first_withdrawal: userLimits.isFirstWithdrawal,
+        has_purchased_plan: userLimits.hasPurchasedPlan,
+      });
+    }
+    if (maxWithdraw !== null && amount > maxWithdraw) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Normal users can withdraw up to ${maxWithdraw.toLocaleString()} DOGS per withdrawal. Purchase a DOGS Plan to unlock unlimited max withdrawal.`,
+        min_withdrawal: minWithdraw,
+        max_withdrawal: maxWithdraw,
+        is_first_withdrawal: userLimits.isFirstWithdrawal,
+        has_purchased_plan: userLimits.hasPurchasedPlan,
+      });
     }
     if (amount > currentBalance) {
       await client.query('ROLLBACK');
@@ -578,7 +660,10 @@ adminRouter.post('/settings', async (req, res) => {
       auto_payout: req.body.auto_payout !== undefined ? Boolean(req.body.auto_payout) : (current.auto_payout !== false),
       reward_per_referral: req.body.reward_per_referral !== undefined ? Math.max(1, Number(req.body.reward_per_referral)) : current.reward_per_referral,
       min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
-      wallet_min_withdrawal: req.body.wallet_min_withdrawal !== undefined ? Math.max(1, Number(req.body.wallet_min_withdrawal)) : (current.wallet_min_withdrawal ?? 50),
+      wallet_min_withdrawal: req.body.wallet_min_withdrawal !== undefined ? Math.max(1, Number(req.body.wallet_min_withdrawal)) : (current.wallet_min_withdrawal ?? 100),
+      first_min_withdrawal: req.body.first_min_withdrawal !== undefined ? Math.max(1, Number(req.body.first_min_withdrawal)) : (current.first_min_withdrawal ?? 100),
+      subsequent_min_withdrawal: req.body.subsequent_min_withdrawal !== undefined ? Math.max(1, Number(req.body.subsequent_min_withdrawal)) : (current.subsequent_min_withdrawal ?? 500),
+      normal_max_withdrawal: req.body.normal_max_withdrawal !== undefined ? Math.max(1, Number(req.body.normal_max_withdrawal)) : (current.normal_max_withdrawal ?? 2000),
       daily_withdrawal_limit: req.body.daily_withdrawal_limit !== undefined ? Math.max(1, Number(req.body.daily_withdrawal_limit)) : (current.daily_withdrawal_limit ?? 1),
     };
 
@@ -1053,6 +1138,7 @@ module.exports = {
   adminRouter,
   computeDailyDogsQuota,
   computeWalletDailyDogsQuota,
+  computeUserDogsLimits,
   getCanonicalTonVariants,
   evaluateQuotaTimestamps,
 };

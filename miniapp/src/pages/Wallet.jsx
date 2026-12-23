@@ -178,7 +178,12 @@ export default function Wallet({ user, refreshUser, navigate }) {
     const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     if (!tid) return showToast('Telegram user ID required', 'error');
 
-    const minWalletDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 100);
+    const minWalletDogs = Number(dogsInfo?.effective_min_withdrawal ?? dogsInfo?.wallet_min_withdrawal ?? 100);
+    const maxWalletDogs =
+      dogsInfo?.max_withdrawal !== undefined && dogsInfo?.max_withdrawal !== null
+        ? Number(dogsInfo.max_withdrawal)
+        : null;
+    const isFirstWithdraw = Boolean(dogsInfo?.is_first_withdrawal);
     const availDogs = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
     const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
     const minAdsReq = Number(dogsInfo?.min_ads_required ?? 5);
@@ -188,7 +193,18 @@ export default function Wallet({ user, refreshUser, navigate }) {
       return showToast(`Watch at least ${minAdsReq} ads first (${adsWatched}/${minAdsReq} watched) to verify your account before withdrawing DOGS.`, 'error');
     }
     if (!amt || amt < minWalletDogs) {
-      return showToast(`Minimum DOGS withdrawal is ${minWalletDogs} DOGS`, 'error');
+      return showToast(
+        isFirstWithdraw
+          ? `Minimum 1st DOGS withdrawal is ${minWalletDogs} DOGS`
+          : `Minimum DOGS withdrawal from your 2nd withdrawal onwards is ${minWalletDogs} DOGS`,
+        'error'
+      );
+    }
+    if (maxWalletDogs !== null && amt > maxWalletDogs) {
+      return showToast(
+        `Normal users can withdraw up to ${maxWalletDogs.toLocaleString()} DOGS per withdrawal. Purchase a DOGS Plan to remove this limit.`,
+        'error'
+      );
     }
     if (amt > availDogs) {
       return showToast(`Insufficient DOGS balance (${availDogs.toFixed(0)} DOGS available)`, 'error');
@@ -494,7 +510,13 @@ export default function Wallet({ user, refreshUser, navigate }) {
   ];
 
   const dogsAvail = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
-  const minDogs = Number(dogsInfo?.wallet_min_withdrawal ?? 100);
+  const minDogs = Number(dogsInfo?.effective_min_withdrawal ?? dogsInfo?.wallet_min_withdrawal ?? 100);
+  const maxDogs =
+    dogsInfo?.max_withdrawal !== undefined && dogsInfo?.max_withdrawal !== null
+      ? Number(dogsInfo.max_withdrawal)
+      : null;
+  const isFirstDogsWithdraw = Boolean(dogsInfo?.is_first_withdrawal);
+  const maxWithdrawAllowed = maxDogs !== null ? Math.min(Math.floor(dogsAvail), maxDogs) : Math.floor(dogsAvail);
   const dogsHistory = dogsInfo?.withdrawals || [];
 
   return (
@@ -586,15 +608,20 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     <input
                       type="number"
                       min={minDogs}
+                      max={maxDogs ?? undefined}
                       step="1"
                       value={withdrawDogsAmount}
                       onChange={(e) => setWithdrawDogsAmount(e.target.value)}
-                      placeholder={t('wallet.minDogsPlaceholder', { min: minDogs })}
+                      placeholder={
+                        maxDogs !== null
+                          ? `Min ${minDogs} · Max ${maxDogs.toLocaleString()} DOGS`
+                          : t('wallet.minDogsPlaceholder', { min: minDogs })
+                      }
                       className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
                     <button
                       type="button"
-                      onClick={() => setWithdrawDogsAmount(String(Math.floor(dogsAvail)))}
+                      onClick={() => setWithdrawDogsAmount(String(maxWithdrawAllowed))}
                       className="px-3.5 py-2.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-ink text-xs font-mono font-bold transition-colors"
                     >
                       {t('wallet.max')}
@@ -609,15 +636,24 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     className="w-full bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-xs text-ink font-mono placeholder:text-ink-faint focus:outline-none focus:border-brand"
                   />
 
-                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums">
+                  <div className="flex justify-between items-center text-[11px] font-medium text-ink-soft px-0.5 tabular-nums gap-2 flex-wrap">
                     <span>
-                      {t('wallet.minDogsLimit', { min: minDogs })}{' '}
+                      {isFirstDogsWithdraw
+                        ? `1st Min: ${minDogs} DOGS`
+                        : `Min: ${minDogs} DOGS`}
+                      {maxDogs !== null ? ` · Max: ${maxDogs.toLocaleString()}` : ' · No Max Cap'}
+                      {' · Daily: '}
                       <strong className={dogsInfo?.has_reached_daily_limit ? 'text-danger' : 'text-ink'}>
                         {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
                       </strong>
                     </span>
                     <span className="text-success font-semibold">Auto-paid under 30m</span>
                   </div>
+                  {maxDogs !== null && (
+                    <div className="text-[11px] font-medium text-ink-soft px-0.5">
+                      Normal user max: <strong>{maxDogs.toLocaleString()} DOGS</strong> per withdrawal. Buy a DOGS Plan to remove the max limit.
+                    </div>
+                  )}
 
                   {(() => {
                     const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
@@ -657,7 +693,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       dogsInfo?.has_reached_daily_limit ||
                       Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ||
                       !withdrawDogsAmount ||
-                      parseFloat(withdrawDogsAmount) < minDogs
+                      parseFloat(withdrawDogsAmount) < minDogs ||
+                      (maxDogs !== null && parseFloat(withdrawDogsAmount) > maxDogs)
                     }
                     className="w-full"
                   >

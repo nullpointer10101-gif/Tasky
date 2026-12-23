@@ -99,7 +99,14 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
   }, [isOpen, hasInFlight, telegramId, loadCampaign]);
 
   const dogsBalance = Number(status?.dogs_balance ?? user?.dogs_balance ?? 0);
-  const minWithdrawal = Number(status?.min_withdrawal ?? 300);
+  const minWithdrawal = Number(status?.effective_min_withdrawal ?? status?.min_withdrawal ?? 100);
+  const maxWithdrawal =
+    status?.max_withdrawal !== undefined && status?.max_withdrawal !== null
+      ? Number(status.max_withdrawal)
+      : null;
+  const isFirstWithdrawal = Boolean(status?.is_first_withdrawal);
+  const campaignWithdrawAmount =
+    maxWithdrawal !== null ? Math.min(dogsBalance, maxWithdrawal) : dogsBalance;
   const rewardPerReferral = Number(status?.reward_per_referral ?? 100);
   const tasksRequired = Number(status?.tasks_required ?? 3);
   const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
@@ -207,7 +214,12 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
       return;
     }
     if (dogsBalance < minWithdrawal) {
-      showToast(`Minimum campaign withdrawal is ${minWithdrawal} DOGS.`, 'error');
+      showToast(
+        isFirstWithdrawal
+          ? `Minimum 1st withdrawal is ${minWithdrawal} DOGS.`
+          : `Minimum withdrawal from your 2nd withdrawal onwards is ${minWithdrawal} DOGS.`,
+        'error'
+      );
       return;
     }
 
@@ -215,7 +227,7 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
     try {
       const { data, error } = await requestDogsWithdrawal(
         telegramId,
-        dogsBalance,
+        campaignWithdrawAmount,
         cleanWallet,
         'campaign'
       );
