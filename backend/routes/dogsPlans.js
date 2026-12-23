@@ -233,12 +233,12 @@ const DOGS_PLANS_CATALOG = {
 };
 
 const VISIBLE_CATALOG_KEYS = [
-  'free_500',
-  'alpha_2500',
-  'top_dog_5000',
-  'titan_5g',
-  'legend_8g',
   'whale_10g',
+  'legend_8g',
+  'titan_5g',
+  'top_dog_5000',
+  'alpha_2500',
+  'free_500',
   'apex_coming_soon',
 ];
 
