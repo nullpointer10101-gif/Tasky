@@ -2482,7 +2482,7 @@ router.post('/broadcast/toggle-auto-gram', async (req, res) => {
     const settings = await getAutoGramSettings();
 
     const prevInterval = Number(settings.intervalHours || DEFAULT_INTERVAL_HOURS);
-    const parsedHours = intervalHours !== undefined ? Math.max(2, parseInt(intervalHours, 10) || DEFAULT_INTERVAL_HOURS) : prevInterval;
+    const parsedHours = intervalHours !== undefined ? Math.max(1.5, parseFloat(intervalHours) || DEFAULT_INTERVAL_HOURS) : prevInterval;
     const intervalMs = parsedHours * 60 * 60 * 1000;
 
     settings.enabled = Boolean(enabled);

@@ -2,7 +2,7 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const TelegramBot = require('node-telegram-bot-api');
 
-const DEFAULT_INTERVAL_HOURS = 2;
+const DEFAULT_INTERVAL_HOURS = 1.5;
 const MINIAPP_URL = 'https://tasky-v3.vercel.app';
 
 function getActiveTelegramBot() {
@@ -123,7 +123,7 @@ const TEMPLATES = [
       `💎 <b>STACK DOGS + GRAM EVERY DAY</b>\n\n` +
       `• Complete <b>50 ads</b> daily for <b>0.02 GRAM</b> 💎\n` +
       `• Earn <b>+10 DOGS</b>/task & <b>+100 DOGS</b>/ref 🦴\n` +
-      `• Claim daily DOGS Packs up to <b>10,000 DOGS/day</b> 👑\n\n` +
+      `• Claim daily DOGS Packs up to <b>25,000 DOGS/day</b> 👑\n\n` +
       `👇 Open @TaskyAppbot & grow both balances:`,
     button: '💎 Boost Earnings Now'
   },
@@ -157,6 +157,16 @@ const TEMPLATES = [
       `• 🐶 <b>Whack-a-Dog:</b> up to <b>30 DOGS/day</b>\n\n` +
       `👇 Tap the 🎮 button in Tasky & start playing:`,
     button: '🎮 Play & Earn DOGS'
+  },
+  {
+    label: '12. 🚀 VIP Packs (5G / 8G / 10G) + Unlimited Withdraw',
+    text:
+      `🚀 <b>UNLOCK VIP DOGS PACKS & UNLIMITED CASHOUT!</b> 👑\n\n` +
+      `• ⚡ <b>Titan (5 GRAM):</b> <b>13,000/day</b> × 10d (130K DOGS)\n` +
+      `• 🔥 <b>Legend (8 GRAM):</b> <b>18,000/day</b> × 12d (216K DOGS)\n` +
+      `• 🐋 <b>Whale King (10 GRAM):</b> <b>25,000/day</b> × 12d (300K DOGS)\n\n` +
+      `🔓 <b>Bonus:</b> Any paid pack removes the <b>2,000 DOGS</b> max withdrawal cap! 👇`,
+    button: '👑 Upgrade Now'
   }
 ];
 
@@ -172,7 +182,7 @@ async function getAutoGramSettings() {
       return {
         enabled: Boolean(val.enabled),
         templateIndex: parseInt(val.templateIndex || 0, 10) % TEMPLATES.length,
-        intervalHours: Number.isFinite(hours) && hours >= 2 ? hours : DEFAULT_INTERVAL_HOURS,
+        intervalHours: Number.isFinite(hours) && hours >= 1.5 ? hours : DEFAULT_INTERVAL_HOURS,
         targetAudience: val.targetAudience === 'non_claimants' ? 'non_claimants' : 'all',
         lastRunAt: val.lastRunAt || null,
         nextRunAt: val.nextRunAt || null,
@@ -328,7 +338,7 @@ async function checkAndRunScheduledBroadcast() {
     const settings = await getAutoGramSettings();
     if (!settings || !settings.enabled) return;
 
-    const intervalHours = Math.max(2, Number(settings.intervalHours) || DEFAULT_INTERVAL_HOURS);
+    const intervalHours = Math.max(1.5, Number(settings.intervalHours) || DEFAULT_INTERVAL_HOURS);
     const intervalMs = intervalHours * 60 * 60 * 1000;
     const now = Date.now();
 
@@ -377,7 +387,7 @@ function startAutoGramBroadcastService() {
     checkAndRunScheduledBroadcast().catch(err => console.error('[AUTO BROADCAST SERVICE INITIAL] Error:', err.message));
   }, 12000);
 
-  console.log('✅ Auto Broadcast Service started (rotating 8 new templates with 2h default delay, checked every 60s)');
+  console.log(`✅ Auto Broadcast Service started (rotating ${TEMPLATES.length} templates with 1.5h default delay, checked every 60s)`);
 }
 
 module.exports = {

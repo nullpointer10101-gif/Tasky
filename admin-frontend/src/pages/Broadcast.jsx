@@ -137,7 +137,7 @@ export default function Broadcast() {
   );
   const [gramTemplateIndex, setGramTemplateIndex] = useState(0);
   const [autoGramSettings, setAutoGramSettings] = useState(null);
-  const [autoIntervalHours, setAutoIntervalHours] = useState(2);
+  const [autoIntervalHours, setAutoIntervalHours] = useState(1.5);
   const [autoAudience, setAutoAudience] = useState('all');
   const [isTogglingAutoGram, setIsTogglingAutoGram] = useState(false);
 
@@ -536,6 +536,7 @@ export default function Broadcast() {
                       disabled={isTogglingAutoGram}
                       className="w-full bg-black/50 border border-emerald-500/30 rounded-lg px-2 py-1.5 text-[11px] font-bold text-white focus:outline-none"
                     >
+                      <option value={1.5}>Every 1h 30m</option>
                       <option value={2}>Every 2 Hours</option>
                       <option value={3}>Every 3 Hours</option>
                       <option value={4}>Every 4 Hours</option>
