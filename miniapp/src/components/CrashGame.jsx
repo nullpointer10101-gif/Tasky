@@ -421,29 +421,20 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                   strokeWidth="4"
                   strokeLinecap="round"
                 />
-                {/* Crisp Upright SVG Rocket */}
+                {/* Stake / BC.Game Glowing Ball */}
                 <g ref={rocketGroupRef} transform="translate(36, 142)">
                   {gStatus === 'crashed' ? (
-                    <text x="-12" y="8" fontSize="22">💥</text>
+                    <g>
+                      <circle cx="0" cy="0" r="14" fill="#f43f5e" opacity="0.25" />
+                      <circle cx="0" cy="0" r="8" fill="#f43f5e" opacity="0.65" />
+                      <circle cx="0" cy="0" r="4" fill="#fecdd3" />
+                    </g>
                   ) : (
                     <g>
-                      {/* Exhaust Flame pointing straight down */}
-                      <polygon points="-4,10 4,10 0,22" fill="#f59e0b" />
-                      <polygon points="-2,10 2,10 0,17" fill="#fef08a" />
-                      {/* Rocket Body straight upright */}
-                      <path
-                        d="M0 -18 C6 -10 7 2 5 10 L-5 10 C-7 2 -6 -10 0 -18 Z"
-                        fill="#f8fafc"
-                        stroke="#34d399"
-                        strokeWidth="1.2"
-                      />
-                      {/* Nose Cone */}
-                      <path d="M0 -18 C3 -13 4 -10 4.5 -8 L-4.5 -8 C-4 -10 -3 -13 0 -18 Z" fill="#10b981" />
-                      {/* Fins */}
-                      <polygon points="-5,4 -10,11 -4,10" fill="#ef4444" />
-                      <polygon points="5,4 10,11 4,10" fill="#ef4444" />
-                      {/* Window */}
-                      <circle cx="0" cy="-2" r="2.6" fill="#0ea5e9" stroke="#e2e8f0" strokeWidth="0.8" />
+                      <circle cx="0" cy="0" r="14" fill="#22d3ee" opacity="0.2" />
+                      <circle cx="0" cy="0" r="8.5" fill="#06b6d4" opacity="0.55" />
+                      <circle cx="0" cy="0" r="5.5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
+                      <circle cx="-1.5" cy="-1.5" r="1.8" fill="#ffffff" />
                     </g>
                   )}
                 </g>

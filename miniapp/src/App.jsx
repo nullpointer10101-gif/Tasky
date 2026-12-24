@@ -497,16 +497,18 @@ export default function App() {
                   setAutoOpenCrash(true);
                   setActivePage('games');
                 }}
-                className="fixed z-40 bottom-[134px] right-3 md:bottom-20 md:right-6 flex items-center gap-2 px-3 py-2 rounded-full bg-slate-950/80 backdrop-blur-md border border-emerald-400/50 text-white font-bold text-xs shadow-lg hover:bg-slate-900 active:scale-95 transition-all"
-                aria-label="Open To The Moon Rocket Crash Game"
+                className="fixed z-40 bottom-[134px] right-3 md:bottom-20 md:right-6 w-14 h-14 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-cyan-400/50 text-white shadow-lg hover:bg-slate-900 active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5"
+                aria-label="Open To The Moon Crash Game"
               >
-                <span className="relative flex h-5 w-5 items-center justify-center">
-                  <span className="animate-spin absolute inset-0 rounded-full border-2 border-emerald-400/30 border-t-emerald-400" />
-                  <span className="text-[11px] leading-none">🚀</span>
-                </span>
-                <span className="text-emerald-300">Rocket</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-mono font-black uppercase">
+                <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-cyan-400 text-black text-[8px] font-mono font-black uppercase shadow">
                   NEW
+                </span>
+                <span className="relative flex h-6 w-6 items-center justify-center">
+                  <span className="animate-spin absolute inset-0 rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+                </span>
+                <span className="text-[9px] font-mono font-bold text-cyan-300 leading-none">
+                  Crash
                 </span>
               </button>
             )}
