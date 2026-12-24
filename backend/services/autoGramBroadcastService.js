@@ -167,6 +167,18 @@ const TEMPLATES = [
       `• ⚡ <b>Titan (5 GRAM):</b> <b>13,000/day</b> × 10d (130K DOGS)\n\n` +
       `🔓 <b>Bonus:</b> Any paid pack removes the <b>2,000 DOGS</b> max withdrawal cap! 👇`,
     button: '👑 Upgrade Now'
+  },
+  {
+    label: '13. 🚀 NEW: Live GRAM Crash Game (0.1 GRAM → 15x)',
+    text:
+      `🚀 <b>NEW: LIVE GRAM CRASH GAME IS HERE!</b> 🔥\n\n` +
+      `• 💎 <b>Min Bet:</b> Just <b>0.1 GRAM</b>\n` +
+      `• 📈 <b>Multiplier:</b> Watch it climb up to <b>15.00x</b>\n` +
+      `• ⚡ <b>Live Rounds:</b> Real-time auto rounds every 9s\n` +
+      `• 💸 <b>Cashout:</b> Withdraw winnings anytime in Wallet\n\n` +
+      `👇 Tap below to deposit 0.1 GRAM & launch your first round:`,
+    button: '🚀 Play Crash Now',
+    url: `${MINIAPP_URL}?startapp=crash`
   }
 ];
 
@@ -273,9 +285,10 @@ async function executeHourlyBroadcast(templateIdx = 0, isAutomated = true, targe
     return { success: false, reason: 'NO_BOT' };
   }
 
+  const targetUrl = selectedTemplate.url || MINIAPP_URL;
   const replyMarkup = {
     inline_keyboard: [
-      [{ text: buttonText, web_app: { url: MINIAPP_URL } }]
+      [{ text: buttonText, web_app: { url: targetUrl } }]
     ]
   };
 

@@ -48,7 +48,14 @@ const getTelegramUser = () => {
 const PAGES = { home: Home, tasks: Tasks, referral: Referral, plans: DogsPlans, rig: DogsPlans, games: Games, wallet: Wallet, profile: Profile, gram: Gram }
 
 export default function App() {
-  const [activePage, setActivePage] = useState('home')
+  const [activePage, setActivePage] = useState(() => {
+    try {
+      const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
+      return String(sp).trim().toLowerCase() === 'crash' ? 'games' : 'home';
+    } catch {
+      return 'home';
+    }
+  })
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [user, setUser] = useState(null)
   const [tgUser] = useState(getTelegramUser)
@@ -57,7 +64,14 @@ export default function App() {
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
   const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
-  const [autoOpenCrash, setAutoOpenCrash] = useState(false)
+  const [autoOpenCrash, setAutoOpenCrash] = useState(() => {
+    try {
+      const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
+      return String(sp).trim().toLowerCase() === 'crash';
+    } catch {
+      return false;
+    }
+  })
   const [isPromoModalOpen, setIsPromoModalOpen] = useState(() => {
     try {
       const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
