@@ -498,7 +498,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-emerald-400">💎 Play with GRAM</span>
           <span className="font-mono text-[10.5px] text-ink-soft">
-            Min {minGram} GRAM · Manual Withdraw in Wallet
+            Min {minGram} GRAM · Auto Withdraw in Wallet
           </span>
         </div>
 
@@ -626,6 +626,8 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                   </span>
                 ) : b.status === 'crashed' ? (
                   <span className="text-rose-400 font-bold">💥 Lost</span>
+                ) : b.status === 'queued' ? (
+                  <span className="text-sky-400 font-bold">⏱️ Ready</span>
                 ) : (
                   <span className="text-amber-400 font-bold">🚀 Flying</span>
                 )}

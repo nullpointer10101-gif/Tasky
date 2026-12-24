@@ -133,20 +133,46 @@ let recentTrendsCache = [];
 let _engineTickBusy = false;
 let _engineTimer = null;
 
+let previousRoundPlayers = [];
+
 function buildAmbientBets(roundNum, crashPoint) {
   const count = 4 + Math.floor(Math.random() * 17); // Random 4..20 players per round
-  const poolNames = [...AMBIENT_NAMES];
-  for (let i = poolNames.length - 1; i > 0; i--) {
+
+  // Keep ~45%-60% of previous round's players so it feels like a real persistent room,
+  // then fill the rest with unique new players from AMBIENT_NAMES.
+  const carryCount = previousRoundPlayers.length > 0
+    ? Math.min(count - 1, Math.max(2, Math.floor(count * (0.4 + Math.random() * 0.2))))
+    : 0;
+
+  const shuffledPrev = [...previousRoundPlayers];
+  for (let i = shuffledPrev.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [poolNames[i], poolNames[j]] = [poolNames[j], poolNames[i]];
+    [shuffledPrev[i], shuffledPrev[j]] = [shuffledPrev[j], shuffledPrev[i]];
   }
-  const selectedNames = poolNames.slice(0, count);
+  const keptNames = shuffledPrev.slice(0, carryCount);
+  const keptSet = new Set(keptNames);
+
+  const remainingPool = AMBIENT_NAMES.filter((n) => !keptSet.has(n));
+  for (let i = remainingPool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [remainingPool[i], remainingPool[j]] = [remainingPool[j], remainingPool[i]];
+  }
+
+  const selectedNames = [...keptNames, ...remainingPool.slice(0, Math.max(0, count - keptNames.length))];
+  // Shuffle final join order so returning & new players trickle in naturally
+  for (let i = selectedNames.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [selectedNames[i], selectedNames[j]] = [selectedNames[j], selectedNames[i]];
+  }
+  previousRoundPlayers = selectedNames;
 
   const bets = [];
   for (let i = 0; i < selectedNames.length; i++) {
     const amt = [0.1, 0.15, 0.2, 0.25, 0.5, 0.75, 1.0][(roundNum + i * 3) % 7];
     const target = [1.14, 1.25, 1.38, 1.52, 1.78, 2.15, 2.85][(roundNum + i * 2) % 7];
     const won = crashPoint > target;
+    // Stagger join times across the 9s betting window so players appear 1 by 1
+    const joinDelayMs = Math.round(((i + 0.5) / selectedNames.length) * (BETTING_DURATION_MS - 800));
     bets.push({
       id: `amb_${roundNum}_${i}`,
       player: selectedNames[i],
@@ -154,6 +180,7 @@ function buildAmbientBets(roundNum, crashPoint) {
       bet_amount: amt,
       auto_target: target,
       won,
+      join_delay_ms: joinDelayMs,
     });
   }
   return bets;
@@ -174,11 +201,13 @@ async function createNextGlobalRound() {
     [nextNum, crashPoint, bettingEndsAt]
   );
   const row = ins.rows[0];
+  const roundStartedMs = bettingEndsAt.getTime() - BETTING_DURATION_MS;
   globalRoundState = {
     id: row.id,
     round_number: row.round_number,
     crash_point: parseFloat(row.crash_point),
     status: 'betting',
+    round_started_at_ms: roundStartedMs,
     betting_ends_at_ms: bettingEndsAt.getTime(),
     launched_at_ms: null,
     crashed_at_ms: null,
@@ -408,20 +437,23 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       is_me: String(b.telegram_id) === tidStr,
     }));
 
-    const ambientFeed = (st?.ambient_bets || []).map((ab) => {
-      const cashed = st?.status !== 'betting' && ab.won && liveMult >= ab.auto_target;
-      const busted = st?.status === 'crashed' && !cashed;
-      return {
-        id: ab.id,
-        player: ab.player,
-        currency: ab.currency,
-        bet_amount: ab.bet_amount,
-        cashout_multiplier: cashed ? ab.auto_target : null,
-        payout_amount: cashed ? Number((ab.bet_amount * ab.auto_target).toFixed(ab.currency === 'GRAM' ? 3 : 0)) : 0,
-        status: cashed ? 'cashed_out' : busted ? 'crashed' : (st?.status === 'betting' ? 'queued' : 'running'),
-        is_me: false,
-      };
-    });
+    const bettingElapsedMs = st ? Math.max(0, now - (st.round_started_at_ms || (st.betting_ends_at_ms - BETTING_DURATION_MS))) : BETTING_DURATION_MS;
+    const ambientFeed = (st?.ambient_bets || [])
+      .filter((ab) => st?.status !== 'betting' || bettingElapsedMs >= (ab.join_delay_ms || 0))
+      .map((ab) => {
+        const cashed = st?.status !== 'betting' && ab.won && liveMult >= ab.auto_target;
+        const busted = st?.status === 'crashed' && !cashed;
+        return {
+          id: ab.id,
+          player: ab.player,
+          currency: ab.currency,
+          bet_amount: ab.bet_amount,
+          cashout_multiplier: cashed ? ab.auto_target : null,
+          payout_amount: cashed ? Number((ab.bet_amount * ab.auto_target).toFixed(3)) : 0,
+          status: cashed ? 'cashed_out' : busted ? 'crashed' : (st?.status === 'betting' ? 'queued' : 'running'),
+          is_me: false,
+        };
+      });
 
     res.json({
       success: true,
