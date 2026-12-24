@@ -25,6 +25,7 @@ import Button from '../components/Button';
 import { useToast } from '../App';
 import { useTranslation } from '../i18n/I18nContext';
 import { getGamesOverview, startGameSession, claimGameReward } from '../api';
+import CrashGame from '../components/CrashGame';
 import { showRewardedAd } from '../adUtils';
 import triggerConfetti from '../confetti';
 
@@ -1136,6 +1137,18 @@ export default function Games({ user, refreshUser }) {
               </div>
             </Card>
           </motion.div>
+        ) : activeGame?.key === 'crash_moon' ? (
+          <motion.div key="crash" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <CrashGame
+              telegramId={telegramId}
+              onExit={() => {
+                setActiveGame(null);
+                loadOverview(true);
+              }}
+              refreshUser={refreshUser}
+              muted={muted}
+            />
+          </motion.div>
         ) : activeGame?.key === 'bone_catch' ? (
           <motion.div key="bone" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <BoneCatchGame
@@ -1163,6 +1176,33 @@ export default function Games({ user, refreshUser }) {
             animate={{ opacity: 1 }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-4"
           >
+            {/* Featured Crash Game: To The Moon */}
+            <div className="sm:col-span-2 rounded-3xl bg-gradient-to-br from-amber-500/20 via-surface to-purple-500/15 border border-warning/50 p-5 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-warning text-black font-mono text-[10px] font-extrabold uppercase">
+                    🔥 NEW · LIVE
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-success">
+                    Min 0.1 GRAM · Min 1,000 DOGS
+                  </span>
+                </div>
+                <h3 className="font-display text-xl font-black text-ink flex items-center gap-2">
+                  🚀 To The Moon (Crash)
+                </h3>
+                <p className="text-xs text-ink-soft leading-relaxed max-w-xl">
+                  Stake your DOGS or GRAM balance, watch the multiplier climb from 1.00x, and cash out before the rocket crashes!
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                onClick={() => setActiveGame({ key: 'crash_moon' })}
+                className="shrink-0 py-3 px-6 font-black shadow-lg"
+              >
+                <Play size={15} className="fill-current" /> Play Crash
+              </Button>
+            </div>
+
             {/* Game 1 Card: Catch the Bone */}
             <div className="rounded-3xl bg-surface border border-warning/40 overflow-hidden shadow-soft flex flex-col justify-between">
               <div className="relative h-40 w-full bg-gradient-to-br from-sky-200 to-amber-100 overflow-hidden">

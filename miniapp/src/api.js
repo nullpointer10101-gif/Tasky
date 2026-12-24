@@ -572,4 +572,37 @@ export const claimGameReward = withMock(
     api.post('/api/games/claim', { telegram_id, session_token, score, ad_completed })
 )
 
+// --- TO THE MOON (CRASH GAME) ---
+export const getCrashOverview = withMock(
+  {
+    success: true,
+    enabled: true,
+    dogs_balance: 5000,
+    gram_balance: 0.5,
+    limits: { min_dogs_bet: 1000, max_dogs_bet: 50000, min_gram_bet: 0.1, max_gram_bet: 5.0 },
+    growth_rate: 0.065,
+    active_round: null,
+    recent_rounds: [],
+  },
+  (telegram_id) => () => api.get(`/api/crash/overview/${telegram_id}?_t=${Date.now()}`)
+)
+
+export const startCrashRound = withMock(
+  { success: true, round_token: 'mock_crash', currency: 'DOGS', bet_amount: 1000, growth_rate: 0.065, expected_max_ms: 4000 },
+  (telegram_id, currency, bet_amount, auto_cashout = null) => () =>
+    api.post('/api/crash/start', { telegram_id, currency, bet_amount, auto_cashout })
+)
+
+export const cashoutCrashRound = withMock(
+  { success: true, crashed: false, cashout_multiplier: 1.35, payout_amount: 1350 },
+  (telegram_id, round_token) => () =>
+    api.post('/api/crash/cashout', { telegram_id, round_token })
+)
+
+export const checkCrashRound = withMock(
+  { success: true, crashed: true, crash_point: 1.24 },
+  (telegram_id, round_token) => () =>
+    api.post('/api/crash/check', { telegram_id, round_token })
+)
+
 
