@@ -2333,8 +2333,63 @@ router.get('/gram/claims/history', async (req, res) => {
 });
 
 router.post('/gram/claims/review', async (req, res) => {
-  const { claim_id, action, rejection_reason, tx_hash } = req.body;
-  const effectiveAction = action || (tx_hash ? 'approve' : (rejection_reason ? 'reject' : null));
+  const { claim_id, action, rejection_reason, tx_hash, auto_send } = req.body || {};
+  const effectiveAction = action || ((tx_hash || auto_send) ? 'approve' : (rejection_reason ? 'reject' : null));
+
+  let resolvedTxHash = tx_hash ? String(tx_hash).trim() : '';
+
+  if (effectiveAction === 'approve' && auto_send) {
+    try {
+      const { Address } = require('@ton/core');
+      const { hasTreasuryBalance, sendTon } = require('../services/autoPayoutService');
+
+      const lockRes = await pool.query(
+        `UPDATE gram_claims SET status = 'processing' WHERE id = $1 AND status = 'pending' RETURNING telegram_id, amount, gram_wallet_address`,
+        [claim_id]
+      );
+      if (lockRes.rows.length === 0) {
+        const existingRes = await pool.query('SELECT status, tx_hash FROM gram_claims WHERE id = $1', [claim_id]);
+        if (existingRes.rows.length > 0 && existingRes.rows[0].status === 'approved') {
+          return res.json({ success: true, message: 'Claim was already approved and paid!', tx_hash: existingRes.rows[0].tx_hash });
+        }
+        return res.status(400).json({ error: 'Claim not found or already processing/processed' });
+      }
+
+      const lockedClaim = lockRes.rows[0];
+      const payoutAmt = parseFloat(lockedClaim.amount || 0.02);
+      const targetWallet = String(lockedClaim.gram_wallet_address || '').trim();
+
+      try {
+        Address.parse(targetWallet);
+      } catch {
+        await pool.query(`UPDATE gram_claims SET status = 'pending' WHERE id = $1 AND status = 'processing'`, [claim_id]);
+        return res.status(400).json({ error: 'Invalid TON wallet address on this claim.' });
+      }
+
+      if (!Number.isFinite(payoutAmt) || payoutAmt <= 0) {
+        await pool.query(`UPDATE gram_claims SET status = 'pending' WHERE id = $1 AND status = 'processing'`, [claim_id]);
+        return res.status(400).json({ error: 'Invalid payout amount on this claim.' });
+      }
+
+      const hasBalance = await hasTreasuryBalance(payoutAmt);
+      if (!hasBalance) {
+        await pool.query(`UPDATE gram_claims SET status = 'pending' WHERE id = $1 AND status = 'processing'`, [claim_id]);
+        return res.status(400).json({ error: 'Treasury TON balance too low for payout + gas (or TREASURY_MNEMONIC not set).' });
+      }
+
+      const sendRes = await sendTon(targetWallet, payoutAmt);
+      if (!sendRes.success) {
+        await pool.query(`UPDATE gram_claims SET status = 'pending' WHERE id = $1 AND status = 'processing'`, [claim_id]);
+        return res.status(400).json({ error: sendRes.error || 'On-chain transaction failed' });
+      }
+
+      resolvedTxHash = sendRes.txHash;
+    } catch (sendErr) {
+      await pool.query(`UPDATE gram_claims SET status = 'pending' WHERE id = $1 AND status = 'processing'`, [claim_id]).catch(() => {});
+      return res.status(500).json({ error: sendErr.message || 'On-chain send failed' });
+    }
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -2343,8 +2398,8 @@ router.post('/gram/claims/review', async (req, res) => {
     if (claimRes.rows.length === 0) {
       const existingRes = await client.query('SELECT status, tx_hash FROM gram_claims WHERE id = $1', [claim_id]);
       if (existingRes.rows.length > 0 && existingRes.rows[0].status === 'approved') {
-        if (tx_hash && tx_hash.trim()) {
-          await client.query('UPDATE gram_claims SET tx_hash = $2 WHERE id = $1', [claim_id, tx_hash.trim()]);
+        if (resolvedTxHash) {
+          await client.query('UPDATE gram_claims SET tx_hash = $2 WHERE id = $1', [claim_id, resolvedTxHash]);
         }
         await client.query('COMMIT');
         return res.json({ success: true, message: 'Claim was already approved and is marked as Paid!' });
@@ -2355,11 +2410,11 @@ router.post('/gram/claims/review', async (req, res) => {
     const { telegram_id, amount, gram_wallet_address } = claimRes.rows[0];
 
     if (effectiveAction === 'approve') {
-      if (!tx_hash || !tx_hash.trim()) {
+      if (!resolvedTxHash) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'Transaction hash or Tonviewer link is mandatory to approve this Gram claim.' });
       }
-      await client.query(`UPDATE gram_claims SET status = 'approved', processed_at = NOW(), tx_hash = $2 WHERE id = $1`, [claim_id, tx_hash.trim()]);
+      await client.query(`UPDATE gram_claims SET status = 'approved', processed_at = NOW(), tx_hash = $2 WHERE id = $1`, [claim_id, resolvedTxHash]);
       
       // Check referral validity for the user who claimed
       const userRes = await client.query('SELECT referred_by, username, first_name FROM users WHERE telegram_id = $1', [telegram_id]);
@@ -2372,7 +2427,7 @@ router.post('/gram/claims/review', async (req, res) => {
       if (bot && bot.sendMessage) {
         try {
           let txText = '';
-          const txLink = tx_hash ? (tx_hash.trim().startsWith('http') ? tx_hash.trim() : `https://tonviewer.com/transaction/${tx_hash.trim()}`) : null;
+          const txLink = resolvedTxHash ? (resolvedTxHash.startsWith('http') ? resolvedTxHash : `https://tonviewer.com/transaction/${resolvedTxHash}`) : null;
           if (txLink) {
             txText = `\n🎁 <b>Payment Proof:</b> <a href="${txLink}">View Transaction</a>`;
           }
@@ -2401,7 +2456,7 @@ router.post('/gram/claims/review', async (req, res) => {
         amount: amount || '0.02',
         token: 'GRAM',
         wallet: gram_wallet_address,
-        tx_hash: tx_hash || null,
+        tx_hash: resolvedTxHash || null,
         telegram_id: telegram_id,
         username: userFull?.username,
         first_name: userFull?.first_name
@@ -2435,7 +2490,13 @@ router.post('/gram/claims/review', async (req, res) => {
     }
 
     await client.query('COMMIT');
-    res.json({ success: true, message: "Claim " + effectiveAction + "d successfully" });
+    res.json({
+      success: true,
+      tx_hash: resolvedTxHash || undefined,
+      message: auto_send && resolvedTxHash
+        ? `Sent on-chain & approved! TX: ${resolvedTxHash.slice(0, 12)}...`
+        : `Claim ${effectiveAction}d successfully`
+    });
   } catch (error) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: error.message });

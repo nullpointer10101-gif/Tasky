@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   CheckCircle2, XCircle, Copy, Clock, History, Coins, ArrowUpRight, 
   AlertTriangle, ShieldCheck, ShieldAlert, Shield, Users, Radio, 
-  Check, ExternalLink, Zap, Eye, Calendar, Sparkles, Filter
+  Check, ExternalLink, Zap, Eye, Calendar, Sparkles, Filter, Send
 } from 'lucide-react';
 import api from '../api';
 import toast from 'react-hot-toast';
@@ -136,6 +136,32 @@ export default function GramClaims() {
       toast.error(e.response?.data?.error || "Failed to mark Gram claim as Paid");
       fetchClaims();
       fetchHistory();
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleAutoSend = async (c) => {
+    if (!c?.gram_wallet_address) {
+      return toast.error('No wallet address on this claim.');
+    }
+    const label = c.username ? `@${c.username}` : (c.first_name || c.telegram_id);
+    if (!window.confirm(`Send ${c.amount} GRAM/TON on-chain from Treasury to ${label} (${c.gram_wallet_address})?`)) return;
+
+    setProcessingId(c.claim_id);
+    try {
+      const res = await api.post('/gram/claims/review', {
+        claim_id: c.claim_id,
+        action: 'approve',
+        auto_send: true,
+      });
+      toast.success(res.data?.message || `Sent ${c.amount} on-chain & approved!`);
+      setClaims(prev => prev.filter(item => item.claim_id !== c.claim_id));
+      fetchClaims();
+      fetchHistory();
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'On-chain send failed');
+      fetchClaims();
     } finally {
       setProcessingId(null);
     }
@@ -556,6 +582,16 @@ export default function GramClaims() {
                         title="Reject Claim"
                       >
                         <XCircle size={16} />
+                      </button>
+
+                      {/* Send On-Chain Button */}
+                      <button
+                        onClick={() => handleAutoSend(c)}
+                        disabled={processingId === c.claim_id || !c.gram_wallet_address}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        title="Send automatically on-chain from Treasury wallet"
+                      >
+                        <Send size={15} /> {processingId === c.claim_id ? 'Sending...' : 'Send On-Chain'}
                       </button>
 
                       {/* Mark Paid Button */}
