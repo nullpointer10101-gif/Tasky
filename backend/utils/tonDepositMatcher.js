@@ -56,43 +56,85 @@ function extractStrictMemoTelegramId(comment) {
 }
 
 /**
- * Validates that a TonAPI action is a confirmed INCOMING native transfer TO ADMIN_WALLET.
- * Rejects outgoing transfers from ADMIN_WALLET, self-transfers, failed actions, and dust.
+ * Validates that a TonAPI action is a confirmed INCOMING native TON or GRAM Jetton transfer TO ADMIN_WALLET.
+ * Rejects outgoing transfers from ADMIN_WALLET, self-transfers, failed actions, scam jettons, and dust.
  */
 function parseIncomingTonDeposit(action) {
-  if (!action || action.type !== 'TonTransfer' || !action.TonTransfer) return null;
+  if (!action) return null;
   if (action.status && action.status !== 'ok') return null;
 
-  const transfer = action.TonTransfer;
-  const recipientRaw = normalizeTonAddress(transfer.recipient?.address || transfer.recipient?.user_friendly);
-  const senderRaw = normalizeTonAddress(transfer.sender?.address || transfer.sender?.user_friendly);
+  if (action.type === 'TonTransfer' && action.TonTransfer) {
+    const transfer = action.TonTransfer;
+    const recipientRaw = normalizeTonAddress(transfer.recipient?.address || transfer.recipient?.user_friendly);
+    const senderRaw = normalizeTonAddress(transfer.sender?.address || transfer.sender?.user_friendly);
 
-  // Must be strictly INCOMING to ADMIN_WALLET and NOT sent by ADMIN_WALLET
-  if (!ADMIN_WALLET_RAW || !recipientRaw || recipientRaw !== ADMIN_WALLET_RAW) {
-    return null;
-  }
-  if (senderRaw && senderRaw === ADMIN_WALLET_RAW) {
-    return null;
+    if (!ADMIN_WALLET_RAW || !recipientRaw || recipientRaw !== ADMIN_WALLET_RAW) {
+      return null;
+    }
+    if (senderRaw && senderRaw === ADMIN_WALLET_RAW) {
+      return null;
+    }
+
+    let depositedGram = 0;
+    try {
+      const nanoAmount = BigInt(transfer.amount || 0);
+      depositedGram = Number(nanoAmount) / 1e9;
+    } catch {
+      return null;
+    }
+
+    if (!Number.isFinite(depositedGram) || depositedGram < MIN_DEPOSIT_GRAM) {
+      return null;
+    }
+
+    return {
+      depositedGram,
+      comment: (transfer.comment || '').trim(),
+      senderRaw,
+      recipientRaw
+    };
   }
 
-  let depositedGram = 0;
-  try {
-    const nanoAmount = BigInt(transfer.amount || 0);
-    depositedGram = Number(nanoAmount) / 1e9;
-  } catch {
-    return null;
+  if (action.type === 'JettonTransfer' && action.JettonTransfer) {
+    const jt = action.JettonTransfer;
+    const recipientRaw = normalizeTonAddress(jt.recipient?.address || jt.recipient?.user_friendly);
+    const senderRaw = normalizeTonAddress(jt.sender?.address || jt.sender?.user_friendly);
+
+    if (!ADMIN_WALLET_RAW || !recipientRaw || recipientRaw !== ADMIN_WALLET_RAW) {
+      return null;
+    }
+    if (senderRaw && senderRaw === ADMIN_WALLET_RAW) {
+      return null;
+    }
+    if (jt.jetton?.is_scam || jt.jetton?.verification === 'blacklist') {
+      return null;
+    }
+    const sym = String(jt.jetton?.symbol || '').toUpperCase();
+    if (sym !== 'GRAM') {
+      return null;
+    }
+
+    const decimals = Number.isFinite(Number(jt.jetton?.decimals)) ? Number(jt.jetton.decimals) : 9;
+    let depositedGram = 0;
+    try {
+      depositedGram = Number(BigInt(jt.amount || 0)) / Math.pow(10, decimals);
+    } catch {
+      return null;
+    }
+
+    if (!Number.isFinite(depositedGram) || depositedGram < MIN_DEPOSIT_GRAM) {
+      return null;
+    }
+
+    return {
+      depositedGram,
+      comment: (jt.comment || '').trim(),
+      senderRaw,
+      recipientRaw
+    };
   }
 
-  if (!Number.isFinite(depositedGram) || depositedGram < MIN_DEPOSIT_GRAM) {
-    return null;
-  }
-
-  return {
-    depositedGram,
-    comment: (transfer.comment || '').trim(),
-    senderRaw,
-    recipientRaw
-  };
+  return null;
 }
 
 function isReservedAppMemo(comment) {
