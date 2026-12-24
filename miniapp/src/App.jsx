@@ -483,9 +483,11 @@ export default function App() {
             </AnimatePresence>
             <WithdrawalPopup user={user} refreshUser={refreshUser} />
             <SpecialOfferPopup user={user} />
-            <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
+            {activePage !== 'games' && (
+              <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
+            )}
             <CyberReactorModal isOpen={isReactorModalOpen} onClose={() => { setIsReactorModalOpen(false); refreshUser(); }} user={user} />
-            {!isDogsCampaignOpen && (
+            {!isDogsCampaignOpen && activePage !== 'games' && (
               <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
             )}
             {activePage !== 'games' && (
@@ -495,15 +497,15 @@ export default function App() {
                   setAutoOpenCrash(true);
                   setActivePage('games');
                 }}
-                className="fixed z-40 bottom-[136px] right-3 md:bottom-20 md:right-6 flex items-center gap-2 px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-bold text-xs shadow-lg hover:opacity-95 active:scale-95 transition-all"
+                className="fixed z-40 bottom-[134px] right-3 md:bottom-20 md:right-6 flex items-center gap-2 px-3 py-2 rounded-full bg-slate-950/80 backdrop-blur-md border border-emerald-400/50 text-white font-bold text-xs shadow-lg hover:bg-slate-900 active:scale-95 transition-all"
                 aria-label="Open To The Moon Rocket Crash Game"
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                <span className="relative flex h-5 w-5 items-center justify-center">
+                  <span className="animate-spin absolute inset-0 rounded-full border-2 border-emerald-400/30 border-t-emerald-400" />
+                  <span className="text-[11px] leading-none">🚀</span>
                 </span>
-                <span>🚀 Rocket</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9px] font-mono font-black uppercase">
+                <span className="text-emerald-300">Rocket</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-mono font-black uppercase">
                   NEW
                 </span>
               </button>
