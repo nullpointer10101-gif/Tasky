@@ -38,10 +38,6 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
   const [autoCashout, setAutoCashout] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Smooth 60fps display state
-  const [displayMult, setDisplayMult] = useState(1.0);
-  const [countdownSec, setCountdownSec] = useState(0);
-
   // Deposit GRAM Modal state
   const [depositOpen, setDepositOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState('0.1');
@@ -49,11 +45,20 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
   const [verifyingDeposit, setVerifyingDeposit] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
 
+  // Refs for zero-lag 60fps DOM updates (no React re-render per frame!)
   const serverOffsetRef = useRef(0);
   const globalRoundRef = useRef(null);
   const myBetRef = useRef(null);
   const cashoutLockRef = useRef(false);
-  const lastPhaseRef = useRef(null);
+
+  const multTextRef = useRef(null);
+  const winTextRef = useRef(null);
+  const cashoutBtnSpanRef = useRef(null);
+  const countdownTextRef = useRef(null);
+  const countdownBarRef = useRef(null);
+  const trailPathRef = useRef(null);
+  const areaPathRef = useRef(null);
+  const rocketGroupRef = useRef(null);
 
   const loadOverview = useCallback(async (silent = false) => {
     if (!telegramId) return;
@@ -67,17 +72,6 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         globalRoundRef.current = data.global_round || null;
         myBetRef.current = data.my_active_bet || null;
         setOverview(data);
-
-        const gStatus = data.global_round?.status;
-        if (gStatus === 'crashed' && lastPhaseRef.current !== 'crashed') {
-          lastPhaseRef.current = 'crashed';
-          setDisplayMult(Number(data.global_round?.crash_point || 1.0));
-        } else if (gStatus === 'betting') {
-          lastPhaseRef.current = 'betting';
-          setDisplayMult(1.0);
-        } else if (gStatus === 'flying') {
-          lastPhaseRef.current = 'flying';
-        }
       }
     } catch (_) {
     } finally {
@@ -85,32 +79,75 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
     }
   }, [telegramId]);
 
-  // Poll global round state every 650ms (fast during flight, seamless auto-loop)
   useEffect(() => {
     loadOverview(false);
     const interval = setInterval(() => {
       loadOverview(true);
-    }, 650);
+    }, 850);
     return () => clearInterval(interval);
   }, [loadOverview]);
 
-  // 60fps animation loop synced to server timestamps
+  // Ultra-smooth 60fps animation updating SVG & text refs directly (zero lag on mobile!)
   useEffect(() => {
     let rafId;
     const tick = () => {
       const g = globalRoundRef.current;
       if (g) {
         const serverNow = Date.now() + serverOffsetRef.current;
+
         if (g.status === 'betting') {
-          const left = Math.max(0, (g.countdown_ms || 0) - 0);
-          setCountdownSec(left / 1000);
-          setDisplayMult(1.0);
+          const bettingEnd = g.launched_at_ms
+            ? g.launched_at_ms
+            : Date.now() + Number(g.countdown_ms || 0);
+          const leftMs = Math.max(0, (g.countdown_ms || 0));
+          if (countdownTextRef.current) {
+            countdownTextRef.current.textContent = `${(leftMs / 1000).toFixed(1)}s`;
+          }
+          if (countdownBarRef.current) {
+            const pct = Math.min(100, Math.max(0, (leftMs / 9000) * 100));
+            countdownBarRef.current.style.width = `${pct}%`;
+          }
         } else if (g.status === 'flying' && g.launched_at_ms) {
           const elapsedSec = Math.max(0, (serverNow - g.launched_at_ms) / 1000);
           const m = Math.max(1.0, Math.floor(Math.exp(GROWTH_RATE * elapsedSec) * 100) / 100);
-          setDisplayMult(m);
+          const mStr = `${m.toFixed(2)}x`;
+
+          if (multTextRef.current) multTextRef.current.textContent = mStr;
+
+          const bet = myBetRef.current;
+          if (bet && bet.status === 'running') {
+            const winVal = (bet.bet_amount * m).toFixed(4);
+            if (winTextRef.current) winTextRef.current.textContent = `Win: ${winVal} GRAM`;
+            if (cashoutBtnSpanRef.current) {
+              cashoutBtnSpanRef.current.textContent = `⚡ CASHOUT ${winVal} GRAM (${mStr})`;
+            }
+          }
+
+          // Smooth straight-up-right rocket flight path
+          const progressNorm = Math.min(1, Math.log(Math.max(1, m)) / Math.log(4));
+          const endX = 30 + progressNorm * 240;
+          const endY = 140 - Math.pow(progressNorm, 1.25) * 112;
+          const curveD = `M 30 140 Q ${30 + progressNorm * 130} 140, ${endX} ${endY}`;
+
+          if (trailPathRef.current) trailPathRef.current.setAttribute('d', curveD);
+          if (areaPathRef.current) areaPathRef.current.setAttribute('d', `${curveD} L ${endX} 140 Z`);
+          if (rocketGroupRef.current) {
+            // Keep rocket straight upright!
+            rocketGroupRef.current.setAttribute('transform', `translate(${endX}, ${endY})`);
+          }
         } else if (g.status === 'crashed') {
-          setDisplayMult(Number(g.crash_point || 1.0));
+          const cp = Number(g.crash_point || 1.0);
+          if (multTextRef.current) multTextRef.current.textContent = `${cp.toFixed(2)}x`;
+          const progressNorm = Math.min(1, Math.log(Math.max(1, cp)) / Math.log(4));
+          const endX = 30 + progressNorm * 240;
+          const endY = 140 - Math.pow(progressNorm, 1.25) * 112;
+          const curveD = `M 30 140 Q ${30 + progressNorm * 130} 140, ${endX} ${endY}`;
+
+          if (trailPathRef.current) trailPathRef.current.setAttribute('d', curveD);
+          if (areaPathRef.current) areaPathRef.current.setAttribute('d', `${curveD} L ${endX} 140 Z`);
+          if (rocketGroupRef.current) {
+            rocketGroupRef.current.setAttribute('transform', `translate(${endX}, ${endY})`);
+          }
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -250,22 +287,12 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
   const myBet = overview?.my_active_bet;
   const trends = overview?.trends || [];
   const liveBets = overview?.live_bets || [];
-
-  // Rocket flight curve & tilt angle
-  const progressNorm = gStatus === 'betting'
-    ? 0
-    : Math.min(1, Math.log(Math.max(1, displayMult)) / Math.log(4));
-  const endX = 24 + progressNorm * 250;
-  const endY = 138 - Math.pow(progressNorm, 1.35) * 108;
-  const curvePath = `M 24 138 Q ${24 + progressNorm * 135} 138, ${endX} ${endY}`;
-  const rocketAngle = gStatus === 'flying' ? -28 - progressNorm * 24 : gStatus === 'crashed' ? 35 : -20;
-
   const presets = ['0.1', '0.25', '0.5', '1.0'];
 
   if (loading && !overview) {
     return (
       <div className="py-16 flex flex-col items-center justify-center gap-3">
-        <Loader2 size={28} className="animate-spin text-warning" />
+        <Loader2 size={28} className="animate-spin text-emerald-400" />
         <span className="text-xs font-mono text-ink-soft">Connecting to Live Rocket Arena...</span>
       </div>
     );
@@ -273,7 +300,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   return (
     <div className="space-y-3.5">
-      {/* Top Bar: Back + Balances + Deposit GRAM */}
+      {/* Top Bar: Back + GRAM Balance + Deposit */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
           type="button"
@@ -297,7 +324,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         </div>
       </div>
 
-      {/* LIVE TRENDS BAR (Global Crash Multipliers) */}
+      {/* LIVE TRENDS BAR */}
       <div className="bg-surface border border-border rounded-2xl px-3 py-2 flex items-center gap-2">
         <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-ink-soft shrink-0 flex items-center gap-1">
           <Flame size={12} className="text-warning" /> Trends
@@ -327,23 +354,22 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         </div>
       </div>
 
-      {/* ROCKET SPACE ARENA */}
+      {/* ROCKET SPACE ARENA (Lightweight GPU-friendly SVG + Direct Ref Updates) */}
       <div
-        className={`relative overflow-hidden rounded-3xl border p-4 sm:p-5 shadow-xl transition-colors ${
+        className={`relative overflow-hidden rounded-3xl border p-4 sm:p-5 transition-colors ${
           gStatus === 'crashed'
-            ? 'border-rose-500/60 bg-gradient-to-b from-rose-950/80 via-slate-950 to-slate-950'
+            ? 'border-rose-500/60 bg-gradient-to-b from-rose-950/85 via-slate-950 to-slate-950'
             : gStatus === 'flying'
-            ? 'border-emerald-500/45 bg-gradient-to-b from-indigo-950/80 via-slate-950 to-slate-950'
+            ? 'border-emerald-500/45 bg-gradient-to-b from-indigo-950/85 via-slate-950 to-slate-950'
             : 'border-amber-500/40 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950'
         }`}
       >
-        {/* Ambient Starfield */}
-        <div className="absolute inset-0 pointer-events-none opacity-40">
+        {/* Static Lightweight Stars */}
+        <div className="absolute inset-0 pointer-events-none opacity-35">
           <span className="absolute top-6 left-10 w-1 h-1 bg-white rounded-full" />
           <span className="absolute top-12 right-14 w-1.5 h-1.5 bg-amber-300 rounded-full" />
           <span className="absolute top-24 left-1/3 w-1 h-1 bg-cyan-300 rounded-full" />
           <span className="absolute bottom-14 right-1/4 w-1 h-1 bg-white rounded-full" />
-          <span className="absolute top-8 left-2/3 w-1 h-1 bg-purple-300 rounded-full" />
         </div>
 
         {/* Round Header */}
@@ -364,16 +390,16 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               ? '🚀 IN FLIGHT'
               : gStatus === 'crashed'
               ? '💥 CRASHED'
-              : `⏱️ BETTING ${countdownSec.toFixed(1)}s`}
+              : '⏱️ BETTING OPEN'}
           </span>
         </div>
 
-        {/* Flight Graph + Animated Rocket */}
+        {/* Flight Graph + Upright SVG Rocket */}
         <div className="relative h-44 w-full flex items-center justify-center">
           <svg viewBox="0 0 300 155" className="absolute inset-0 w-full h-full overflow-visible">
             <defs>
               <linearGradient id="rocketTrail" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.4" />
+                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.45" />
                 <stop offset="100%" stopColor={gStatus === 'crashed' ? '#f43f5e' : '#34d399'} />
               </linearGradient>
               <linearGradient id="rocketArea" x1="0" y1="0" x2="0" y2="1">
@@ -382,31 +408,44 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               </linearGradient>
             </defs>
 
-            <line x1="20" y1="138" x2="285" y2="138" stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1" />
-            <line x1="24" y1="20" x2="24" y2="138" stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1" />
+            <line x1="20" y1="140" x2="285" y2="140" stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1" />
+            <line x1="30" y1="20" x2="30" y2="140" stroke="#ffffff" strokeOpacity="0.12" strokeWidth="1" />
 
             {gStatus !== 'betting' && (
               <>
+                <path ref={areaPathRef} d="M 30 140 L 30 140 Z" fill="url(#rocketArea)" />
                 <path
-                  d={`${curvePath} L ${endX} 138 Z`}
-                  fill="url(#rocketArea)"
-                />
-                <path
-                  d={curvePath}
+                  ref={trailPathRef}
+                  d="M 30 140"
                   fill="none"
                   stroke="url(#rocketTrail)"
-                  strokeWidth="4.5"
+                  strokeWidth="4"
                   strokeLinecap="round"
                 />
-                {/* Rocket / Explosion Marker */}
-                <g transform={`translate(${endX}, ${endY}) rotate(${rocketAngle})`}>
+                {/* Crisp Upright SVG Rocket */}
+                <g ref={rocketGroupRef} transform="translate(30, 140)">
                   {gStatus === 'crashed' ? (
                     <text x="-12" y="8" fontSize="22">💥</text>
                   ) : (
-                    <>
-                      <circle cx="-6" cy="4" r="6" fill="#f59e0b" opacity="0.45" />
-                      <text x="-11" y="7" fontSize="22">🚀</text>
-                    </>
+                    <g>
+                      {/* Exhaust Flame pointing straight down */}
+                      <polygon points="-4,10 4,10 0,22" fill="#f59e0b" />
+                      <polygon points="-2,10 2,10 0,17" fill="#fef08a" />
+                      {/* Rocket Body straight upright */}
+                      <path
+                        d="M0 -18 C6 -10 7 2 5 10 L-5 10 C-7 2 -6 -10 0 -18 Z"
+                        fill="#f8fafc"
+                        stroke="#34d399"
+                        strokeWidth="1.2"
+                      />
+                      {/* Nose Cone */}
+                      <path d="M0 -18 C3 -13 4 -10 4.5 -8 L-4.5 -8 C-4 -10 -3 -13 0 -18 Z" fill="#10b981" />
+                      {/* Fins */}
+                      <polygon points="-5,4 -10,11 -4,10" fill="#ef4444" />
+                      <polygon points="5,4 10,11 4,10" fill="#ef4444" />
+                      {/* Window */}
+                      <circle cx="0" cy="-2" r="2.6" fill="#0ea5e9" stroke="#e2e8f0" strokeWidth="0.8" />
+                    </g>
                   )}
                 </g>
               </>
@@ -414,41 +453,41 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
           </svg>
 
           {/* Center Multiplier / Countdown */}
-          <div className="relative z-10 text-center">
+          <div className="relative z-10 text-center pointer-events-none">
             {gStatus === 'betting' ? (
               <div className="space-y-1.5">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-amber-300">
                   Next Rocket Launching
                 </p>
-                <div className="font-mono text-4xl font-black text-white tabular-nums">
-                  {countdownSec.toFixed(1)}s
+                <div ref={countdownTextRef} className="font-mono text-4xl font-black text-white tabular-nums">
+                  {((gRound?.countdown_ms || 0) / 1000).toFixed(1)}s
                 </div>
                 <div className="w-40 h-1.5 bg-slate-800 rounded-full overflow-hidden mx-auto">
                   <div
-                    className="h-full bg-amber-400 transition-all duration-150"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (countdownSec / 9) * 100))}%`,
-                    }}
+                    ref={countdownBarRef}
+                    className="h-full bg-amber-400"
+                    style={{ width: '100%' }}
                   />
                 </div>
               </div>
             ) : (
               <div>
                 <div
-                  className={`font-mono text-5xl font-black tracking-tight tabular-nums drop-shadow ${
+                  ref={multTextRef}
+                  className={`font-mono text-5xl font-black tracking-tight tabular-nums ${
                     gStatus === 'crashed' ? 'text-rose-400' : 'text-emerald-300'
                   }`}
                 >
-                  {displayMult.toFixed(2)}x
+                  {Number(gRound?.crash_point || gRound?.current_multiplier || 1.0).toFixed(2)}x
                 </div>
                 {gStatus === 'crashed' && (
                   <p className="font-mono text-xs font-extrabold text-rose-300 mt-1">
-                    CRASHED AT {Number(gRound?.crash_point || displayMult).toFixed(2)}x
+                    CRASHED AT {Number(gRound?.crash_point || 1.0).toFixed(2)}x
                   </p>
                 )}
                 {gStatus === 'flying' && myBet && myBet.status === 'running' && (
-                  <p className="font-mono text-xs font-bold text-amber-300 mt-1 tabular-nums">
-                    Win: {(myBet.bet_amount * displayMult).toFixed(4)} GRAM
+                  <p ref={winTextRef} className="font-mono text-xs font-bold text-amber-300 mt-1 tabular-nums">
+                    Win: {(myBet.bet_amount * Number(gRound?.current_multiplier || 1)).toFixed(4)} GRAM
                   </p>
                 )}
               </div>
@@ -458,17 +497,14 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
       </div>
 
       {/* BETTING CONTROLS (GRAM ONLY · MIN 0.1 GRAM) */}
-      <Card padding="p-4" className="space-y-3.5 rounded-3xl">
+      <Card padding="p-4" className="space-y-3 rounded-3xl">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-emerald-400 flex items-center gap-1.5">
-            💎 Play with GRAM
-          </span>
-          <span className="font-mono text-[11px] text-ink-soft">
-            Min Bet: {minGram} GRAM · Manual Withdraw in Wallet
+          <span className="font-bold text-emerald-400">💎 Play with GRAM</span>
+          <span className="font-mono text-[10.5px] text-ink-soft">
+            Min {minGram} GRAM · Manual Withdraw in Wallet
           </span>
         </div>
 
-        {/* Bet & Auto Cashout Inputs */}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block text-[10px] font-bold uppercase text-ink-soft mb-1">
@@ -500,7 +536,6 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
           </div>
         </div>
 
-        {/* Quick Stake Presets */}
         <div className="grid grid-cols-4 gap-2">
           {presets.map((p) => (
             <button
@@ -514,7 +549,6 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
           ))}
         </div>
 
-        {/* Smart Primary Action Button */}
         {myBet && myBet.status === 'running' && gStatus === 'flying' ? (
           <Button
             variant="emerald"
@@ -525,9 +559,9 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
             {submitting ? (
               <Loader2 size={17} className="animate-spin" />
             ) : (
-              <>
-                ⚡ CASHOUT {(myBet.bet_amount * displayMult).toFixed(4)} GRAM ({displayMult.toFixed(2)}x)
-              </>
+              <span ref={cashoutBtnSpanRef}>
+                ⚡ CASHOUT {(myBet.bet_amount * Number(gRound?.current_multiplier || 1)).toFixed(4)} GRAM
+              </span>
             )}
           </Button>
         ) : myBet ? (
@@ -557,16 +591,16 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         )}
       </Card>
 
-      {/* LIVE BETS & CASHOUTS FEED */}
+      {/* LIVE BETS & CASHOUTS FEED (4 to 20 Unique Players) */}
       <Card padding="p-4" className="space-y-2.5 rounded-3xl">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-ink flex items-center gap-1.5">
-            <Users size={14} className="text-brand-ink" /> Live Round Bets ({liveBets.length})
+            <Users size={14} className="text-brand-ink" /> Live Players ({liveBets.length})
           </span>
-          <span className="text-[10px] font-mono text-ink-soft">Auto-updates live</span>
+          <span className="text-[10px] font-mono text-ink-soft">Live round feed</span>
         </div>
 
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+        <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
           {liveBets.map((b) => (
             <div
               key={b.id}
@@ -581,17 +615,17 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-bold text-ink truncate max-w-[110px]">
+                <span className="font-bold text-ink truncate max-w-[120px]">
                   {b.is_me ? `${b.player} (You)` : b.player}
                 </span>
                 <span className="text-[11px] text-ink-soft">
-                  {b.bet_amount} {b.currency}
+                  {b.bet_amount} GRAM
                 </span>
               </div>
               <div>
                 {b.status === 'cashed_out' ? (
                   <span className="text-emerald-400 font-extrabold">
-                    +{b.payout_amount} {b.currency} ({Number(b.cashout_multiplier).toFixed(2)}x)
+                    +{b.payout_amount} GRAM ({Number(b.cashout_multiplier).toFixed(2)}x)
                   </span>
                 ) : b.status === 'crashed' ? (
                   <span className="text-rose-400 font-bold">💥 Lost</span>
@@ -607,7 +641,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
       {/* DEPOSIT GRAM MODAL */}
       {depositOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => setDepositOpen(false)}
         >
           <div
@@ -628,7 +662,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               </span>
               <h3 className="text-base font-bold text-ink mt-0.5">💎 Deposit GRAM to Play</h3>
               <p className="text-[11px] text-ink-soft mt-1">
-                Send TON or GRAM Jetton to the deposit address with your required memo, then tap Verify.
+                Send TON or GRAM Jetton (min 0.1) to the deposit address with your memo, then tap Verify.
               </p>
             </div>
 
@@ -702,7 +736,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
             <div className="space-y-2">
               <Button variant="primary" className="w-full" onClick={handlePayDepositTon}>
-                Pay {depositAmount || '0.5'} via Wallet <ArrowUpRight size={14} />
+                Pay {depositAmount || '0.1'} via Wallet <ArrowUpRight size={14} />
               </Button>
               <Button
                 variant="emerald"

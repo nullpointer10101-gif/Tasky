@@ -119,7 +119,13 @@ function elapsedMsForMultiplier(mult) {
 // ─── GLOBAL AUTO-LOOPING ROUND ENGINE ─────────────────────────────────────────
 const AMBIENT_NAMES = [
   'CryptoWolf', 'TonWhale', 'MoonBoy99', 'DogsKing', 'LuckyAce',
-  'AlphaFox', 'DiamondHand', 'RocketMan', 'SatoshiJr', 'JettonPro'
+  'AlphaFox', 'DiamondHand', 'RocketMan', 'SatoshiJr', 'JettonPro',
+  'ViktorTON', 'NadiaCrypto', 'AliTrader', 'ZaraGem', 'LeoPump',
+  'MayaTon', 'KiranWeb3', 'SamirX', 'ElenaMoon', 'OmarStake',
+  'RohanMint', 'TaraCoin', 'MaxV4', 'NinaDrop', 'ArjunBot',
+  'DariaDefi', 'FaisalTON', 'LinaStar', 'KobeNode', 'SanaVault',
+  'TarikSwap', 'YusufJet', 'IrisPlay', 'DevonHash', 'ChloeTon',
+  'NoorApex', 'RafiMoon', 'VeraGem', 'ZaydPro', 'MiloSpin'
 ];
 
 let globalRoundState = null; // { id, round_number, crash_point, status, betting_ends_at_ms, launched_at_ms, crashed_at_ms, ambient_bets }
@@ -128,16 +134,22 @@ let _engineTickBusy = false;
 let _engineTimer = null;
 
 function buildAmbientBets(roundNum, crashPoint) {
-  const count = 4 + (roundNum % 4); // 4..7 ambient live players (GRAM only)
+  const count = 4 + Math.floor(Math.random() * 17); // Random 4..20 players per round
+  const poolNames = [...AMBIENT_NAMES];
+  for (let i = poolNames.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [poolNames[i], poolNames[j]] = [poolNames[j], poolNames[i]];
+  }
+  const selectedNames = poolNames.slice(0, count);
+
   const bets = [];
-  for (let i = 0; i < count; i++) {
-    const idx = (roundNum * 7 + i * 3) % AMBIENT_NAMES.length;
-    const amt = [0.1, 0.25, 0.5, 1.0][(roundNum + i) % 4];
-    const target = [1.18, 1.32, 1.48, 1.75, 2.25, 3.1][(roundNum + i * 2) % 6];
+  for (let i = 0; i < selectedNames.length; i++) {
+    const amt = [0.1, 0.15, 0.2, 0.25, 0.5, 0.75, 1.0][(roundNum + i * 3) % 7];
+    const target = [1.14, 1.25, 1.38, 1.52, 1.78, 2.15, 2.85][(roundNum + i * 2) % 7];
     const won = crashPoint > target;
     bets.push({
       id: `amb_${roundNum}_${i}`,
-      player: AMBIENT_NAMES[idx],
+      player: selectedNames[i],
       currency: 'GRAM',
       bet_amount: amt,
       auto_target: target,

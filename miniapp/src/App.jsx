@@ -57,6 +57,7 @@ export default function App() {
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
   const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
+  const [autoOpenCrash, setAutoOpenCrash] = useState(false)
   const [isPromoModalOpen, setIsPromoModalOpen] = useState(() => {
     try {
       const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
@@ -487,6 +488,26 @@ export default function App() {
             {!isDogsCampaignOpen && (
               <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
             )}
+            {activePage !== 'games' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoOpenCrash(true);
+                  setActivePage('games');
+                }}
+                className="fixed z-40 bottom-[136px] right-3 md:bottom-20 md:right-6 flex items-center gap-2 px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-bold text-xs shadow-lg hover:opacity-95 active:scale-95 transition-all"
+                aria-label="Open To The Moon Rocket Crash Game"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                </span>
+                <span>🚀 Rocket</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9px] font-mono font-black uppercase">
+                  NEW
+                </span>
+              </button>
+            )}
             <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
             <PromoCodeModal isOpen={isPromoModalOpen} onClose={() => setIsPromoModalOpen(false)} user={user} onRedeemSuccess={() => refreshUser()} />
             <WalletManager user={user} refreshUser={refreshUser} />
@@ -522,6 +543,8 @@ export default function App() {
                     tgUser={tgUser}
                     refreshUser={refreshUser}
                     navigate={setActivePage}
+                    autoOpenCrash={autoOpenCrash}
+                    onConsumedAutoOpenCrash={() => setAutoOpenCrash(false)}
                     onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
                     onOpenPromoModal={() => setIsPromoModalOpen(true)}
                   />

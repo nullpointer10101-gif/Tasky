@@ -888,14 +888,14 @@ function WhackDogGame({ targetScore = 10, onWin, onExit, muted, t }) {
 }
 
 /* ── MAIN GAMES HUB PAGE ── */
-export default function Games({ user, refreshUser }) {
+export default function Games({ user, refreshUser, autoOpenCrash = false, onConsumedAutoOpenCrash }) {
   const { showToast } = useToast();
   const { t } = useTranslation();
   const telegramId = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeGame, setActiveGame] = useState(null);
+  const [activeGame, setActiveGame] = useState(autoOpenCrash ? { key: 'crash_moon' } : null);
   const [startingKey, setStartingKey] = useState(null);
   const [claiming, setClaiming] = useState(false);
   const [pendingClaim, setPendingClaim] = useState(null); // { token, score, gameKey } preserves won round if ad fails!
@@ -922,6 +922,13 @@ export default function Games({ user, refreshUser }) {
   useEffect(() => {
     loadOverview(false);
   }, [loadOverview]);
+
+  useEffect(() => {
+    if (autoOpenCrash) {
+      setActiveGame({ key: 'crash_moon' });
+      onConsumedAutoOpenCrash?.();
+    }
+  }, [autoOpenCrash, onConsumedAutoOpenCrash]);
 
   useEffect(() => {
     const iv = setInterval(() => setTick((n) => n + 1), 1000);
