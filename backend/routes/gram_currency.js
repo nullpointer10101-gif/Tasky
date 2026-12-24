@@ -37,20 +37,28 @@ async function getUserMaxWithdrawalLimit(telegramId, dbClient = pool) {
             }
         }
 
-        // Check if user has deposited GRAM
-        const depRes = await dbClient.query(`
-            SELECT COALESCE(SUM(amount_gram), 0) as total_deposited
-            FROM gram_deposits
-            WHERE telegram_id::text = $1::text AND status = 'approved'
-        `, [telegramId]);
+        // Check if user has deposited GRAM (any approved deposit >= 0.1 GRAM) or played/won GRAM Crash
+        const [depRes, crashWinRes] = await Promise.all([
+            dbClient.query(`
+                SELECT COALESCE(SUM(amount_gram), 0) as total_deposited
+                FROM gram_deposits
+                WHERE telegram_id::text = $1::text AND status = 'approved'
+            `, [telegramId]),
+            dbClient.query(`
+                SELECT COUNT(*)::int as wins
+                FROM crash_rounds
+                WHERE telegram_id::text = $1::text AND currency = 'GRAM' AND status = 'cashed_out'
+            `, [telegramId]).catch(() => ({ rows: [{ wins: 0 }] }))
+        ]);
         const totalDeposited = parseFloat(depRes.rows[0]?.total_deposited || 0);
+        const hasCrashActivity = parseInt(crashWinRes.rows[0]?.wins || 0, 10) > 0;
 
         if (totalDeposited >= 10.0) {
             maxLimit = Math.max(maxLimit, 10.0);
         } else if (totalDeposited >= 5.0) {
             maxLimit = Math.max(maxLimit, 5.0);
-        } else if (totalDeposited >= 2.0) {
-            maxLimit = Math.max(maxLimit, 2.5);
+        } else if (totalDeposited >= 0.1 || hasCrashActivity) {
+            maxLimit = Math.max(maxLimit, 10.0);
         }
 
         return maxLimit;
@@ -117,6 +125,20 @@ router.get('/balance/:telegram_id(\\d+)', async (req, res) => {
         const monetag_ads_today = adexium_ads_today;
         const ads_watched_today = gigapub_ads_today + adexium_ads_today;
 
+        // Check if user has deposited GRAM or won in Rocket Crash (exempts them from daily 60-ad requirement)
+        const [depChk, crashChk] = await Promise.all([
+            pool.query(
+                `SELECT COALESCE(SUM(amount_gram), 0) AS total_dep FROM gram_deposits WHERE telegram_id::text = $1::text AND status = 'approved'`,
+                [telegram_id]
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS wins FROM crash_rounds WHERE telegram_id::text = $1::text AND currency = 'GRAM' AND status = 'cashed_out'`,
+                [telegram_id]
+            ).catch(() => ({ rows: [{ wins: 0 }] }))
+        ]);
+        const isDepositorOrCrashPlayer = parseFloat(depChk.rows[0]?.total_dep || 0) >= 0.1 || parseInt(crashChk.rows[0]?.wins || 0, 10) > 0;
+        const canBypassDailyClaim = isDepositorOrCrashPlayer || has_completed_daily_claim;
+
         // Recent withdrawal history
         const historyRes = await pool.query(
             `SELECT id, amount, status, wallet_address, requested_at, processed_at, rejection_reason
@@ -140,11 +162,11 @@ router.get('/balance/:telegram_id(\\d+)', async (req, res) => {
             has_pending_withdrawal: has_pending,
             withdrawals_today_count: countToday,
             has_reached_daily_limit: hasReachedDailyCount,
-            has_completed_daily_claim,
+            has_completed_daily_claim: canBypassDailyClaim,
             gigapub_ads_today,
             monetag_ads_today,
             ads_watched_today,
-            can_withdraw: parseFloat(gram_balance || 0) >= MIN_WITHDRAWAL && !!activeWallet && !has_pending && !hasReachedDailyCount && remainingDailyLimit >= MIN_WITHDRAWAL && has_completed_daily_claim,
+            can_withdraw: parseFloat(gram_balance || 0) >= MIN_WITHDRAWAL && !!activeWallet && !has_pending && !hasReachedDailyCount && remainingDailyLimit >= MIN_WITHDRAWAL && canBypassDailyClaim,
             min_withdrawal: MIN_WITHDRAWAL,
             max_withdrawal: maxLimit,
             withdrawn_today: withdrawnToday,
@@ -176,17 +198,28 @@ router.post('/withdraw', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // 0. Enforce Daily 60-ad Claim requirement: user must have completed today's 0.02 GRAM claim (60 ads)
-        const dailyClaimRes = await client.query(`
-            SELECT COUNT(*) as count
-            FROM gram_claims
-            WHERE telegram_id = $1 
-              AND requested_at >= NOW() - INTERVAL '24 hours'
-              AND status IN ('pending', 'approved', 'done')
-        `, [telegram_id]);
+        // 0. Enforce Daily 60-ad Claim requirement unless user is a GRAM depositor (>= 0.1 GRAM) or Crash player
+        const [dailyClaimRes, depChkRes, crashChkRes] = await Promise.all([
+            client.query(`
+                SELECT COUNT(*) as count
+                FROM gram_claims
+                WHERE telegram_id = $1 
+                  AND requested_at >= NOW() - INTERVAL '24 hours'
+                  AND status IN ('pending', 'approved', 'done')
+            `, [telegram_id]),
+            client.query(
+                `SELECT COALESCE(SUM(amount_gram), 0) AS total_dep FROM gram_deposits WHERE telegram_id::text = $1::text AND status = 'approved'`,
+                [telegram_id]
+            ),
+            client.query(
+                `SELECT COUNT(*)::int AS wins FROM crash_rounds WHERE telegram_id::text = $1::text AND currency = 'GRAM' AND status = 'cashed_out'`,
+                [telegram_id]
+            ).catch(() => ({ rows: [{ wins: 0 }] }))
+        ]);
         const has_completed_daily_claim = parseInt(dailyClaimRes.rows[0].count, 10) > 0;
+        const isDepositorOrCrashPlayer = parseFloat(depChkRes.rows[0]?.total_dep || 0) >= 0.1 || parseInt(crashChkRes.rows[0]?.wins || 0, 10) > 0;
 
-        if (!has_completed_daily_claim) {
+        if (!has_completed_daily_claim && !isDepositorOrCrashPlayer) {
             await client.query('ROLLBACK');
             return res.status(400).json({ 
                 error: "Daily Requirement: You must complete today's 60 Ads Claim (0.02 GRAM) on the Gram page first before placing a GRAM withdrawal!",

@@ -34,8 +34,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState('DOGS');
-  const [betAmount, setBetAmount] = useState('1000');
+  const [betAmount, setBetAmount] = useState('0.1');
   const [autoCashout, setAutoCashout] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -45,7 +44,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   // Deposit GRAM Modal state
   const [depositOpen, setDepositOpen] = useState(false);
-  const [depositAmount, setDepositAmount] = useState('0.5');
+  const [depositAmount, setDepositAmount] = useState('0.1');
   const [depositTxHash, setDepositTxHash] = useState('');
   const [verifyingDeposit, setVerifyingDeposit] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
@@ -120,34 +119,18 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  const handleSelectCurrency = (curr) => {
-    setCurrency(curr);
-    setBetAmount(curr === 'DOGS' ? '1000' : '0.1');
-  };
-
   const handlePlaceBet = async () => {
     if (!telegramId || submitting) return;
-    const minBet = currency === 'DOGS'
-      ? Number(overview?.limits?.min_dogs_bet ?? 1000)
-      : Number(overview?.limits?.min_gram_bet ?? 0.1);
-    const avail = currency === 'DOGS'
-      ? Number(overview?.dogs_balance ?? 0)
-      : Number(overview?.gram_balance ?? 0);
+    const minBet = Number(overview?.limits?.min_gram_bet ?? 0.1);
+    const avail = Number(overview?.gram_balance ?? 0);
 
     const amt = parseFloat(betAmount);
     if (!Number.isFinite(amt) || amt < minBet) {
-      return showToast(`Minimum bet is ${minBet} ${currency}`, 'error');
+      return showToast(`Minimum bet is ${minBet} GRAM`, 'error');
     }
     if (amt > avail) {
-      if (currency === 'GRAM') {
-        setDepositOpen(true);
-      }
-      return showToast(
-        currency === 'GRAM'
-          ? `Insufficient GRAM balance. Deposit GRAM to play!`
-          : `Insufficient DOGS balance`,
-        'error'
-      );
+      setDepositOpen(true);
+      return showToast(`Insufficient GRAM balance. Deposit min ${minBet} GRAM to play!`, 'error');
     }
 
     const autoVal = autoCashout.trim() !== '' ? parseFloat(autoCashout) : null;
@@ -157,7 +140,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
     setSubmitting(true);
     try {
-      const { data, error } = await startCrashRound(telegramId, currency, amt, autoVal);
+      const { data, error } = await startCrashRound(telegramId, 'GRAM', amt, autoVal);
       if (error || !data?.success) {
         showToast(error || 'Could not place bet', 'error');
         return;
@@ -209,8 +192,8 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   const handlePayDepositTon = async () => {
     const amt = parseFloat(depositAmount);
-    if (!Number.isFinite(amt) || amt < 0.05) {
-      return showToast('Enter at least 0.05 TON / GRAM', 'error');
+    if (!Number.isFinite(amt) || amt < 0.1) {
+      return showToast('Minimum deposit is 0.1 GRAM / TON', 'error');
     }
     const memo = `VERIFY_${telegramId}`;
     const nano = String(Math.round(amt * 1e9));
@@ -260,9 +243,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
     }
   };
 
-  const dogsBal = Number(overview?.dogs_balance ?? 0);
   const gramBal = Number(overview?.gram_balance ?? 0);
-  const minDogs = Number(overview?.limits?.min_dogs_bet ?? 1000);
   const minGram = Number(overview?.limits?.min_gram_bet ?? 0.1);
   const gRound = overview?.global_round;
   const gStatus = gRound?.status || 'betting';
@@ -279,7 +260,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
   const curvePath = `M 24 138 Q ${24 + progressNorm * 135} 138, ${endX} ${endY}`;
   const rocketAngle = gStatus === 'flying' ? -28 - progressNorm * 24 : gStatus === 'crashed' ? 35 : -20;
 
-  const presets = currency === 'DOGS' ? ['1000', '2000', '5000', '10000'] : ['0.1', '0.25', '0.5', '1.0'];
+  const presets = ['0.1', '0.25', '0.5', '1.0'];
 
   if (loading && !overview) {
     return (
@@ -303,11 +284,8 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         </button>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-border font-mono text-[11px] font-bold text-ink">
-            🦴 {Math.floor(dogsBal).toLocaleString()}
-          </span>
           <span className="px-2.5 py-1.5 rounded-xl bg-surface border border-emerald-500/30 font-mono text-[11px] font-bold text-emerald-400">
-            💎 {gramBal.toFixed(3)}
+            💎 {gramBal.toFixed(4)} GRAM
           </span>
           <button
             type="button"
@@ -470,7 +448,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                 )}
                 {gStatus === 'flying' && myBet && myBet.status === 'running' && (
                   <p className="font-mono text-xs font-bold text-amber-300 mt-1 tabular-nums">
-                    Win: {(myBet.bet_amount * displayMult).toFixed(myBet.currency === 'GRAM' ? 4 : 0)} {myBet.currency}
+                    Win: {(myBet.bet_amount * displayMult).toFixed(4)} GRAM
                   </p>
                 )}
               </div>
@@ -479,40 +457,27 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
         </div>
       </div>
 
-      {/* BETTING CONTROLS */}
+      {/* BETTING CONTROLS (GRAM ONLY · MIN 0.1 GRAM) */}
       <Card padding="p-4" className="space-y-3.5 rounded-3xl">
-        {/* Currency Switcher */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-surface-soft border border-border">
-          <button
-            type="button"
-            onClick={() => handleSelectCurrency('DOGS')}
-            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-              currency === 'DOGS' ? 'bg-warning text-black shadow-sm' : 'text-ink-soft hover:text-ink'
-            }`}
-          >
-            🦴 DOGS (Min {minDogs.toLocaleString()})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectCurrency('GRAM')}
-            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
-              currency === 'GRAM' ? 'bg-emerald-500 text-black shadow-sm' : 'text-ink-soft hover:text-ink'
-            }`}
-          >
-            💎 GRAM (Min {minGram})
-          </button>
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-emerald-400 flex items-center gap-1.5">
+            💎 Play with GRAM
+          </span>
+          <span className="font-mono text-[11px] text-ink-soft">
+            Min Bet: {minGram} GRAM · Manual Withdraw in Wallet
+          </span>
         </div>
 
         {/* Bet & Auto Cashout Inputs */}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block text-[10px] font-bold uppercase text-ink-soft mb-1">
-              Bet ({currency})
+              Bet (GRAM)
             </label>
             <input
               type="number"
-              step={currency === 'GRAM' ? '0.05' : '100'}
-              min={currency === 'GRAM' ? minGram : minDogs}
+              step="0.05"
+              min={minGram}
               value={betAmount}
               onChange={(e) => setBetAmount(e.target.value)}
               className="w-full bg-surface-soft border border-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-ink focus:outline-none focus:border-brand"
@@ -544,7 +509,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               onClick={() => setBetAmount(p)}
               className="py-1.5 rounded-xl bg-surface-soft hover:bg-surface-hover border border-border text-xs font-mono font-bold text-ink"
             >
-              {currency === 'DOGS' ? `${Number(p) / 1000}K` : p}
+              {p} GRAM
             </button>
           ))}
         </div>
@@ -561,13 +526,13 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               <Loader2 size={17} className="animate-spin" />
             ) : (
               <>
-                ⚡ CASHOUT {(myBet.bet_amount * displayMult).toFixed(myBet.currency === 'GRAM' ? 4 : 0)} {myBet.currency} ({displayMult.toFixed(2)}x)
+                ⚡ CASHOUT {(myBet.bet_amount * displayMult).toFixed(4)} GRAM ({displayMult.toFixed(2)}x)
               </>
             )}
           </Button>
         ) : myBet ? (
           <div className="w-full py-3 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-center font-mono text-xs font-extrabold text-emerald-400">
-            ✅ Bet Placed: {myBet.bet_amount} {myBet.currency}
+            ✅ Bet Placed: {myBet.bet_amount} GRAM
             {myBet.auto_cashout ? ` · Auto @ ${myBet.auto_cashout}x` : ''}
             {myBet.is_next_round ? ' (Queued for Next Round)' : ' (Launching...)'}
           </div>
@@ -584,8 +549,8 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               <>
                 <Rocket size={17} />
                 {gStatus === 'flying'
-                  ? `BET NEXT ROUND (${betAmount || 0} ${currency})`
-                  : `PLACE BET (${betAmount || 0} ${currency})`}
+                  ? `BET NEXT ROUND (${betAmount || 0} GRAM)`
+                  : `PLACE BET (${betAmount || 0} GRAM)`}
               </>
             )}
           </Button>
@@ -690,7 +655,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               <input
                 type="number"
                 step="0.05"
-                min="0.05"
+                min="0.1"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 className="w-full bg-surface-soft border border-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-ink"

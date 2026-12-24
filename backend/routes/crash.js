@@ -10,11 +10,9 @@ const CRASHED_PAUSE_MS = 3500; // 3.5s crash display before next round
 
 const DEFAULT_CRASH_CONFIG = {
   enabled: true,
-  min_dogs_bet: 1000,
   min_gram_bet: 0.1,
-  max_dogs_bet: 50000,
   max_gram_bet: 5.0,
-  max_dogs_profit: 25000,
+  min_deposit_gram: 0.1,
   max_gram_profit: 2.5,
   house_edge_pct: 15, // 15% house edge (low-reward BC.Game/Stake curve)
   instant_crash_pct: 12, // 12% instant 1.00x bust rate
@@ -130,20 +128,17 @@ let _engineTickBusy = false;
 let _engineTimer = null;
 
 function buildAmbientBets(roundNum, crashPoint) {
-  const count = 4 + (roundNum % 4); // 4..7 ambient live players
+  const count = 4 + (roundNum % 4); // 4..7 ambient live players (GRAM only)
   const bets = [];
   for (let i = 0; i < count; i++) {
     const idx = (roundNum * 7 + i * 3) % AMBIENT_NAMES.length;
-    const isGram = i % 3 === 0;
-    const amt = isGram
-      ? [0.1, 0.25, 0.5, 1.0][(roundNum + i) % 4]
-      : [1000, 2000, 3500, 5000][(roundNum + i) % 4];
+    const amt = [0.1, 0.25, 0.5, 1.0][(roundNum + i) % 4];
     const target = [1.18, 1.32, 1.48, 1.75, 2.25, 3.1][(roundNum + i * 2) % 6];
     const won = crashPoint > target;
     bets.push({
       id: `amb_${roundNum}_${i}`,
       player: AMBIENT_NAMES[idx],
-      currency: isGram ? 'GRAM' : 'DOGS',
+      currency: 'GRAM',
       bet_amount: amt,
       auto_target: target,
       won,
@@ -157,7 +152,7 @@ async function createNextGlobalRound() {
   const lastRes = await pool.query('SELECT COALESCE(MAX(round_number), 100) AS max_num FROM crash_global_rounds');
   const nextNum = parseInt(lastRes.rows[0]?.max_num || 100, 10) + 1;
   const cfg = await getCrashConfig();
-  const crashPoint = generateCrashPoint({ betAmount: 1000, currency: 'DOGS', recentWins: 0, cfg });
+  const crashPoint = generateCrashPoint({ betAmount: 0.1, currency: 'GRAM', recentWins: 0, cfg });
   const bettingEndsAt = new Date(Date.now() + BETTING_DURATION_MS);
 
   const ins = await pool.query(
@@ -423,11 +418,9 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       dogs_balance: parseFloat(user.dogs_balance || 0),
       gram_balance: parseFloat(user.gram_balance || 0),
       limits: {
-        min_dogs_bet: Number(cfg.min_dogs_bet ?? 1000),
-        max_dogs_bet: Number(cfg.max_dogs_bet ?? 50000),
         min_gram_bet: Number(cfg.min_gram_bet ?? 0.1),
         max_gram_bet: Number(cfg.max_gram_bet ?? 5.0),
-        max_dogs_profit: Number(cfg.max_dogs_profit ?? 25000),
+        min_deposit_gram: Number(cfg.min_deposit_gram ?? 0.1),
         max_gram_profit: Number(cfg.max_gram_profit ?? 2.5),
       },
       growth_rate: GROWTH_RATE,
@@ -475,7 +468,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   }
 });
 
-// POST /api/crash/start (Place Bet — joins current betting round OR queues for next round!)
+// POST /api/crash/start (Place GRAM Bet — joins current betting round OR queues for next round!)
 router.post('/start', async (req, res) => {
   const { telegram_id, currency, bet_amount, auto_cashout } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
@@ -483,9 +476,9 @@ router.post('/start', async (req, res) => {
   const tgAuth = requireTelegramWebApp(req, res, telegram_id);
   if (!tgAuth.ok) return;
 
-  const curr = String(currency || '').toUpperCase();
-  if (curr !== 'DOGS' && curr !== 'GRAM') {
-    return res.status(400).json({ error: 'Currency must be DOGS or GRAM' });
+  const curr = String(currency || 'GRAM').toUpperCase();
+  if (curr !== 'GRAM') {
+    return res.status(400).json({ error: 'Only GRAM is supported in Rocket Crash (Min 0.1 GRAM).' });
   }
 
   const stake = parseFloat(bet_amount);

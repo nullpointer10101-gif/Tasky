@@ -1184,14 +1184,14 @@ export default function Games({ user, refreshUser }) {
                     🔥 NEW · LIVE
                   </span>
                   <span className="font-mono text-[11px] font-bold text-success">
-                    Min 0.1 GRAM · Min 1,000 DOGS
+                    Min 0.1 GRAM · Live Rocket
                   </span>
                 </div>
                 <h3 className="font-display text-xl font-black text-ink flex items-center gap-2">
                   🚀 To The Moon (Crash)
                 </h3>
                 <p className="text-xs text-ink-soft leading-relaxed max-w-xl">
-                  Stake your DOGS or GRAM balance, watch the multiplier climb from 1.00x, and cash out before the rocket crashes!
+                  Deposit &amp; bet GRAM (min 0.1 GRAM), watch the rocket climb from 1.00x, and cash out before it crashes!
                 </p>
               </div>
               <Button
