@@ -19,7 +19,7 @@ import { getDogsStatus, requestDogsWithdrawal } from '../api';
 import { useToast } from '../App';
 import triggerConfetti from '../confetti';
 
-export function DogsCampaignFloatingBubble({ user, onOpen }) {
+export function DogsCampaignFloatingBubble({ user, onOpen, inline = false }) {
   if (!user) return null;
 
   return (
@@ -28,21 +28,19 @@ export function DogsCampaignFloatingBubble({ user, onOpen }) {
       onClick={onOpen}
       initial={{ opacity: 0, scale: 0.9, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      whileTap={{ scale: 0.95 }}
-      className="fixed z-40 bottom-[88px] right-3 md:bottom-6 md:right-6 flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface border border-border-strong shadow-lg hover:bg-surface-hover transition-colors"
-      aria-label="Open DOGS Referral Campaign"
+      whileTap={{ scale: 0.94 }}
+      className={`${inline ? 'relative' : 'fixed z-40 bottom-[82px] right-2.5 md:bottom-6 md:right-6'} w-12 h-12 rounded-2xl bg-surface/90 backdrop-blur-md border border-warning/45 shadow-lg hover:bg-surface-hover transition-all flex flex-col items-center justify-center gap-0.5`}
+      aria-label="Open 100 DOGS Referral Campaign"
     >
-      <span className="relative flex h-2 w-2">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning opacity-75" />
-        <span className="relative inline-flex rounded-full h-2 w-2 bg-warning" />
+      <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-warning text-black text-[8px] font-mono font-black leading-none shadow">
+        100
       </span>
-      <span className="text-sm leading-none" aria-hidden="true">
+      <span className="text-base leading-none" aria-hidden="true">
         🦴
       </span>
-      <div className="text-left leading-tight">
-        <span className="text-[11px] font-display font-bold text-ink block">100 DOGS</span>
-        <span className="text-[9px] font-mono text-ink-faint block">Per Friend</span>
-      </div>
+      <span className="text-[8.5px] font-mono font-bold text-warning leading-none">
+        DOGS
+      </span>
     </motion.button>
   );
 }

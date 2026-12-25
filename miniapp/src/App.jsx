@@ -503,30 +503,53 @@ export default function App() {
               <CyberReactorFloatingBubble user={user} onOpen={() => setIsReactorModalOpen(true)} />
             )}
             <CyberReactorModal isOpen={isReactorModalOpen} onClose={() => { setIsReactorModalOpen(false); refreshUser(); }} user={user} />
-            {!isDogsCampaignOpen && activePage !== 'games' && (
-              <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} />
-            )}
             {activePage !== 'games' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAutoOpenCrash(true);
-                  setActivePage('games');
-                }}
-                className="fixed z-40 bottom-[134px] right-3 md:bottom-20 md:right-6 w-14 h-14 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-cyan-400/50 text-white shadow-lg hover:bg-slate-900 active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5"
-                aria-label="Open To The Moon Crash Game"
-              >
-                <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-cyan-400 text-black text-[8px] font-mono font-black uppercase shadow">
-                  NEW
-                </span>
-                <span className="relative flex h-6 w-6 items-center justify-center">
-                  <span className="animate-spin absolute inset-0 rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
-                </span>
-                <span className="text-[9px] font-mono font-bold text-cyan-300 leading-none">
-                  Crash
-                </span>
-              </button>
+              <div className="fixed z-40 bottom-[82px] right-2.5 md:bottom-6 md:right-6 flex flex-col items-center gap-2">
+                {/* 1. 100K DOGS Leaderboard Trophy Square */}
+                {!isTournamentOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setIsTournamentOpen(true)}
+                    className="relative w-12 h-12 rounded-2xl bg-surface/90 backdrop-blur-md border border-amber-400/55 text-white shadow-lg hover:bg-surface-hover active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5"
+                    aria-label="Open 100K DOGS Referral Championship"
+                  >
+                    <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[8px] font-mono font-black leading-none shadow">
+                      100K
+                    </span>
+                    <span className="text-base leading-none">🏆</span>
+                    <span className="text-[8.5px] font-mono font-bold text-amber-400 leading-none">
+                      Event
+                    </span>
+                  </button>
+                )}
+
+                {/* 2. Crash Game Square */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoOpenCrash(true);
+                    setActivePage('games');
+                  }}
+                  className="relative w-12 h-12 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-cyan-400/55 text-white shadow-lg hover:bg-slate-900 active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5"
+                  aria-label="Open To The Moon Crash Game"
+                >
+                  <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-cyan-400 text-black text-[8px] font-mono font-black leading-none shadow">
+                    NEW
+                  </span>
+                  <span className="relative flex h-5 w-5 items-center justify-center">
+                    <span className="animate-spin absolute inset-0 rounded-full border-2 border-cyan-400/30 border-t-cyan-400" />
+                    <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
+                  </span>
+                  <span className="text-[8.5px] font-mono font-bold text-cyan-300 leading-none">
+                    Crash
+                  </span>
+                </button>
+
+                {/* 3. 100 DOGS Per Friend Square */}
+                {!isDogsCampaignOpen && (
+                  <DogsCampaignFloatingBubble user={user} onOpen={() => setIsDogsCampaignOpen(true)} inline />
+                )}
+              </div>
             )}
             <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
             <WeeklyAdTournamentModal isOpen={isTournamentOpen} onClose={() => setIsTournamentOpen(false)} user={user} />
