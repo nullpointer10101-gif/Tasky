@@ -19,6 +19,7 @@ import SpecialOfferPopup from './components/SpecialOfferPopup'
 import CyberReactorModal, { CyberReactorFloatingBubble } from './components/CyberReactorModal'
 import DogsCampaignModal, { DogsCampaignFloatingBubble } from './components/DogsCampaignModal'
 import PromoCodeModal from './components/PromoCodeModal'
+import WeeklyAdTournamentModal from './components/WeeklyAdTournamentModal'
 import { registerUser } from './api'
 import { initAdexium, initMiniAds } from './adUtils'
 import { AdminProvider } from './AdminContext'
@@ -64,6 +65,7 @@ export default function App() {
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
   const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
+  const [isTournamentOpen, setIsTournamentOpen] = useState(false)
   const [autoOpenCrash, setAutoOpenCrash] = useState(() => {
     try {
       const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
@@ -527,6 +529,7 @@ export default function App() {
               </button>
             )}
             <DogsCampaignModal isOpen={isDogsCampaignOpen} onClose={() => { setIsDogsCampaignOpen(false); refreshUser(); }} user={user} tgUser={tgUser} refreshUser={refreshUser} />
+            <WeeklyAdTournamentModal isOpen={isTournamentOpen} onClose={() => setIsTournamentOpen(false)} user={user} />
             <PromoCodeModal isOpen={isPromoModalOpen} onClose={() => setIsPromoModalOpen(false)} user={user} onRedeemSuccess={() => refreshUser()} />
             <WalletManager user={user} refreshUser={refreshUser} />
 
@@ -564,6 +567,7 @@ export default function App() {
                     autoOpenCrash={autoOpenCrash}
                     onConsumedAutoOpenCrash={() => setAutoOpenCrash(false)}
                     onOpenDogsCampaign={() => setIsDogsCampaignOpen(true)}
+                    onOpenTournament={() => setIsTournamentOpen(true)}
                     onOpenPromoModal={() => setIsPromoModalOpen(true)}
                   />
                 </motion.div>

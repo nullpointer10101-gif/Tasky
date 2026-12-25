@@ -7,11 +7,17 @@ import { useToast } from '../App';
 function pad(n) { return String(n).padStart(2, '0'); }
 
 const REFERRAL_PRIZE_MAP = [
-  { max: 1,  gram: 1.50, tasky: 30000, label: '🥇 1st Place' },
-  { max: 2,  gram: 0.75, tasky: 15000, label: '🥈 2nd Place' },
-  { max: 3,  gram: 0.40, tasky: 8000,  label: '🥉 3rd Place' },
-  { max: 10, gram: 0.15, tasky: 3000,  label: '🏅 Top 10' },
-  { max: 20, gram: 0.08, tasky: 1500,  label: '⭐ Top 20' },
+  { max: 1,  dogs: 50000, label: '🥇 1st Place' },
+  { max: 2,  dogs: 20000, label: '🥈 2nd Place' },
+  { max: 3,  dogs: 10000, label: '🥉 3rd Place' },
+  { max: 4,  dogs: 3000,  label: '🏅 4th Place' },
+  { max: 5,  dogs: 2500,  label: '🏅 5th Place' },
+  { max: 6,  dogs: 2000,  label: '🏅 6th Place' },
+  { max: 7,  dogs: 1500,  label: '🏅 7th Place' },
+  { max: 8,  dogs: 1250,  label: '🏅 8th Place' },
+  { max: 10, dogs: 1000,  label: '🏅 Top 10' },
+  { max: 15, dogs: 950,   label: '⭐ Top 15' },
+  { max: 20, dogs: 600,   label: '⭐ Top 20' },
 ];
 
 const AD_PRIZE_MAP = [
@@ -24,11 +30,16 @@ const AD_PRIZE_MAP = [
 
 function nextTier(rank, isReferral = true) {
   if (!rank || rank <= 1) return null;
-  const list = isReferral ? REFERRAL_PRIZE_MAP : AD_PRIZE_MAP;
+  if (isReferral) {
+    const targetRank = rank <= 3 ? rank - 1 : rank <= 10 ? 3 : rank <= 15 ? 10 : 20;
+    const found = REFERRAL_PRIZE_MAP.find(p => p.max >= targetRank);
+    return { targetRank, dogs: found?.dogs || 600 };
+  }
+  const list = AD_PRIZE_MAP;
   if (rank <= 3)  return { targetRank: rank - 1, ...list.find(p => p.max >= rank - 1) };
-  if (rank <= 10) return { targetRank: 3, gram: isReferral ? 0.40 : 0.30, tasky: isReferral ? 8000 : 5000 };
-  if (rank <= 20) return { targetRank: 10, gram: isReferral ? 0.15 : 0.10, tasky: isReferral ? 3000 : 2000 };
-  return { targetRank: 20, gram: isReferral ? 0.08 : 0.05, tasky: isReferral ? 1500 : 1000 };
+  if (rank <= 10) return { targetRank: 3, gram: 0.30, tasky: 5000 };
+  if (rank <= 20) return { targetRank: 10, gram: 0.10, tasky: 2000 };
+  return { targetRank: 20, gram: 0.05, tasky: 1000 };
 }
 
 /**
@@ -361,10 +372,10 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
             border:'1.5px solid #fbbf24', textAlign:'center', boxShadow:'0 0 16px rgba(251,191,36,0.35)', position:'relative' }}>
             <div style={{ fontSize:10, fontWeight:900, color:'#fbbf24', textTransform:'uppercase', letterSpacing:'0.04em' }}>🥇 1ST PLACE</div>
             <div style={{ fontSize:14, fontWeight:900, color:'#fff', marginTop:2, letterSpacing:'-0.01em' }}>
-              {isReferral ? '1.50 GRAM' : '1.00 GRAM'}
+              {isReferral ? '50,000 DOGS' : '1.00 GRAM'}
             </div>
-            <div style={{ fontSize:9, fontWeight:900, color:'#a855f7', marginTop:2, background:'rgba(168,85,247,0.2)', borderRadius:10, padding:'1px 4px', border:'1px solid rgba(168,85,247,0.4)' }}>
-              {isReferral ? '+30,000 TASKY' : '+20,000 TASKY'}
+            <div style={{ fontSize:9, fontWeight:900, color:'#fbbf24', marginTop:2, background:'rgba(251,191,36,0.18)', borderRadius:10, padding:'1px 4px', border:'1px solid rgba(251,191,36,0.4)' }}>
+              {isReferral ? '🥇 50% OF POOL' : '+20,000 TASKY'}
             </div>
           </div>
 
@@ -374,10 +385,10 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
             border:'1.5px solid #cbd5e1', textAlign:'center', boxShadow:'0 0 10px rgba(203,213,225,0.2)' }}>
             <div style={{ fontSize:9, fontWeight:900, color:'#cbd5e1', textTransform:'uppercase' }}>🥈 2ND PLACE</div>
             <div style={{ fontSize:13, fontWeight:900, color:'#fff', marginTop:2 }}>
-              {isReferral ? '0.75 GRAM' : '0.50 GRAM'}
+              {isReferral ? '20,000 DOGS' : '0.50 GRAM'}
             </div>
-            <div style={{ fontSize:9, fontWeight:800, color:'#818cf8', marginTop:2 }}>
-              {isReferral ? '+15,000 TASKY' : '+10,000 TASKY'}
+            <div style={{ fontSize:9, fontWeight:800, color:'#34d399', marginTop:2 }}>
+              {isReferral ? '🦴 Direct Payout' : '+10,000 TASKY'}
             </div>
           </div>
 
@@ -387,19 +398,19 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
             border:'1.5px solid #f59e0b', textAlign:'center', boxShadow:'0 0 10px rgba(245,158,11,0.2)' }}>
             <div style={{ fontSize:9, fontWeight:900, color:'#f59e0b', textTransform:'uppercase' }}>🥉 3RD PLACE</div>
             <div style={{ fontSize:13, fontWeight:900, color:'#fff', marginTop:2 }}>
-              {isReferral ? '0.40 GRAM' : '0.30 GRAM'}
+              {isReferral ? '10,000 DOGS' : '0.30 GRAM'}
             </div>
-            <div style={{ fontSize:9, fontWeight:800, color:'#818cf8', marginTop:2 }}>
-              {isReferral ? '+8,000 TASKY' : '+5,000 TASKY'}
+            <div style={{ fontSize:9, fontWeight:800, color:'#34d399', marginTop:2 }}>
+              {isReferral ? '🦴 Direct Payout' : '+5,000 TASKY'}
             </div>
           </div>
         </div>
 
         {/* All Prize Tiers Strip */}
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, marginTop:8, fontSize:9, fontWeight:800, color:'rgba(255,255,255,0.5)' }}>
-          <span style={{ color:'#34d399' }}>🏅 Ranks 4–10: <b>{isReferral ? '0.15 GRAM + 3k' : '0.10 GRAM + 2k'}</b></span>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, marginTop:8, fontSize:9, fontWeight:800, color:'rgba(255,255,255,0.55)', flexWrap:'wrap' }}>
+          <span style={{ color:'#34d399' }}>🏅 Ranks 4–10: <b>{isReferral ? '1,000 – 3,000 DOGS' : '0.10 GRAM + 2k'}</b></span>
           <span>•</span>
-          <span style={{ color:'#818cf8' }}>⭐ Ranks 11–{maxWinners}: <b>{isReferral ? '0.08 GRAM + 1.5k' : '0.05 GRAM + 1k'}</b></span>
+          <span style={{ color:'#818cf8' }}>⭐ Ranks 11–{maxWinners}: <b>{isReferral ? '600 – 950 DOGS' : '0.05 GRAM + 1k'}</b></span>
         </div>
       </div>
 
@@ -649,12 +660,25 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
 
               {/* Prize Badge */}
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 12, fontWeight: 900, color: '#fbbf24' }}>
-                  {row.prize_gram} GRAM
-                </div>
-                <div style={{ fontSize: 9, fontWeight: 700, color: '#a855f7' }}>
-                  +{Number(row.prize_tasky).toLocaleString()} TASKY
-                </div>
+                {Number(row.prize_dogs || 0) > 0 ? (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 900, color: '#fbbf24' }}>
+                      {Number(row.prize_dogs).toLocaleString()} DOGS 🦴
+                    </div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: '#34d399' }}>
+                      Top 20 Prize
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 900, color: '#fbbf24' }}>
+                      {row.prize_gram} GRAM
+                    </div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: '#a855f7' }}>
+                      +{Number(row.prize_tasky).toLocaleString()} TASKY
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           );

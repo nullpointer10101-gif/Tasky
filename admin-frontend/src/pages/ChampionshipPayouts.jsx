@@ -9,11 +9,11 @@ import {
 } from "lucide-react";
 
 const DEFAULT_PRIZE_STRUCTURE = [
-  { rankMin: 1, rankMax: 1, gram: 1.50, tasky: 30000, label: "🥇 1st Place" },
-  { rankMin: 2, rankMax: 2, gram: 0.75, tasky: 15000, label: "🥈 2nd Place" },
-  { rankMin: 3, rankMax: 3, gram: 0.40, tasky: 8000, label: "🥉 3rd Place" },
-  { rankMin: 4, rankMax: 10, gram: 0.15, tasky: 3000, label: "🏅 Ranks 4–10" },
-  { rankMin: 11, rankMax: 20, gram: 0.08, tasky: 1500, label: "🎖️ Ranks 11–20" },
+  { rankMin: 1, rankMax: 1, dogs: 50000, gram: 0, tasky: 0, label: "🥇 1st Place" },
+  { rankMin: 2, rankMax: 2, dogs: 20000, gram: 0, tasky: 0, label: "🥈 2nd Place" },
+  { rankMin: 3, rankMax: 3, dogs: 10000, gram: 0, tasky: 0, label: "🥉 3rd Place" },
+  { rankMin: 4, rankMax: 10, dogs: 1750, gram: 0, tasky: 0, label: "🏅 Ranks 4–10 (1k–3k)" },
+  { rankMin: 11, rankMax: 20, dogs: 775, gram: 0, tasky: 0, label: "🎖️ Ranks 11–20 (600–950)" },
 ];
 
 function getRankMeta(rank) {

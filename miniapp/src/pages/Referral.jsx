@@ -14,7 +14,7 @@ import { getReferral, claimReferralCommission, getDogsStatus } from '../api';
 import { useToast } from '../App';
 import { useTranslation } from '../i18n/I18nContext';
 
-export default function Referral({ user, onOpenDogsCampaign }) {
+export default function Referral({ user, onOpenDogsCampaign, onOpenTournament }) {
   const [refData, setRefData] = useState(null);
   const [dogsData, setDogsData] = useState(null);
   const [claimingComm, setClaimingComm] = useState(false);
@@ -123,6 +123,33 @@ export default function Referral({ user, onOpenDogsCampaign }) {
           {t('referral.subtitle')}
         </p>
       </div>
+
+      {/* 10-Day 100,000 DOGS Valid Referral Championship Banner */}
+      <button
+        type="button"
+        onClick={() => onOpenTournament?.()}
+        className="w-full text-left rounded-3xl p-4 bg-gradient-to-r from-amber-500/20 via-purple-500/15 to-emerald-500/15 border border-warning/45 hover:border-warning/80 shadow-soft transition-all flex items-center justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full bg-warning text-black font-mono text-[9px] font-extrabold uppercase">
+              🏆 10-DAY EVENT
+            </span>
+            <span className="font-mono text-[10px] font-bold text-success">
+              100,000 DOGS POOL · TOP 20 WIN
+            </span>
+          </div>
+          <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-1">
+            Valid Referral Championship
+          </h3>
+          <p className="text-[11px] text-ink-soft mt-0.5">
+            🥇 50,000 · 🥈 20,000 · 🥉 10,000 DOGS + Ranks 4–20 paid!
+          </p>
+        </div>
+        <span className="shrink-0 px-3 py-2 rounded-2xl bg-warning text-black font-bold text-xs shadow-sm">
+          Leaderboard →
+        </span>
+      </button>
 
       {/* Invite Link Card */}
       <Card padding="p-5" className="space-y-3.5 rounded-3xl">

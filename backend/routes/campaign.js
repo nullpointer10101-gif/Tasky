@@ -35,36 +35,40 @@ function verifyTelegramInitData(initData) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PRIZE TIERS (Top 20 Winners for Referral Championship)
-// 1st: 1.50 GRAM + 30,000 TASKY
-// 2nd: 0.75 GRAM + 15,000 TASKY
-// 3rd: 0.40 GRAM + 8,000 TASKY
-// 4th-10th: 0.15 GRAM + 3,000 TASKY
-// 11th-20th: 0.08 GRAM + 1,500 TASKY
+// PRIZE TIERS (10-Day 100,000 DOGS Valid Referral Championship — Top 20 Winners)
+// 1st: 50,000 DOGS | 2nd: 20,000 DOGS | 3rd: 10,000 DOGS
+// 4th: 3,000 | 5th: 2,500 | 6th: 2,000 | 7th: 1,500 | 8th: 1,250 | 9-10: 1,000 ea
+// 11-15: 950 ea | 16-20: 600 ea  => Total = 100,000 DOGS exact!
 // ─────────────────────────────────────────────────────────────────────────────
 const REFERRAL_PRIZE_STRUCTURE = [
-  { rankMin: 1,  rankMax: 1,  gram: 1.50, tasky: 30000, label: '🥇 1st Place' },
-  { rankMin: 2,  rankMax: 2,  gram: 0.75, tasky: 15000, label: '🥈 2nd Place' },
-  { rankMin: 3,  rankMax: 3,  gram: 0.40, tasky: 8000,  label: '🥉 3rd Place' },
-  { rankMin: 4,  rankMax: 10, gram: 0.15, tasky: 3000,  label: '🏅 Ranks 4–10' },
-  { rankMin: 11, rankMax: 20, gram: 0.08, tasky: 1500,  label: '🎖️ Ranks 11–20' }
+  { rankMin: 1,  rankMax: 1,  dogs: 50000, gram: 0, tasky: 0, label: '🥇 1st Place' },
+  { rankMin: 2,  rankMax: 2,  dogs: 20000, gram: 0, tasky: 0, label: '🥈 2nd Place' },
+  { rankMin: 3,  rankMax: 3,  dogs: 10000, gram: 0, tasky: 0, label: '🥉 3rd Place' },
+  { rankMin: 4,  rankMax: 4,  dogs: 3000,  gram: 0, tasky: 0, label: '🏅 4th Place' },
+  { rankMin: 5,  rankMax: 5,  dogs: 2500,  gram: 0, tasky: 0, label: '🏅 5th Place' },
+  { rankMin: 6,  rankMax: 6,  dogs: 2000,  gram: 0, tasky: 0, label: '🏅 6th Place' },
+  { rankMin: 7,  rankMax: 7,  dogs: 1500,  gram: 0, tasky: 0, label: '🏅 7th Place' },
+  { rankMin: 8,  rankMax: 8,  dogs: 1250,  gram: 0, tasky: 0, label: '🏅 8th Place' },
+  { rankMin: 9,  rankMax: 10, dogs: 1000,  gram: 0, tasky: 0, label: '🏅 Ranks 9–10' },
+  { rankMin: 11, rankMax: 15, dogs: 950,   gram: 0, tasky: 0, label: '🎖️ Ranks 11–15' },
+  { rankMin: 16, rankMax: 20, dogs: 600,   gram: 0, tasky: 0, label: '🎖️ Ranks 16–20' },
 ];
 
 const AD_PRIZE_STRUCTURE = [
-  { rankMin: 1, rankMax: 1, gram: 1.00, tasky: 20000, label: '🥇 1st Place' },
-  { rankMin: 2, rankMax: 2, gram: 0.50, tasky: 10000, label: '🥈 2nd Place' },
-  { rankMin: 3, rankMax: 3, gram: 0.30, tasky: 5000, label: '🥉 3rd Place' },
-  { rankMin: 4, rankMax: 10, gram: 0.10, tasky: 2000, label: '🏅 Ranks 4–10' },
-  { rankMin: 11, rankMax: 30, gram: 0.05, tasky: 1000, label: '🎖️ Ranks 11–30' }
+  { rankMin: 1,  rankMax: 1,  dogs: 0, gram: 1.00, tasky: 20000, label: '🥇 1st Place' },
+  { rankMin: 2,  rankMax: 2,  dogs: 0, gram: 0.50, tasky: 10000, label: '🥈 2nd Place' },
+  { rankMin: 3,  rankMax: 3,  dogs: 0, gram: 0.30, tasky: 5000,  label: '🥉 3rd Place' },
+  { rankMin: 4,  rankMax: 10, dogs: 0, gram: 0.10, tasky: 2000,  label: '🏅 Ranks 4–10' },
+  { rankMin: 11, rankMax: 30, dogs: 0, gram: 0.05, tasky: 1000,  label: '🎖️ Ranks 11–30' }
 ];
 
 function getPrizeForRank(rank, tournamentType = 'referral', maxWinners = 20) {
   const limit = maxWinners || (tournamentType === 'referral' ? 20 : 30);
-  if (rank < 1 || rank > limit) return { gram: 0, tasky: 0, label: 'None' };
+  if (rank < 1 || rank > limit) return { dogs: 0, gram: 0, tasky: 0, label: 'None' };
   
   const structure = tournamentType === 'referral' ? REFERRAL_PRIZE_STRUCTURE : AD_PRIZE_STRUCTURE;
   const tier = structure.find(t => rank >= t.rankMin && rank <= t.rankMax);
-  return tier ? { gram: tier.gram, tasky: tier.tasky, label: tier.label } : { gram: 0, tasky: 0, label: 'None' };
+  return tier ? { dogs: tier.dogs || 0, gram: tier.gram, tasky: tier.tasky, label: tier.label } : { dogs: 0, gram: 0, tasky: 0, label: 'None' };
 }
 
 // Ensure database tables exist with columns
@@ -102,6 +106,7 @@ async function ensureTables() {
     await pool.query(`
       ALTER TABLE campaign_tournaments ADD COLUMN IF NOT EXISTS tournament_type VARCHAR(50) DEFAULT 'ad';
       ALTER TABLE campaign_tournaments ADD COLUMN IF NOT EXISTS winners_count INTEGER DEFAULT 30;
+      ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS dogs_amount NUMERIC(18,4) DEFAULT 0;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS gram_amount NUMERIC(10,4) DEFAULT 0;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS tasky_amount NUMERIC(15,2) DEFAULT 0;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS rank INT;
@@ -163,10 +168,10 @@ async function getActiveTournament() {
     return pendingRes.rows[0];
   }
 
-  // Create fresh 20-Day Referral Championship
-  const title = `🚀 20-Day Referral Championship #${Date.now().toString().slice(-4)}`;
+  // Create fresh 10-Day 100,000 DOGS Referral Championship
+  const title = `🔥 10-Day 100K DOGS Referral Championship #${Date.now().toString().slice(-4)}`;
   const start_at = new Date();
-  const end_at = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000); // 20 days
+  const end_at = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000); // 10 days
 
   const newRes = await pool.query(
     "INSERT INTO campaign_tournaments (title, start_at, end_at, status, tournament_type, winners_count) VALUES ($1, $2, $3, 'active', 'referral', 20) RETURNING *",
@@ -227,6 +232,7 @@ router.get('/tournament', async (req, res) => {
           first_name: row.first_name || 'Champion',
           score: parseInt(row.score || 0, 10),
           ads_watched: parseInt(row.score || 0, 10), // Backward compatibility for UI
+          prize_dogs: prize.dogs || 0,
           prize_gram: prize.gram,
           prize_tasky: prize.tasky
         };
@@ -586,22 +592,32 @@ router.post('/distribute-prizes', async (req, res) => {
       const rank = i + 1;
       const prize = getPrizeForRank(rank, isReferral ? 'referral' : 'ad', maxWinners);
 
-      // Credit TASKY immediately to balance
-      await client.query(
-        `UPDATE users SET balance = COALESCE(balance,0) + $1, total_earned = COALESCE(total_earned,0) + $1 WHERE telegram_id::text = $2`,
-        [prize.tasky, String(w.telegram_id)]
-      );
+      // Credit DOGS (for Referral Championship) and TASKY (if any) immediately to balance
+      if (prize.dogs > 0) {
+        await client.query(
+          `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id::text = $2`,
+          [prize.dogs, String(w.telegram_id)]
+        );
+      }
+      if (prize.tasky > 0) {
+        await client.query(
+          `UPDATE users SET balance = COALESCE(balance,0) + $1, total_earned = COALESCE(total_earned,0) + $1 WHERE telegram_id::text = $2`,
+          [prize.tasky, String(w.telegram_id)]
+        );
+      }
       taskyRewarded++;
 
       if (!w.gram_wallet_address) gramPendingCount++;
 
       await client.query(`
-        INSERT INTO campaign_payouts (tournament_id, telegram_id, rank, gram_amount, tasky_amount, status, approved_at)
-        VALUES ($1, $2, $3, $4, $5, $6, NOW())
+        INSERT INTO campaign_payouts (tournament_id, telegram_id, rank, dogs_amount, gram_amount, tasky_amount, status, approved_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
         ON CONFLICT (tournament_id, telegram_id) DO NOTHING
       `, [
-        t.id, String(w.telegram_id), rank, prize.gram, prize.tasky,
-        w.gram_wallet_address ? 'tasky_paid_gram_pending_manual' : 'tasky_paid_gram_wallet_missing'
+        t.id, String(w.telegram_id), rank, prize.dogs || 0, prize.gram, prize.tasky,
+        prize.dogs > 0 && prize.gram === 0
+          ? 'paid'
+          : (w.gram_wallet_address ? 'tasky_paid_gram_pending_manual' : 'tasky_paid_gram_wallet_missing')
       ]);
     }
 
@@ -622,28 +638,31 @@ router.post('/distribute-prizes', async (req, res) => {
         const lines = top10.map((w, i) => {
           const prize = getPrizeForRank(i + 1, isReferral ? 'referral' : 'ad', maxWinners);
           const handle = w.username ? `@${w.username}` : (w.first_name || 'Member');
-          return `${rankEmojis[i] || `${i+1}.`} ${handle} (${w.score} ref) — <b>${prize.gram} GRAM + ${prize.tasky.toLocaleString()} TASKY</b>`;
+          const prizeStr = prize.dogs > 0
+            ? `${prize.dogs.toLocaleString()} DOGS`
+            : `${prize.gram} GRAM + ${prize.tasky.toLocaleString()} TASKY`;
+          return `${rankEmojis[i] || `${i+1}.`} ${handle} (${w.score} ref) — <b>${prizeStr}</b>`;
         }).join('\n');
 
-        const msgHtml =
-`👑 🏆 <b>REFERRAL CHAMPIONSHIP — GRAND FINALE!</b> 🏆 👑
-━━━━━━━━━━━━━━━━━━━━━━━━
-🔥 <b>TOP ${maxWinners} CHAMPIONS PAID & REWARDED!</b> 💎
-
-🌟 <b>PODIUM WINNERS:</b>
-🥇 <b>#1:</b> ${top10[0]?.username ? `@${top10[0].username}` : (top10[0]?.first_name || 'Champion')} (<b>${top10[0]?.score || 0} valid refs</b>) → <b>1.50 GRAM + 30k TASKY</b>
-🥈 <b>#2:</b> ${top10[1]?.username ? `@${top10[1].username}` : (top10[1]?.first_name || 'Runner-Up')} (<b>${top10[1]?.score || 0} valid refs</b>) → <b>0.75 GRAM + 15k TASKY</b>
-🥉 <b>#3:</b> ${top10[2]?.username ? `@${top10[2].username}` : (top10[2]?.first_name || 'Bronze Hero')} (<b>${top10[2]?.score || 0} valid refs</b>) → <b>0.40 GRAM + 8k TASKY</b>
-
-━━━━━━━━━━━━━━━━━━━━━━━━
-🎖️ <b>TOP 10 STANDINGS:</b>
-${lines}
-<i>…plus ranks 11–${maxWinners} contenders rewarded!</i>
-
-━━━━━━━━━━━━━━━━━━━━━━━━
-💰 <b>TOTAL: 4.50 GRAM + 76,000 TASKY Distributed!</b> ✅
-${customMessage ? `📢 <i>${customMessage}</i>\n` : ''}
-🚀 <b>NEW SEASON HAS LAUNCHED! Invite friends & claim #1! 👑</b>`;
+        const msgHtml = isReferral
+          ? `👑 🏆 <b>10-DAY 100,000 DOGS REFERRAL CHAMPIONSHIP — FINALE!</b> 🏆 👑\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `🔥 <b>TOP ${maxWinners} CHAMPIONS CREDITED!</b> 🦴\n\n` +
+            `🌟 <b>PODIUM WINNERS:</b>\n` +
+            `🥇 <b>#1:</b> ${top10[0]?.username ? `@${top10[0].username}` : (top10[0]?.first_name || 'Champion')} (<b>${top10[0]?.score || 0} valid refs</b>) → <b>50,000 DOGS</b>\n` +
+            `🥈 <b>#2:</b> ${top10[1]?.username ? `@${top10[1].username}` : (top10[1]?.first_name || 'Runner-Up')} (<b>${top10[1]?.score || 0} valid refs</b>) → <b>20,000 DOGS</b>\n` +
+            `🥉 <b>#3:</b> ${top10[2]?.username ? `@${top10[2].username}` : (top10[2]?.first_name || 'Bronze Hero')} (<b>${top10[2]?.score || 0} valid refs</b>) → <b>10,000 DOGS</b>\n\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `🎖️ <b>TOP 10 STANDINGS:</b>\n${lines}\n` +
+            `<i>…plus ranks 11–${maxWinners} winners rewarded!</i>\n\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `💰 <b>TOTAL: 100,000 DOGS Distributed!</b> ✅\n` +
+            (customMessage ? `📢 <i>${customMessage}</i>\n` : '') +
+            `🚀 <b>NEW SEASON HAS LAUNCHED! Invite valid friends & claim #1! 👑</b>`
+          : `👑 🏆 <b>CHAMPIONSHIP — GRAND FINALE!</b> 🏆 👑\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `🔥 <b>TOP ${maxWinners} CHAMPIONS PAID & REWARDED!</b> 💎\n\n` +
+            `${lines}`;
 
         const inline_keyboard = [
           [{ text: '👑 Join New Championship Season', url: 'https://t.me/TaskyAppbot?start=open' }],
@@ -794,14 +813,14 @@ Take a screenshot of your payment proof and share it in <a href="https://t.me/Ta
 // POST /api/campaign/create-tournament — Admin: Start a new tournament
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/create-tournament', async (req, res) => {
-  const { title, duration_days = 20, tournament_type = 'referral', winners_count = 20 } = req.body;
+  const { title, duration_days = 10, tournament_type = 'referral', winners_count = 20 } = req.body;
   try {
     // End active ones
     await pool.query("UPDATE campaign_tournaments SET status = 'ended_pending_admin_payout' WHERE status = 'active'");
 
     const start_at = new Date();
     const end_at = new Date(Date.now() + parseInt(duration_days, 10) * 24 * 60 * 60 * 1000);
-    const tournamentTitle = title || `🚀 ${duration_days}-Day Referral Championship #${Date.now().toString().slice(-4)}`;
+    const tournamentTitle = title || `🔥 ${duration_days}-Day 100K DOGS Referral Championship #${Date.now().toString().slice(-4)}`;
 
     const newRes = await pool.query(
       `INSERT INTO campaign_tournaments (title, start_at, end_at, status, tournament_type, winners_count)
