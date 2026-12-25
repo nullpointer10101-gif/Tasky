@@ -31,7 +31,11 @@ export default function ChampionshipPayouts() {
   const [loading, setLoading] = useState(true);
   const [distributing, setDistributing] = useState(false);
   const [announcing, setAnnouncing] = useState(false);
+  const [broadcasting, setBroadcasting] = useState(false);
+  const [togglingAutoPayout, setTogglingAutoPayout] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [invitesModal, setInvitesModal] = useState(null);
+  const [invitesLoading, setInvitesLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [customMsg, setCustomMsg] = useState("");
   const [copiedId, setCopiedId] = useState(null);
@@ -227,21 +231,77 @@ export default function ChampionshipPayouts() {
   };
 
   const handleStartReferralChampionship = async () => {
-    if (!window.confirm("🚀 Start a NEW 20-Day Referral Championship (Top 20 Winners)?\n• Referrals start counting from NOW onwards only\n• Referral counts only when friend completes at least 3 tasks in mini app\n• Top 20 prize structure (1.50 GRAM 1st place)")) return;
+    if (!window.confirm("🚀 Start a NEW 10-Day 100,000 DOGS Referral Championship (Top 20 Winners)?\n• Referrals start counting from NOW onwards only\n• Referral counts as valid when friend completes at least 3 tasks in mini app\n• Top 20 prize structure (50,000 DOGS 1st, 20,000 2nd, 10,000 3rd, 20,000 shared #4–#20)")) return;
     setCreating(true);
     try {
-      const { data } = await api.post("/campaign/create-tournament", {
-        title: `🚀 20-Day Referral Championship #${Date.now().toString().slice(-4)}`,
-        duration_days: 20,
+      await api.post("/campaign/create-tournament", {
+        title: `🔥 10-Day 100K DOGS Referral Championship #${Date.now().toString().slice(-4)}`,
+        duration_days: 10,
         tournament_type: "referral",
         winners_count: 20
       });
-      toast.success("🎉 New 20-Day Referral Championship is now LIVE!");
+      toast.success("🎉 New 10-Day 100K DOGS Referral Championship is now LIVE!");
       fetchData();
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to create tournament");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleBroadcastLeaderboard = async () => {
+    if (!window.confirm("📣 Broadcast the 10-Day 100,000 DOGS Referral Championship promo to all users now?")) return;
+    setBroadcasting(true);
+    try {
+      const { data } = await api.post("/campaign/broadcast-leaderboard");
+      if (data.success) {
+        toast.success(`📣 Broadcast sent! (${data.sent || 0} delivered)`);
+      } else {
+        toast.error(data.error || "Broadcast failed");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Broadcast failed");
+    } finally {
+      setBroadcasting(false);
+    }
+  };
+
+  const handleToggleAutoPayout = async () => {
+    if (!tournament?.id) return;
+    setTogglingAutoPayout(true);
+    try {
+      const nextVal = !tournament.auto_payout;
+      const { data } = await api.post("/campaign/toggle-auto-payout", {
+        tournament_id: tournament.id,
+        auto_payout: nextVal
+      });
+      setTournament(prev => prev ? { ...prev, auto_payout: data.auto_payout } : prev);
+      toast.success(data.auto_payout
+        ? "⚡ Auto-Pay ON: Top 20 winners will be paid automatically when the 10-day period ends."
+        : "🛡️ Auto-Pay OFF: You will review & click Distribute after the 10-day period ends.");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update Auto-Pay setting");
+    } finally {
+      setTogglingAutoPayout(false);
+    }
+  };
+
+  const openInvitesModal = async (winner) => {
+    if (!tournament?.id) return;
+    setInvitesModal({ winner, referrals: [], total_invites: winner.total_invites ?? winner.score, valid_invites: winner.score });
+    setInvitesLoading(true);
+    try {
+      const { data } = await api.get(`/campaign/winner-referrals/${tournament.id}/${winner.telegram_id}`);
+      setInvitesModal({
+        winner,
+        referrals: data.referrals || [],
+        total_invites: data.total_invites ?? 0,
+        valid_invites: data.valid_invites ?? 0
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to load invited users");
+    } finally {
+      setInvitesLoading(false);
     }
   };
 
@@ -330,7 +390,9 @@ export default function ChampionshipPayouts() {
 
   const isReferral = (tournament?.tournament_type === "referral" || tournament?.title?.toLowerCase()?.includes("referral")) && !tournament?.title?.toLowerCase()?.includes("ad") && (tournament?.tournament_type !== "ad");
   const maxWinners = tournament?.winners_count || (isReferral ? 20 : 30);
+  const hasEnded = Boolean(tournament?.has_ended || (tournament?.end_at && Date.now() >= new Date(tournament.end_at).getTime()) || tournament?.status === "ended_pending_admin_payout" || tournament?.status === "paid");
 
+  const totalDogs = winners.reduce((s, w) => s + (w.prize_dogs ?? getPrize(w.rank).dogs ?? 0), 0);
   const totalGram = winners.reduce((s, w) => s + getPrize(w.rank).gram, 0);
   const totalTasky = winners.reduce((s, w) => s + getPrize(w.rank).tasky, 0);
   const missingWalletCount = winners.filter(w => !w.gram_wallet_address && getPrize(w.rank).gram > 0).length;
@@ -375,7 +437,24 @@ export default function ChampionshipPayouts() {
           <button onClick={handleStartReferralChampionship} disabled={creating}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-black transition-all shadow-md">
             {creating ? <Loader2 size={13} className="animate-spin" /> : <PlusCircle size={13} />}
-            Start New 20-Day Season
+            Start New 10-Day Season
+          </button>
+
+          <button onClick={handleBroadcastLeaderboard} disabled={broadcasting}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 disabled:opacity-50 text-white text-xs font-black transition-all shadow-md">
+            {broadcasting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+            {broadcasting ? "Broadcasting…" : "Broadcast Leaderboard"}
+          </button>
+
+          <button onClick={handleToggleAutoPayout} disabled={togglingAutoPayout || !tournament?.id}
+            title="Automatically credit Top 20 winners once the 10-day period ends"
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all border ${
+              tournament?.auto_payout
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30"
+                : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700"
+            }`}>
+            {togglingAutoPayout ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+            Auto-Pay on End: {tournament?.auto_payout ? "ON" : "OFF"}
           </button>
 
           <button onClick={handleAnnounce} disabled={announcing || winners.length === 0}
@@ -384,10 +463,11 @@ export default function ChampionshipPayouts() {
             Announce Winners
           </button>
 
-          <button onClick={handleDistribute} disabled={distributing || winners.length === 0}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-yellow-500 via-amber-400 to-orange-500 hover:from-yellow-400 hover:to-orange-400 disabled:opacity-50 text-black text-xs font-black transition-all shadow-xl shadow-yellow-500/30">
+          <button onClick={handleDistribute} disabled={distributing || winners.length === 0 || !hasEnded || tournament?.status === "paid"}
+            title={!hasEnded ? `Payouts unlock after ${tournament?.end_at ? new Date(tournament.end_at).toLocaleString() : "end"}` : "Credit Top 20 winners"}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-yellow-500 via-amber-400 to-orange-500 hover:from-yellow-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-black text-xs font-black transition-all shadow-xl shadow-yellow-500/30">
             {distributing ? <Loader2 size={14} className="animate-spin" /> : <Gift size={14} />}
-            {distributing ? "Distributing…" : "Distribute All Prizes"}
+            {tournament?.status === "paid" ? "Already Paid" : !hasEnded ? "Locked Until End" : distributing ? "Distributing…" : "Pay All Winners"}
           </button>
         </div>
       </div>
@@ -396,9 +476,9 @@ export default function ChampionshipPayouts() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Top Prize Ranks", value: `Top ${maxWinners} Winners`, icon: Trophy, color: "text-yellow-400" },
-          { label: "Total GRAM Pool", value: `${totalGram.toFixed(2)} GRAM`, icon: Zap, color: "text-cyan-400" },
-          { label: "Total TASKY Pool", value: totalTasky.toLocaleString(), icon: Coins, color: "text-purple-400" },
-          { label: "Paid / Missing", value: `${paidGramCount} Paid · ${missingWalletCount} Missing`, icon: Wallet, color: "text-emerald-400" },
+          { label: isReferral ? "Total DOGS Pool" : "Total GRAM Pool", value: isReferral ? `${(totalDogs || 100000).toLocaleString()} DOGS` : `${totalGram.toFixed(2)} GRAM`, icon: Zap, color: "text-cyan-400" },
+          { label: "Payout Lock Status", value: tournament?.status === "paid" ? "Paid ✅" : hasEnded ? "Unlocked (Ended)" : `Ends ${tournament?.end_at ? new Date(tournament.end_at).toLocaleDateString() : "Soon"}`, icon: Coins, color: hasEnded ? "text-emerald-400" : "text-amber-400" },
+          { label: "Paid / Auto-Pay", value: `${paidGramCount} Paid · ${tournament?.auto_payout ? "Auto ON" : "Manual"}`, icon: Wallet, color: "text-purple-400" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex items-center gap-3">
             <Icon className={color} size={22} />
@@ -456,7 +536,7 @@ export default function ChampionshipPayouts() {
                   <tr className="text-[11px] text-slate-500 uppercase border-b border-slate-800">
                     <th className="py-3 px-3 text-left">Rank</th>
                     <th className="py-3 px-3 text-left">User</th>
-                    <th className="py-3 px-3 text-center">{isReferral ? "Valid Refs (3+ Tasks)" : "Ads"}</th>
+                    <th className="py-3 px-3 text-center">{isReferral ? "Valid / Total Invites" : "Ads"}</th>
                     <th className="py-3 px-3 text-right">Prize</th>
                     <th className="py-3 px-3 text-left">Destination Wallet</th>
                     <th className="py-3 px-3 text-center">⚡ 1-Click Pay &amp; Proof</th>
@@ -485,11 +565,34 @@ export default function ChampionshipPayouts() {
                           <div className="text-slate-500 font-mono text-[10px]">{w.telegram_id}</div>
                         </td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className="font-bold text-cyan-300 text-sm">{w.score !== undefined ? w.score : w.ads_watched}</span>
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-bold text-cyan-300 text-sm">
+                              {w.score !== undefined ? w.score : w.ads_watched}
+                              {isReferral && w.total_invites !== undefined && (
+                                <span className="text-[10px] text-slate-400 font-normal"> / {w.total_invites}</span>
+                              )}
+                            </span>
+                            {isReferral && (
+                              <button
+                                onClick={() => openInvitesModal(w)}
+                                className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold inline-flex items-center gap-1 transition-colors"
+                              >
+                                <Users size={10} /> Inspect
+                              </button>
+                            )}
+                          </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <div className="font-black" style={{ color: meta.color }}>{prize.gram} GRAM</div>
-                          <div className="text-[10px] text-purple-300">+{prize.tasky.toLocaleString()} TASKY</div>
+                          {(w.prize_dogs ?? prize.dogs ?? 0) > 0 ? (
+                            <div className="font-black" style={{ color: meta.color }}>
+                              {(w.prize_dogs ?? prize.dogs).toLocaleString()} DOGS
+                            </div>
+                          ) : (
+                            <>
+                              <div className="font-black" style={{ color: meta.color }}>{prize.gram} GRAM</div>
+                              <div className="text-[10px] text-purple-300">+{prize.tasky.toLocaleString()} TASKY</div>
+                            </>
+                          )}
                         </td>
                         <td className="py-2.5 px-3">
                           {hasWallet ? (
@@ -854,6 +957,66 @@ export default function ChampionshipPayouts() {
                 {submittingProof ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
                 {submittingProof ? "Broadcasting…" : "Confirm & Post Proof"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inspect Invited Users Modal */}
+      {invitesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <Users className="text-cyan-400" size={18} />
+                  Invites by {invitesModal.winner.username ? `@${invitesModal.winner.username}` : invitesModal.winner.first_name}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Valid (3+ tasks): <span className="text-emerald-400 font-bold">{invitesModal.valid_invites}</span> · Total Invited: <span className="text-cyan-300 font-bold">{invitesModal.total_invites}</span>
+                </p>
+              </div>
+              <button onClick={() => setInvitesModal(null)} className="text-slate-400 hover:text-white p-1">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 space-y-2 pr-1">
+              {invitesLoading ? (
+                <div className="py-12 flex justify-center">
+                  <Loader2 className="animate-spin text-cyan-400" size={28} />
+                </div>
+              ) : invitesModal.referrals.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  No referrals found in this tournament window.
+                </div>
+              ) : (
+                invitesModal.referrals.map((r) => (
+                  <div key={r.telegram_id} className="flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs">
+                    <div>
+                      <div className="font-bold text-white">
+                        {r.username ? `@${r.username}` : r.first_name || "User"}
+                        {r.is_banned && <span className="ml-2 text-[10px] text-red-400 font-bold">[BANNED]</span>}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono">
+                        ID: {r.telegram_id} · Joined {new Date(r.created_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-[11px] text-slate-300">{r.tasks_completed}/3 tasks</span>
+                      {r.is_valid ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                          Valid
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                          Pending
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

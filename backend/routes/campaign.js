@@ -83,6 +83,7 @@ async function ensureTables() {
         status VARCHAR(50) DEFAULT 'active',
         tournament_type VARCHAR(50) DEFAULT 'referral',
         winners_count INTEGER DEFAULT 20,
+        auto_payout BOOLEAN DEFAULT FALSE,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
@@ -106,6 +107,7 @@ async function ensureTables() {
     await pool.query(`
       ALTER TABLE campaign_tournaments ADD COLUMN IF NOT EXISTS tournament_type VARCHAR(50) DEFAULT 'ad';
       ALTER TABLE campaign_tournaments ADD COLUMN IF NOT EXISTS winners_count INTEGER DEFAULT 30;
+      ALTER TABLE campaign_tournaments ADD COLUMN IF NOT EXISTS auto_payout BOOLEAN DEFAULT FALSE;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS dogs_amount NUMERIC(18,4) DEFAULT 0;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS gram_amount NUMERIC(10,4) DEFAULT 0;
       ALTER TABLE campaign_payouts ADD COLUMN IF NOT EXISTS tasky_amount NUMERIC(15,2) DEFAULT 0;
@@ -487,17 +489,37 @@ router.get('/payout-preview', async (req, res) => {
       }
     }
 
+    let totalInvitesMap = {};
+    if (isReferral && winnersRes.rows.length > 0) {
+      const refIds = winnersRes.rows.map(r => String(r.telegram_id));
+      const invRes = await pool.query(
+        `SELECT referred_by::text AS ref_id, COUNT(*)::int AS total_invites
+         FROM users
+         WHERE referred_by::text = ANY($1)
+           AND created_at >= $2 AND created_at <= $3
+           AND is_banned = FALSE
+         GROUP BY referred_by::text`,
+        [refIds, t.start_at, t.end_at]
+      );
+      for (const r of invRes.rows) {
+        totalInvitesMap[r.ref_id] = r.total_invites;
+      }
+    }
+
     const winners = winnersRes.rows.map((row, idx) => {
       const rank = idx + 1;
       const prize = getPrizeForRank(rank, isReferral ? 'referral' : 'ad', maxWinners);
+      const validScore = parseInt(row.ads_watched || 0, 10);
       return {
         rank,
         telegram_id: row.telegram_id,
         username: row.username || null,
         first_name: row.first_name || 'Champion',
-        ads_watched: parseInt(row.ads_watched || 0, 10),
-        score: parseInt(row.ads_watched || 0, 10),
+        ads_watched: validScore,
+        score: validScore,
+        total_invites: isReferral ? (totalInvitesMap[String(row.telegram_id)] ?? validScore) : validScore,
         gram_wallet_address: row.gram_wallet_address || null,
+        prize_dogs: prize.dogs || 0,
         prize_gram: prize.gram,
         prize_tasky: prize.tasky,
         tx_hash: row.tx_hash || null,
@@ -506,12 +528,16 @@ router.get('/payout-preview', async (req, res) => {
       };
     });
 
+    const hasEnded = Date.now() >= new Date(t.end_at).getTime() || t.status === 'ended_pending_admin_payout' || t.status === 'paid';
+
     res.json({
       success: true,
       tournament: {
         ...t,
         tournament_type: isReferral ? 'referral' : 'ad',
-        winners_count: maxWinners
+        winners_count: maxWinners,
+        auto_payout: Boolean(t.auto_payout),
+        has_ended: hasEnded
       },
       winners,
       prize_structure: isReferral ? REFERRAL_PRIZE_STRUCTURE : AD_PRIZE_STRUCTURE,
@@ -525,19 +551,11 @@ router.get('/payout-preview', async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// POST /api/campaign/distribute-prizes — Admin: bulk credit TASKY + post channel announcement
+// Helper: Execute Tournament Payout (only after tournament has ended)
 // ─────────────────────────────────────────────────────────────────────────────
-router.post('/distribute-prizes', async (req, res) => {
-  const { customMessage = null } = req.body;
+async function executeTournamentPayout(t, customMessage = null) {
   const client = await pool.connect();
   try {
-    const tournamentRes = await pool.query(
-      "SELECT * FROM campaign_tournaments WHERE status IN ('ended_pending_admin_payout', 'active') ORDER BY id DESC LIMIT 1"
-    );
-    if (!tournamentRes.rows[0]) {
-      return res.status(400).json({ error: 'No tournament pending payout. Tournament must be ended first.' });
-    }
-    const t = tournamentRes.rows[0];
     const isReferral = (t.tournament_type === 'referral') || (t.title && t.title.toLowerCase().includes('referral'));
     const maxWinners = parseInt(t.winners_count || (isReferral ? 20 : 30), 10);
 
@@ -579,7 +597,8 @@ router.post('/distribute-prizes', async (req, res) => {
 
     const winners = winnersRes.rows;
     if (winners.length === 0) {
-      return res.status(400).json({ error: 'No eligible winners found for this tournament' });
+      await pool.query("UPDATE campaign_tournaments SET status = 'paid' WHERE id = $1", [t.id]);
+      return { success: true, taskyRewarded: 0, gramPendingCount: 0, channelPost: false, tournamentClosed: true, total: 0, message: 'Tournament ended with 0 eligible winners.' };
     }
 
     await client.query('BEGIN');
@@ -592,7 +611,6 @@ router.post('/distribute-prizes', async (req, res) => {
       const rank = i + 1;
       const prize = getPrizeForRank(rank, isReferral ? 'referral' : 'ad', maxWinners);
 
-      // Credit DOGS (for Referral Championship) and TASKY (if any) immediately to balance
       if (prize.dogs > 0) {
         await client.query(
           `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id::text = $2`,
@@ -624,7 +642,6 @@ router.post('/distribute-prizes', async (req, res) => {
     await client.query("UPDATE campaign_tournaments SET status = 'paid' WHERE id = $1", [t.id]);
     await client.query('COMMIT');
 
-    // Post to Tasky Payouts channel
     let channelPost = false;
     try {
       const bot = require('../bot');
@@ -672,7 +689,7 @@ router.post('/distribute-prizes', async (req, res) => {
         try {
           const { generatePayoutCardPngBuffer } = require('../utils/payoutChannel');
           const pngBuffer = generatePayoutCardPngBuffer({
-            amount: `4.50 GRAM + 76k TASKY`,
+            amount: isReferral ? `100,000 DOGS` : `4.50 GRAM + 76k TASKY`,
             token: 'CHAMPIONSHIP POOL',
             recipient: `Top ${maxWinners} Champions`,
             wallet: 'Referral Season Finale',
@@ -691,21 +708,47 @@ router.post('/distribute-prizes', async (req, res) => {
       console.error('[Campaign] Channel post error:', botErr.message);
     }
 
-    res.json({
+    return {
       success: true,
       taskyRewarded,
       gramPendingCount,
       channelPost,
       tournamentClosed: true,
       total: winners.length,
-      message: `TASKY credited to ${taskyRewarded} users. ${gramPendingCount} GRAM sends pending manual action.`
-    });
+      message: `Prizes credited to ${taskyRewarded} winners!`
+    };
   } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('[Campaign] distribute-prizes error:', err.message);
-    res.status(500).json({ error: err.message });
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
   } finally {
     client.release();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/campaign/distribute-prizes — Admin: bulk credit prizes (ONLY after end)
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/distribute-prizes', async (req, res) => {
+  const { customMessage = null } = req.body;
+  try {
+    const tournamentRes = await pool.query(
+      "SELECT * FROM campaign_tournaments WHERE status IN ('ended_pending_admin_payout', 'active') ORDER BY id DESC LIMIT 1"
+    );
+    if (!tournamentRes.rows[0]) {
+      return res.status(400).json({ error: 'No tournament pending payout. Tournament must be ended first.' });
+    }
+    const t = tournamentRes.rows[0];
+    const hasEnded = Date.now() >= new Date(t.end_at).getTime();
+    if (!hasEnded && t.status !== 'ended_pending_admin_payout') {
+      return res.status(400).json({
+        error: `Payouts are locked until the 10-day leaderboard ends (${new Date(t.end_at).toUTCString()}).`
+      });
+    }
+    const result = await executeTournamentPayout(t, customMessage);
+    res.json(result);
+  } catch (err) {
+    console.error('[Campaign] distribute-prizes error:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -834,5 +877,124 @@ router.post('/create-tournament', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/campaign/winner-referrals/:tournament_id/:telegram_id — Admin: Inspect all users invited by a participant
+// ─────────────────────────────────────────────────────────────────────────────
+router.get('/winner-referrals/:tournament_id/:telegram_id', async (req, res) => {
+  const { tournament_id, telegram_id } = req.params;
+  try {
+    const tRes = await pool.query('SELECT * FROM campaign_tournaments WHERE id = $1', [parseInt(tournament_id, 10)]);
+    if (!tRes.rows[0]) return res.status(404).json({ error: 'Tournament not found' });
+    const t = tRes.rows[0];
+
+    const refsRes = await pool.query(`
+      SELECT
+        u.telegram_id,
+        u.username,
+        u.first_name,
+        u.created_at,
+        u.is_banned,
+        COUNT(ut.id) FILTER (WHERE ut.status IN ('approved', 'done', 'completed'))::int AS tasks_completed
+      FROM users u
+      LEFT JOIN user_tasks ut ON ut.telegram_id::text = u.telegram_id::text
+      WHERE u.referred_by::text = $1
+        AND u.created_at >= $2
+        AND u.created_at <= $3
+      GROUP BY u.telegram_id, u.username, u.first_name, u.created_at, u.is_banned
+      ORDER BY tasks_completed DESC, u.created_at DESC
+      LIMIT 250
+    `, [String(telegram_id), t.start_at, t.end_at]);
+
+    const referrals = refsRes.rows.map(r => ({
+      ...r,
+      is_valid: !r.is_banned && r.tasks_completed >= 3
+    }));
+
+    res.json({
+      success: true,
+      tournament_id: t.id,
+      referrer_id: String(telegram_id),
+      total_invites: referrals.length,
+      valid_invites: referrals.filter(r => r.is_valid).length,
+      referrals
+    });
+  } catch (err) {
+    console.error('[Campaign] winner-referrals error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/campaign/toggle-auto-payout — Admin: Enable/disable automatic payout on tournament end
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/toggle-auto-payout', async (req, res) => {
+  const { tournament_id, auto_payout } = req.body;
+  try {
+    const upd = await pool.query(
+      'UPDATE campaign_tournaments SET auto_payout = $1 WHERE id = $2 RETURNING id, auto_payout',
+      [Boolean(auto_payout), parseInt(tournament_id, 10)]
+    );
+    if (!upd.rows[0]) return res.status(404).json({ error: 'Tournament not found' });
+    res.json({ success: true, tournament_id: upd.rows[0].id, auto_payout: Boolean(upd.rows[0].auto_payout) });
+  } catch (err) {
+    console.error('[Campaign] toggle-auto-payout error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/campaign/broadcast-leaderboard — Admin: Broadcast Leaderboard promo (Template #14)
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/broadcast-leaderboard', async (req, res) => {
+  try {
+    const { executeHourlyBroadcast } = require('../services/autoGramBroadcastService');
+    const result = await executeHourlyBroadcast(13, false, 'all');
+    res.json(result);
+  } catch (err) {
+    console.error('[Campaign] broadcast-leaderboard error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Background Check: End expired tournaments & auto-pay ONLY if auto_payout = TRUE
+// ─────────────────────────────────────────────────────────────────────────────
+let isCheckingAutoPayout = false;
+async function checkEndedTournamentsForAutoPayout() {
+  if (isCheckingAutoPayout) return;
+  isCheckingAutoPayout = true;
+  try {
+    const expiredRes = await pool.query(`
+      UPDATE campaign_tournaments
+      SET status = 'ended_pending_admin_payout'
+      WHERE status = 'active' AND end_at <= NOW()
+      RETURNING *
+    `);
+    for (const t of expiredRes.rows) {
+      if (t.auto_payout) {
+        console.log(`[Campaign] Tournament #${t.id} ended — running auto_payout...`);
+        await executeTournamentPayout(t, 'Automatic End-of-Tournament Payout');
+      } else {
+        console.log(`[Campaign] Tournament #${t.id} ended — awaiting manual admin payout.`);
+      }
+    }
+    const pendingAutoRes = await pool.query(`
+      SELECT * FROM campaign_tournaments
+      WHERE status = 'ended_pending_admin_payout' AND auto_payout = TRUE AND end_at <= NOW()
+    `);
+    for (const t of pendingAutoRes.rows) {
+      console.log(`[Campaign] Running pending auto_payout for ended Tournament #${t.id}...`);
+      await executeTournamentPayout(t, 'Automatic End-of-Tournament Payout');
+    }
+  } catch (err) {
+    console.error('[Campaign] Auto-payout check error:', err.message);
+  } finally {
+    isCheckingAutoPayout = false;
+  }
+}
+
+setTimeout(() => checkEndedTournamentsForAutoPayout(), 15000);
+setInterval(() => checkEndedTournamentsForAutoPayout(), 60000);
 
 module.exports = router;

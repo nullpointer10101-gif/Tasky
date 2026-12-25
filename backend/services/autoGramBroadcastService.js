@@ -179,6 +179,20 @@ const TEMPLATES = [
       `👇 Tap below to deposit 0.1 GRAM & launch your first round:`,
     button: '🚀 Play Crash Now',
     url: `${MINIAPP_URL}?startapp=crash`
+  },
+  {
+    label: '14. 🏆 10-Day 100,000 DOGS Referral Championship',
+    text:
+      `🏆 <b>10-DAY 100,000 DOGS REFERRAL CHAMPIONSHIP!</b> 🔥\n\n` +
+      `Invite valid friends (3+ tasks completed) and climb the Top 20 Leaderboard!\n\n` +
+      `🥇 <b>1st Place:</b> 50,000 DOGS\n` +
+      `🥈 <b>2nd Place:</b> 20,000 DOGS\n` +
+      `🥉 <b>3rd Place:</b> 10,000 DOGS\n` +
+      `🏅 <b>#4 – #20:</b> 20,000 DOGS Shared Pool\n\n` +
+      `⏱️ <b>10 Days Only!</b> Prizes are distributed automatically once the championship ends.\n\n` +
+      `👇 Tap below to view the live rankings & your invite count:`,
+    button: '🏆 View Leaderboard',
+    url: `${MINIAPP_URL}?startapp=leaderboard`
   }
 ];
 

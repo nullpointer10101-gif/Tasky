@@ -65,7 +65,14 @@ export default function App() {
   const [networkError, setNetworkError] = useState(false)
   const [isReactorModalOpen, setIsReactorModalOpen] = useState(false)
   const [isDogsCampaignOpen, setIsDogsCampaignOpen] = useState(false)
-  const [isTournamentOpen, setIsTournamentOpen] = useState(false)
+  const [isTournamentOpen, setIsTournamentOpen] = useState(() => {
+    try {
+      const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';
+      return String(sp).trim().toLowerCase() === 'leaderboard';
+    } catch {
+      return false;
+    }
+  })
   const [autoOpenCrash, setAutoOpenCrash] = useState(() => {
     try {
       const sp = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('startapp') || '';

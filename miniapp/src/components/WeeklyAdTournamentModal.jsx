@@ -43,7 +43,13 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
       const res = await getCampaignTournament(user?.telegram_id);
       if (res?.data && !res.error) {
         setData(res.data);
-        setTimeLeftMs(res.data.time_left_ms || 0);
+        const tInfo = res.data.tournament || {};
+        const computedLeft = Number(
+          tInfo.time_left_ms ??
+          res.data.time_left_ms ??
+          (tInfo.end_at ? Math.max(0, new Date(tInfo.end_at).getTime() - Date.now()) : 0)
+        );
+        setTimeLeftMs(Number.isFinite(computedLeft) ? Math.max(0, computedLeft) : 0);
       }
     } catch (_) {
     } finally {
@@ -101,10 +107,18 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
   const secs = totalSec % 60;
 
   const lb = data?.leaderboard || [];
-  const me = data?.my_stats || { rank: null, score: 0, prize_dogs: 0 };
+  const me = data?.user_stats || data?.my_stats || { rank: null, score: 0, estimated_dogs: 0 };
   const myScore = Number(me.score ?? me.ads_watched ?? 0);
+  const myPrizeTier = me.rank
+    ? (data?.prize_structure || []).find((p) => me.rank >= p.rankMin && me.rank <= p.rankMax)
+    : null;
+  const myEstDogs = Number(me.estimated_dogs ?? me.prize_dogs ?? myPrizeTier?.dogs ?? 0);
   const maxWinners = data?.tournament?.winners_count || 20;
-  const isEnded = data?.tournament?.status !== 'active' || timeLeftMs <= 0;
+  const hasLoaded = Boolean(data?.tournament);
+  const isEnded = hasLoaded && (data.tournament.status !== 'active' || timeLeftMs <= 0);
+  const endDateLabel = data?.tournament?.end_at
+    ? new Date(data.tournament.end_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    : '';
 
   const first = lb[0] || null;
   const second = lb[1] || null;
@@ -173,19 +187,29 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {/* Live Countdown Strip */}
-              <div className="rounded-2xl bg-surface-soft border border-border px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-ink-soft flex items-center gap-1.5">
-                  <Clock size={13} className="text-warning" />
-                  {isEnded ? 'Campaign Ended' : 'Time Remaining'}
-                </span>
+              <div className="rounded-2xl bg-gradient-to-r from-surface-soft via-surface-soft to-warning/5 border border-border px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex flex-col">
+                  <span className="text-[11px] font-bold text-ink flex items-center gap-1.5">
+                    {!isEnded && hasLoaded && (
+                      <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
+                    )}
+                    <Clock size={13} className="text-warning" />
+                    {!hasLoaded ? 'Syncing Timer…' : isEnded ? 'Campaign Ended' : 'Time Remaining'}
+                  </span>
+                  {endDateLabel && !isEnded && (
+                    <span className="text-[9.5px] font-mono text-ink-soft pl-5">
+                      Ends {endDateLabel} · Auto-locks for payout
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-1 font-mono text-xs font-black text-ink tabular-nums">
-                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{pad(days)}d</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{hasLoaded ? `${pad(days)}d` : '--d'}</span>
                   <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{pad(hrs)}h</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{hasLoaded ? `${pad(hrs)}h` : '--h'}</span>
                   <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{pad(mins)}m</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-border">{hasLoaded ? `${pad(mins)}m` : '--m'}</span>
                   <span>:</span>
-                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-warning/40 text-warning">{pad(secs)}s</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-surface border border-warning/40 text-warning">{hasLoaded ? `${pad(secs)}s` : '--s'}</span>
                 </div>
               </div>
 
@@ -260,21 +284,29 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
 
               {/* Your Live Position + CTA */}
               <div className="rounded-2xl bg-gradient-to-r from-brand-soft via-surface-soft to-warning-soft border border-brand/30 p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="grid grid-cols-3 gap-2 items-center">
                   <div>
                     <span className="font-mono text-[9.5px] font-bold uppercase text-ink-soft block">
-                      Your Current Rank
+                      Your Rank
                     </span>
-                    <span className="font-display text-2xl font-black text-ink">
+                    <span className="font-display text-xl font-black text-ink">
                       {me.rank ? `#${me.rank}` : 'Unranked'}
+                    </span>
+                  </div>
+                  <div className="text-center border-x border-border/70 px-2">
+                    <span className="font-mono text-[9.5px] font-bold uppercase text-ink-soft block">
+                      Valid Refs
+                    </span>
+                    <span className="font-mono text-xl font-black text-success tabular-nums">
+                      {myScore}
                     </span>
                   </div>
                   <div className="text-right">
                     <span className="font-mono text-[9.5px] font-bold uppercase text-ink-soft block">
-                      Your Valid Refs
+                      Est. Prize
                     </span>
-                    <span className="font-mono text-2xl font-black text-success tabular-nums">
-                      {myScore}
+                    <span className="font-mono text-sm font-black text-warning tabular-nums">
+                      {myEstDogs > 0 ? `${myEstDogs.toLocaleString()} DOGS` : 'Top 20 Win'}
                     </span>
                   </div>
                 </div>
