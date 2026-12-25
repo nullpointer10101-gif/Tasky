@@ -60,13 +60,76 @@ async function fetchTonviewerOgImage(explorerLink) {
   return null;
 }
 
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function getCurrencyTheme(token) {
+  const t = String(token || 'GRAM').toUpperCase();
+  if (t.includes('DOGS')) {
+    return {
+      label: 'DOGS PAYOUT',
+      badge: 'DOGS',
+      subtitle: 'DOGS Jetton Transfer on TON',
+      c1: '#fde047',
+      c2: '#f59e0b',
+      accent: '#fbbf24',
+      glow1: '#f59e0b',
+      glow2: '#ea580c',
+    };
+  }
+  if (t.includes('TASKY')) {
+    return {
+      label: 'TASKY PAYOUT',
+      badge: 'TASKY',
+      subtitle: 'Tasky Ecosystem Reward',
+      c1: '#c084fc',
+      c2: '#6366f1',
+      accent: '#a78bfa',
+      glow1: '#a855f7',
+      glow2: '#6366f1',
+    };
+  }
+  if (t.includes('USDT') || t.includes('TON')) {
+    return {
+      label: `${t} PAYOUT`,
+      badge: t,
+      subtitle: `${t} Transfer on TON Network`,
+      c1: '#6ee7b7',
+      c2: '#10b981',
+      accent: '#34d399',
+      glow1: '#10b981',
+      glow2: '#059669',
+    };
+  }
+  return {
+    label: `${t} PAYOUT`,
+    badge: t,
+    subtitle: 'GRAM Jetton Transfer on TON',
+    c1: '#00f2fe',
+    c2: '#4facfe',
+    accent: '#38bdf8',
+    glow1: '#00f2fe',
+    glow2: '#6366f1',
+  };
+}
+
 /**
- * Dynamically generates a high-DPI crisp PNG payout card image displaying the amount, recipient, and status
+ * Dynamically generates a high-DPI crisp PNG payout card image styled by currency
  */
 function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr }) {
-  const amountText = `+${amount} ${token}`;
-  const truncatedWallet = wallet ? (wallet.length > 20 ? `${wallet.slice(0, 10)}...${wallet.slice(-8)}` : wallet) : 'N/A';
-  const cleanRecipient = (recipient || 'Active Member').replace(/[<>&]/g, '');
+  const tokenUpper = String(token || 'GRAM').toUpperCase();
+  const theme = getCurrencyTheme(tokenUpper);
+  const amountText = escapeXml(`+${amount} ${tokenUpper}`);
+  const truncatedWallet = escapeXml(wallet ? (wallet.length > 20 ? `${wallet.slice(0, 10)}...${wallet.slice(-8)}` : wallet) : 'N/A');
+  const cleanRecipient = escapeXml(recipient || 'Active Member');
+  const cleanType = escapeXml(type || `${tokenUpper} Payout`);
+  const cleanDate = escapeXml(dateStr || '');
 
   const svg = `
   <svg width="800" height="420" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg">
@@ -78,8 +141,8 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
       </linearGradient>
 
       <linearGradient id="amountGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#00f2fe"/>
-        <stop offset="100%" stop-color="#4facfe"/>
+        <stop offset="0%" stop-color="${theme.c1}"/>
+        <stop offset="100%" stop-color="${theme.c2}"/>
       </linearGradient>
 
       <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -88,9 +151,9 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
       </linearGradient>
 
       <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.6"/>
-        <stop offset="50%" stop-color="#1e293b" stop-opacity="0.2"/>
-        <stop offset="100%" stop-color="#818cf8" stop-opacity="0.4"/>
+        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.65"/>
+        <stop offset="50%" stop-color="#1e293b" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="${theme.c2}" stop-opacity="0.5"/>
       </linearGradient>
 
       <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -104,15 +167,14 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
     <rect x="2" y="2" width="796" height="416" rx="18" fill="none" stroke="url(#borderGrad)" stroke-width="2"/>
 
     <!-- Decorative Glow Accents -->
-    <circle cx="120" cy="80" r="140" fill="#00f2fe" opacity="0.08" filter="url(#glow)"/>
-    <circle cx="680" cy="340" r="160" fill="#6366f1" opacity="0.08" filter="url(#glow)"/>
+    <circle cx="120" cy="80" r="140" fill="${theme.glow1}" opacity="0.10" filter="url(#glow)"/>
+    <circle cx="680" cy="340" r="160" fill="${theme.glow2}" opacity="0.10" filter="url(#glow)"/>
 
     <!-- Header Section -->
     <g transform="translate(30, 40)">
-      <!-- Tasky Brand Pill -->
-      <rect width="210" height="36" rx="18" fill="url(#badgeGrad)" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>
-      <text x="16" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700" fill="#38bdf8">⚡ TASKY PAYOUT</text>
-      <text x="175" y="23" font-size="14">💎</text>
+      <!-- Currency Brand Pill -->
+      <rect width="230" height="36" rx="18" fill="url(#badgeGrad)" stroke="${theme.accent}" stroke-opacity="0.5" stroke-width="1"/>
+      <text x="18" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="${theme.accent}">TASKY · ${escapeXml(theme.label)}</text>
 
       <!-- Status Pill -->
       <g transform="translate(510, 0)">
@@ -124,16 +186,16 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
 
     <!-- Center Hero Card (Amount Container) -->
     <g transform="translate(30, 95)">
-      <rect width="740" height="150" rx="16" fill="url(#badgeGrad)" stroke="#1e293b" stroke-width="1.5"/>
+      <rect width="740" height="150" rx="16" fill="url(#badgeGrad)" stroke="${theme.accent}" stroke-opacity="0.25" stroke-width="1.5"/>
       
       <!-- Label -->
-      <text x="370" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="#94a3b8" letter-spacing="1.5" text-anchor="middle">TOTAL AMOUNT SENT</text>
+      <text x="370" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="#94a3b8" letter-spacing="1.5" text-anchor="middle">TOTAL ${escapeXml(theme.badge)} SENT</text>
       
       <!-- Big Amount Text -->
-      <text x="370" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="52" font-weight="900" fill="url(#amountGrad)" text-anchor="middle" filter="url(#glow)">${amountText}</text>
+      <text x="370" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="50" font-weight="900" fill="url(#amountGrad)" text-anchor="middle" filter="url(#glow)">${amountText}</text>
       
       <!-- Subtitle Badge -->
-      <text x="370" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#38bdf8" text-anchor="middle">Instant TON Blockchain Transfer</text>
+      <text x="370" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="${theme.accent}" text-anchor="middle">${escapeXml(theme.subtitle)}</text>
     </g>
 
     <!-- Details Grid -->
@@ -143,21 +205,21 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
       <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#64748b">RECIPIENT</text>
       <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#f8fafc">${cleanRecipient}</text>
       
-      <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#94a3b8">Tonkeeper: <tspan fill="#38bdf8" font-family="monospace">${truncatedWallet}</tspan></text>
+      <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#94a3b8">Tonkeeper: <tspan fill="${theme.accent}" font-family="monospace">${truncatedWallet}</tspan></text>
 
       <!-- Box Right: Type & Time -->
       <g transform="translate(380, 0)">
         <rect width="360" height="100" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
         <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#64748b">REWARD DETAILS</text>
-        <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">${type}</text>
-        <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="500" fill="#64748b">Date: ${dateStr}</text>
+        <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">${cleanType}</text>
+        <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="500" fill="#64748b">Date: ${cleanDate}</text>
       </g>
     </g>
 
     <!-- Footer Branding -->
     <g transform="translate(30, 388)">
       <text x="0" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#475569">Tasky Bot Community • Earn Daily Crypto Rewards</text>
-      <text x="740" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#38bdf8" text-anchor="end">@TaskyAppbot</text>
+      <text x="740" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="${theme.accent}" text-anchor="end">@TaskyAppbot</text>
     </g>
   </svg>
   `;
@@ -390,15 +452,14 @@ async function broadcastPayoutProof(bot, {
       ? `<b>#${withdrawalAttempt}</b> · Last: <b>${formatRelativeAgo(lastWithdrawTs)}</b>`
       : `<b>#1</b> (First ${tokenUpper} Payout)`;
 
-    // 3. Format Transaction Explorer Link & Fetch OG Image Card
+    // 3. Format Transaction Explorer Link
     const explorerLink = getExplorerLink(tx_hash);
-    const ogImageUrl = await fetchTonviewerOgImage(explorerLink);
-    console.log('[PayoutChannel] Explorer link:', explorerLink, '| OG Image URL:', ogImageUrl ? 'Found' : 'Not Found');
 
-    // 4. Construct Premium, Compact Message HTML
+    // 4. Construct Currency-Matched Message HTML
+    const tokenEmoji = isDogsToken ? '🦴' : isGramToken ? '💎' : tokenUpper === 'TASKY' ? '⚡' : '💵';
     const headerTitle = isVip
-      ? `✨ <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`
-      : `💎 <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`;
+      ? `✨ ${tokenEmoji} <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`
+      : `${tokenEmoji} <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`;
 
     const messageHtml =
 `${headerTitle}
@@ -425,22 +486,7 @@ ${vipIcon} <b>Tier:</b> ${vipStatusText}
     }
 
     // 6. Broadcast logic:
-    // Option A: If Tonviewer OG image card URL is found and NOT generic fallback white logo, send Tonviewer card photo
-    if (ogImageUrl && !ogImageUrl.includes('og-image.png') && !ogImageUrl.includes('assets/images')) {
-      try {
-        const photoResult = await bot.sendPhoto(channelId, ogImageUrl, {
-          caption: messageHtml,
-          parse_mode: 'HTML',
-          reply_markup: { inline_keyboard }
-        });
-        console.log(`[PayoutChannel] Successfully posted Tonviewer transaction photo card to ${channelId} (msg_id: ${photoResult?.message_id})`);
-        return { success: true, message_id: photoResult?.message_id };
-      } catch (photoErr) {
-        console.error(`[PayoutChannel] sendPhoto with ogImageUrl failed:`, photoErr.message);
-      }
-    }
-
-    // Option B: If NFT payout, send official NFT banner photo
+    // Option A: If NFT payout, send official NFT banner photo
     const bannerPath = path.join(__dirname, '../public/uploads/nft_banner_official.jpg');
     if (isNftPayout && fs.existsSync(bannerPath)) {
       try {
@@ -457,11 +503,11 @@ ${vipIcon} <b>Tier:</b> ${vipStatusText}
       }
     }
 
-    // Option C: Generate dynamic crisp PNG payout card displaying exact amount (+0.02 GRAM) & recipient details
+    // Option B: Always generate our crisp currency-branded PNG payout card matching the earned token (DOGS / GRAM / TASKY / USDT)
     try {
       const pngBuffer = generatePayoutCardPngBuffer({
         amount,
-        token,
+        token: tokenUpper,
         recipient: username ? `@${username}` : (first_name || 'Member'),
         wallet,
         type,
@@ -473,11 +519,11 @@ ${vipIcon} <b>Tier:</b> ${vipStatusText}
         parse_mode: 'HTML',
         reply_markup: { inline_keyboard }
       }, {
-        filename: 'payout-proof.png',
+        filename: `payout-${tokenUpper.toLowerCase()}.png`,
         contentType: 'image/png'
       });
 
-      console.log(`[PayoutChannel] Successfully posted custom dynamic amount card to ${channelId} (msg_id: ${cardResult?.message_id})`);
+      console.log(`[PayoutChannel] Successfully posted ${tokenUpper} payout card to ${channelId} (msg_id: ${cardResult?.message_id})`);
       return { success: true, message_id: cardResult?.message_id };
     } catch (cardErr) {
       console.error(`[PayoutChannel] sendPhoto with dynamic PNG card failed:`, cardErr.message);
