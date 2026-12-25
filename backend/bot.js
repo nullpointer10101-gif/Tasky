@@ -108,7 +108,7 @@ const handleStartCommand = async (msg, rawParam) => {
 
                     let referred_by = null;
                     const cleanRef = refCode ? String(refCode).trim() : '';
-                    const isSystemStartParam = cleanRef === 'open' || cleanRef === 'redeem';
+                    const isSystemStartParam = ['open', 'redeem', 'leaderboard', 'crash'].includes(cleanRef.toLowerCase());
                     if (cleanRef && !isSystemStartParam && cleanRef !== chatId.toString()) {
                         const refUser = await client.query('SELECT telegram_id FROM users WHERE UPPER(referral_code) = UPPER($1) OR telegram_id::text = $1', [cleanRef]);
                         if (refUser.rows.length > 0 && refUser.rows[0].telegram_id !== chatId) {
