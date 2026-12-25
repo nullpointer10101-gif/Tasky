@@ -138,6 +138,13 @@ const KNOWN_FRAUD_IDS = [
   '6821689937', '7837167107', '8808895468', '8932907056', '8764158576'
 ];
 
+// Accounts excluded from Leaderboard & Championship payouts (kept unbanned)
+const LEADERBOARD_EXCLUDED_IDS = [
+  ...KNOWN_FRAUD_IDS,
+  '2072995964', '2098022247', '2143066440', '2025886570', '2059350747',
+  '8692173607', '2064504547', '2067040629', '2094064883', '2132902924'
+];
+
 async function purgeFraudUsers() {
   try {
     await pool.query("UPDATE users SET is_banned = TRUE WHERE telegram_id::text = ANY($1)", [KNOWN_FRAUD_IDS]);
@@ -216,13 +223,14 @@ router.get('/tournament', async (req, res) => {
             AND referred.is_banned = FALSE
           GROUP BY referred.telegram_id, referred.referred_by
           HAVING COUNT(ut.id) >= 3
+            AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
         ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
         WHERE referrer.is_banned = FALSE
           AND NOT (referrer.telegram_id::text = ANY($3))
         GROUP BY referrer.telegram_id, referrer.username, referrer.first_name
         ORDER BY score DESC, referrer.telegram_id ASC
         LIMIT $4
-      `, [tournament.start_at, tournament.end_at, KNOWN_FRAUD_IDS, maxWinners]);
+      `, [tournament.start_at, tournament.end_at, LEADERBOARD_EXCLUDED_IDS, maxWinners]);
 
       leaderboard = leaderboardRes.rows.map((row, idx) => {
         const rank = idx + 1;
@@ -281,7 +289,7 @@ router.get('/tournament', async (req, res) => {
       estimated_tasky: 0
     };
 
-    if (telegram_id) {
+    if (telegram_id && !LEADERBOARD_EXCLUDED_IDS.includes(String(telegram_id))) {
       if (isReferral) {
         const userScoreRes = await pool.query(`
           SELECT COUNT(DISTINCT qualified.referred_id) as count
@@ -294,6 +302,7 @@ router.get('/tournament', async (req, res) => {
               AND referred.is_banned = FALSE
             GROUP BY referred.telegram_id
             HAVING COUNT(ut.id) >= 3
+              AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
           ) qualified
         `, [telegram_id, tournament.start_at, tournament.end_at]);
 
@@ -315,12 +324,14 @@ router.get('/tournament', async (req, res) => {
                   AND referred.is_banned = FALSE
                 GROUP BY referred.telegram_id, referred.referred_by
                 HAVING COUNT(ut.id) >= 3
+                  AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
               ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
               WHERE referrer.is_banned = FALSE
+                AND NOT (referrer.telegram_id::text = ANY($4))
               GROUP BY referrer.telegram_id
               HAVING COUNT(DISTINCT qualified.referred_id) > $3
             ) sub
-          `, [tournament.start_at, tournament.end_at, userScore]);
+          `, [tournament.start_at, tournament.end_at, userScore, LEADERBOARD_EXCLUDED_IDS]);
 
           const rank = parseInt(rankRes.rows[0]?.higher_count || 0, 10) + 1;
           user_stats.rank = rank;
@@ -423,6 +434,7 @@ router.get('/payout-preview', async (req, res) => {
               AND referred.is_banned = FALSE
             GROUP BY referred.telegram_id, referred.referred_by
             HAVING COUNT(ut.id) >= 3
+              AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
           ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
           LEFT JOIN campaign_payouts cp ON cp.tournament_id = $4 AND cp.telegram_id::text = referrer.telegram_id::text
           WHERE referrer.is_banned = FALSE
@@ -430,7 +442,7 @@ router.get('/payout-preview', async (req, res) => {
           GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address, cp.tx_hash, cp.status, cp.paid_at
           ORDER BY ads_watched DESC, referrer.telegram_id ASC
           LIMIT $5
-        `, [t.start_at, t.end_at, KNOWN_FRAUD_IDS, t.id, maxWinners]);
+        `, [t.start_at, t.end_at, LEADERBOARD_EXCLUDED_IDS, t.id, maxWinners]);
       } catch (err) {
         winnersRes = await pool.query(`
           SELECT 
@@ -446,13 +458,14 @@ router.get('/payout-preview', async (req, res) => {
               AND referred.is_banned = FALSE
             GROUP BY referred.telegram_id, referred.referred_by
             HAVING COUNT(ut.id) >= 3
+              AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
           ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
           WHERE referrer.is_banned = FALSE
             AND NOT (referrer.telegram_id::text = ANY($3))
           GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address
           ORDER BY ads_watched DESC, referrer.telegram_id ASC
           LIMIT $4
-        `, [t.start_at, t.end_at, KNOWN_FRAUD_IDS, maxWinners]);
+        `, [t.start_at, t.end_at, LEADERBOARD_EXCLUDED_IDS, maxWinners]);
       }
     } else {
       try {
@@ -574,12 +587,13 @@ async function executeTournamentPayout(t, customMessage = null) {
             AND referred.is_banned = FALSE
           GROUP BY referred.telegram_id, referred.referred_by
           HAVING COUNT(ut.id) >= 3
+            AND EXTRACT(EPOCH FROM (MAX(ut.completed_at) - MIN(ut.completed_at))) >= 90
         ) qualified ON qualified.referred_by::text = referrer.telegram_id::text
         WHERE referrer.is_banned = FALSE AND NOT (referrer.telegram_id::text = ANY($3))
         GROUP BY referrer.telegram_id, referrer.username, referrer.first_name, referrer.gram_wallet_address
         ORDER BY score DESC, referrer.telegram_id ASC
         LIMIT $4
-      `, [t.start_at, t.end_at, KNOWN_FRAUD_IDS, maxWinners]);
+      `, [t.start_at, t.end_at, LEADERBOARD_EXCLUDED_IDS, maxWinners]);
     } else {
       winnersRes = await client.query(`
         SELECT 
@@ -895,7 +909,8 @@ router.get('/winner-referrals/:tournament_id/:telegram_id', async (req, res) => 
         u.first_name,
         u.created_at,
         u.is_banned,
-        COUNT(ut.id) FILTER (WHERE ut.status IN ('approved', 'done', 'completed'))::int AS tasks_completed
+        COUNT(ut.id) FILTER (WHERE ut.status IN ('approved', 'done', 'completed'))::int AS tasks_completed,
+        COALESCE(EXTRACT(EPOCH FROM (MAX(ut.completed_at) FILTER (WHERE ut.status IN ('approved', 'done', 'completed')) - MIN(ut.completed_at) FILTER (WHERE ut.status IN ('approved', 'done', 'completed')))), 0)::int AS task_span_sec
       FROM users u
       LEFT JOIN user_tasks ut ON ut.telegram_id::text = u.telegram_id::text
       WHERE u.referred_by::text = $1
@@ -908,7 +923,7 @@ router.get('/winner-referrals/:tournament_id/:telegram_id', async (req, res) => 
 
     const referrals = refsRes.rows.map(r => ({
       ...r,
-      is_valid: !r.is_banned && r.tasks_completed >= 3
+      is_valid: !r.is_banned && r.tasks_completed >= 3 && r.task_span_sec >= 90
     }));
 
     res.json({
