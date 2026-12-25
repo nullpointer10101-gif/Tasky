@@ -311,6 +311,27 @@ export default function WeeklyAdTournamentModal({ isOpen, onClose, user }) {
                   </div>
                 </div>
 
+                {(() => {
+                  const topScore = Number(first?.score ?? first?.ads_watched ?? 0);
+                  const isCurrentFirst =
+                    me.rank === 1 || (first && String(first.telegram_id) === String(user?.telegram_id));
+                  const refsNeededToTop = Math.max(1, topScore - myScore + 1);
+
+                  let targetMsg = 'Hurry up! You only need to activate one valid friend to achieve the number one spot.';
+                  if (first && topScore > 0) {
+                    targetMsg = isCurrentFirst
+                      ? '👑 You are currently #1! Keep inviting valid friends to defend your 50,000 DOGS lead.'
+                      : `🔥 You need ${refsNeededToTop} more valid friend${refsNeededToTop === 1 ? '' : 's'} to overtake #1 (${topScore} refs) and claim 50,000 DOGS!`;
+                  }
+
+                  return (
+                    <div className="text-[11px] font-semibold text-ink flex items-center gap-2 bg-warning/15 rounded-xl px-2.5 py-2 border border-warning/35">
+                      <Crown size={14} className="text-warning shrink-0" />
+                      <span>{targetMsg}</span>
+                    </div>
+                  );
+                })()}
+
                 <div className="text-[11px] text-ink-soft flex items-center gap-1.5 bg-surface/70 rounded-xl px-2.5 py-1.5 border border-border">
                   <Sparkles size={13} className="text-brand-ink shrink-0" />
                   <span>
