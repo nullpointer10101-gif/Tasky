@@ -120,106 +120,147 @@ function getCurrencyTheme(token) {
 }
 
 /**
- * Dynamically generates a high-DPI crisp PNG payout card image styled by currency
+ * Dynamically generates a minimalistic luxury PNG payout banner with a custom vector Tasky puppy emblem
  */
 function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr }) {
   const tokenUpper = String(token || 'GRAM').toUpperCase();
   const theme = getCurrencyTheme(tokenUpper);
   const amountText = escapeXml(`+${amount} ${tokenUpper}`);
-  const truncatedWallet = escapeXml(wallet ? (wallet.length > 20 ? `${wallet.slice(0, 10)}...${wallet.slice(-8)}` : wallet) : 'N/A');
-  const cleanRecipient = escapeXml(recipient || 'Active Member');
-  const cleanType = escapeXml(type || `${tokenUpper} Payout`);
+  const truncatedWallet = escapeXml(wallet ? (wallet.length > 20 ? `${wallet.slice(0, 8)}···${wallet.slice(-6)}` : wallet) : 'N/A');
+  const rawRecipient = (recipient && recipient !== '@unknown' && recipient !== 'unknown') ? recipient : 'Verified Member';
+  const cleanRecipient = escapeXml(rawRecipient.length > 22 ? `${rawRecipient.slice(0, 20)}..` : rawRecipient);
+  const cleanType = escapeXml((type || `${tokenUpper} Payout`).slice(0, 30));
   const cleanDate = escapeXml(dateStr || '');
 
   const svg = `
-  <svg width="800" height="420" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg">
+  <svg width="900" height="470" viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#0a0f1d"/>
-        <stop offset="50%" stop-color="#0f172a"/>
-        <stop offset="100%" stop-color="#070a14"/>
+      <linearGradient id="bgLux" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#05070c"/>
+        <stop offset="55%" stop-color="#0b101b"/>
+        <stop offset="100%" stop-color="#06080f"/>
+      </linearGradient>
+
+      <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.7"/>
+        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="${theme.c2}" stop-opacity="0.55"/>
       </linearGradient>
 
       <linearGradient id="amountGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="${theme.c1}"/>
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="35%" stop-color="${theme.c1}"/>
         <stop offset="100%" stop-color="${theme.c2}"/>
       </linearGradient>
 
-      <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#1e293b"/>
-        <stop offset="100%" stop-color="#0f172a"/>
+      <linearGradient id="cardGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.045"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.015"/>
       </linearGradient>
 
-      <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.65"/>
-        <stop offset="50%" stop-color="#1e293b" stop-opacity="0.25"/>
-        <stop offset="100%" stop-color="${theme.c2}" stop-opacity="0.5"/>
-      </linearGradient>
+      <radialGradient id="spotGlow" cx="78%" cy="42%" r="48%">
+        <stop offset="0%" stop-color="${theme.glow1}" stop-opacity="0.20"/>
+        <stop offset="60%" stop-color="${theme.glow2}" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
+      </radialGradient>
 
-      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="12" result="blur"/>
-        <feComposite in="SourceGraphic" in2="blur" operator="over"/>
-      </filter>
+      <radialGradient id="leftGlow" cx="15%" cy="20%" r="45%">
+        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
+      </radialGradient>
     </defs>
 
-    <!-- Outer Frame & Background -->
-    <rect width="800" height="420" rx="20" fill="url(#bgGrad)"/>
-    <rect x="2" y="2" width="796" height="416" rx="18" fill="none" stroke="url(#borderGrad)" stroke-width="2"/>
+    <!-- Base Obsidian Canvas -->
+    <rect width="900" height="470" rx="24" fill="url(#bgLux)"/>
+    <rect width="900" height="470" rx="24" fill="url(#spotGlow)"/>
+    <rect width="900" height="470" rx="24" fill="url(#leftGlow)"/>
 
-    <!-- Decorative Glow Accents -->
-    <circle cx="120" cy="80" r="140" fill="${theme.glow1}" opacity="0.10" filter="url(#glow)"/>
-    <circle cx="680" cy="340" r="160" fill="${theme.glow2}" opacity="0.10" filter="url(#glow)"/>
+    <!-- Subtle Luxury Grid Lines -->
+    <line x1="0" y1="96" x2="900" y2="96" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    <line x1="0" y1="322" x2="900" y2="322" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
 
-    <!-- Header Section -->
-    <g transform="translate(30, 40)">
-      <!-- Currency Brand Pill -->
-      <rect width="230" height="36" rx="18" fill="url(#badgeGrad)" stroke="${theme.accent}" stroke-opacity="0.5" stroke-width="1"/>
-      <text x="18" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="${theme.accent}">TASKY · ${escapeXml(theme.label)}</text>
+    <!-- Minimalist Outer Metallic Frame -->
+    <rect x="1.5" y="1.5" width="897" height="467" rx="23" fill="none" stroke="url(#goldBorder)" stroke-width="2"/>
 
-      <!-- Status Pill -->
-      <g transform="translate(510, 0)">
-        <rect width="230" height="36" rx="18" fill="#065f46" fill-opacity="0.4" stroke="#10b981" stroke-width="1.5"/>
-        <circle cx="20" cy="18" r="5" fill="#10b981"/>
-        <text x="34" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#34d399">VERIFIED ON BLOCKCHAIN</text>
+    <!-- Subtle Watermark Tasky Puppy Crest (Right Side) -->
+    <g transform="translate(650, 118) scale(1.7)" opacity="0.085">
+      <!-- Floppy Ears -->
+      <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${theme.accent}"/>
+      <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${theme.accent}"/>
+      <!-- Head -->
+      <ellipse cx="60" cy="54" rx="34" ry="30" fill="#ffffff"/>
+      <!-- Spotty Eye Patch -->
+      <ellipse cx="44" cy="48" rx="11" ry="12" fill="${theme.accent}"/>
+      <!-- Eyes & Nose -->
+      <circle cx="44" cy="48" r="4.5" fill="#05070c"/>
+      <circle cx="75" cy="48" r="4.5" fill="#05070c"/>
+      <ellipse cx="60" cy="61" rx="7" ry="5" fill="#05070c"/>
+      <path d="M53 69 Q60 75 67 69" fill="none" stroke="#05070c" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Header Row -->
+    <g transform="translate(40, 28)">
+      <!-- Mini Vector Tasky Puppy Badge -->
+      <rect width="42" height="42" rx="13" fill="url(#cardGlass)" stroke="${theme.accent}" stroke-opacity="0.55" stroke-width="1.2"/>
+      <g transform="translate(6, 6) scale(0.25)">
+        <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${theme.accent}"/>
+        <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${theme.accent}"/>
+        <ellipse cx="60" cy="54" rx="34" ry="30" fill="#f8fafc"/>
+        <ellipse cx="44" cy="48" rx="11" ry="12" fill="${theme.accent}"/>
+        <circle cx="44" cy="48" r="4.5" fill="#05070c"/>
+        <circle cx="75" cy="48" r="4.5" fill="#05070c"/>
+        <ellipse cx="60" cy="61" rx="7" ry="5" fill="#05070c"/>
+      </g>
+
+      <text x="56" y="18" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="800" fill="#f8fafc" letter-spacing="1.2">TASKY</text>
+      <text x="56" y="36" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="${theme.accent}" letter-spacing="2.2">${escapeXml(theme.label)}</text>
+
+      <!-- Verified Status Pill (Properly sized, zero overflow) -->
+      <g transform="translate(626, 4)">
+        <rect width="194" height="34" rx="17" fill="#064e3b" fill-opacity="0.45" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.2"/>
+        <circle cx="20" cy="17" r="4.5" fill="#34d399"/>
+        <text x="34" y="21" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#6ee7b7" letter-spacing="0.8">VERIFIED ON-CHAIN</text>
       </g>
     </g>
 
-    <!-- Center Hero Card (Amount Container) -->
-    <g transform="translate(30, 95)">
-      <rect width="740" height="150" rx="16" fill="url(#badgeGrad)" stroke="${theme.accent}" stroke-opacity="0.25" stroke-width="1.5"/>
-      
-      <!-- Label -->
-      <text x="370" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="#94a3b8" letter-spacing="1.5" text-anchor="middle">TOTAL ${escapeXml(theme.badge)} SENT</text>
-      
-      <!-- Big Amount Text -->
-      <text x="370" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="50" font-weight="900" fill="url(#amountGrad)" text-anchor="middle" filter="url(#glow)">${amountText}</text>
-      
-      <!-- Subtitle Badge -->
-      <text x="370" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="${theme.accent}" text-anchor="middle">${escapeXml(theme.subtitle)}</text>
-    </g>
+    <!-- Center Luxury Hero Section -->
+    <g transform="translate(40, 124)">
+      <text x="0" y="16" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748b" letter-spacing="2.6">CONFIRMED ${escapeXml(theme.badge)} SETTLEMENT</text>
+      <text x="0" y="92" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="68" font-weight="900" fill="url(#amountGrad)" letter-spacing="-1">${amountText}</text>
 
-    <!-- Details Grid -->
-    <g transform="translate(30, 265)">
-      <!-- Box Left: User & Wallet -->
-      <rect width="360" height="100" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
-      <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#64748b">RECIPIENT</text>
-      <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#f8fafc">${cleanRecipient}</text>
-      
-      <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#94a3b8">Tonkeeper: <tspan fill="${theme.accent}" font-family="monospace">${truncatedWallet}</tspan></text>
-
-      <!-- Box Right: Type & Time -->
-      <g transform="translate(380, 0)">
-        <rect width="360" height="100" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
-        <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="500" fill="#64748b">REWARD DETAILS</text>
-        <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">${cleanType}</text>
-        <text x="20" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="500" fill="#64748b">Date: ${cleanDate}</text>
+      <!-- Currency Pill -->
+      <g transform="translate(0, 118)">
+        <rect width="255" height="30" rx="15" fill="url(#cardGlass)" stroke="${theme.accent}" stroke-opacity="0.35" stroke-width="1"/>
+        <circle cx="16" cy="15" r="4" fill="${theme.accent}"/>
+        <text x="28" y="19" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#cbd5e1" letter-spacing="0.5">${escapeXml(theme.subtitle)}</text>
       </g>
     </g>
 
-    <!-- Footer Branding -->
-    <g transform="translate(30, 388)">
-      <text x="0" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#475569">Tasky Bot Community • Earn Daily Crypto Rewards</text>
-      <text x="740" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="${theme.accent}" text-anchor="end">@TaskyAppbot</text>
+    <!-- Bottom Luxury Metadata Strip -->
+    <g transform="translate(40, 344)">
+      <rect width="820" height="78" rx="16" fill="url(#cardGlass)" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+
+      <!-- Col 1: Recipient -->
+      <text x="24" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">RECIPIENT</text>
+      <text x="24" y="54" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="800" fill="#f8fafc">${cleanRecipient}</text>
+
+      <line x1="230" y1="16" x2="230" y2="62" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+
+      <!-- Col 2: Wallet -->
+      <text x="252" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">TON WALLET</text>
+      <text x="252" y="54" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="${theme.accent}">${truncatedWallet}</text>
+
+      <line x1="495" y1="16" x2="495" y2="62" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+
+      <!-- Col 3: Campaign & Time -->
+      <text x="518" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">${cleanType.toUpperCase()}</text>
+      <text x="518" y="54" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#cbd5e1">${cleanDate}</text>
+    </g>
+
+    <!-- Footer -->
+    <g transform="translate(40, 448)">
+      <text x="0" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" letter-spacing="0.8">TASKY AUTOMATED TON PAYOUTS</text>
+      <text x="820" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="${theme.accent}" text-anchor="end" letter-spacing="0.6">@TaskyAppbot</text>
     </g>
   </svg>
   `;
