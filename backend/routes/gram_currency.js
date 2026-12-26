@@ -4,7 +4,7 @@ const { pool } = require('../db');
 const bot = require('../bot');
 const { checkFraud } = require('../utils/fraud');
 
-const MIN_WITHDRAWAL = 0.01;
+const MIN_WITHDRAWAL = 0.5;
 
 // Helper to determine dynamic daily withdrawal limit based on NFT miner card ownership
 // - Mega Miner (7.0 GRAM Yield / 5.0 GRAM Price): 0.07 GRAM / day (Updated from 0.30)
@@ -20,20 +20,18 @@ async function getUserMaxWithdrawalLimit(telegramId, dbClient = pool) {
             WHERE unc.telegram_id::text = $1::text
         `, [telegramId]);
 
-        if (res.rows.length === 0) {
-            return 0.02; // Normal user limit
-        }
-
-        let maxLimit = 0.02;
-        for (const row of res.rows) {
-            const price = parseFloat(row.price_gram || 0);
-            const totalYield = parseFloat(row.total_yield_gram || 0);
-            if (price >= 5.0 || totalYield >= 7.0) {
-                maxLimit = Math.max(maxLimit, 0.07); // Mega Miner -> 0.07
-            } else if (price >= 1.0 || totalYield >= 1.5) {
-                maxLimit = Math.max(maxLimit, 0.05); // Turbo Miner -> 0.05
-            } else if (price >= 0.5 || totalYield >= 0.7) {
-                maxLimit = Math.max(maxLimit, 0.03); // Mini Miner -> 0.03
+        let maxLimit = MIN_WITHDRAWAL;
+        if (res.rows.length > 0) {
+            for (const row of res.rows) {
+                const price = parseFloat(row.price_gram || 0);
+                const totalYield = parseFloat(row.total_yield_gram || 0);
+                if (price >= 5.0 || totalYield >= 7.0) {
+                    maxLimit = Math.max(maxLimit, 0.07); // Mega Miner -> 0.07
+                } else if (price >= 1.0 || totalYield >= 1.5) {
+                    maxLimit = Math.max(maxLimit, 0.05); // Turbo Miner -> 0.05
+                } else if (price >= 0.5 || totalYield >= 0.7) {
+                    maxLimit = Math.max(maxLimit, 0.03); // Mini Miner -> 0.03
+                }
             }
         }
 
@@ -61,10 +59,10 @@ async function getUserMaxWithdrawalLimit(telegramId, dbClient = pool) {
             maxLimit = Math.max(maxLimit, 10.0);
         }
 
-        return maxLimit;
+        return Math.max(maxLimit, MIN_WITHDRAWAL);
     } catch (err) {
         console.error('Error fetching user NFT max withdrawal limit:', err);
-        return 0.02;
+        return MIN_WITHDRAWAL;
     }
 }
 

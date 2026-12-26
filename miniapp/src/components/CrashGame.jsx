@@ -40,7 +40,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   // Deposit GRAM Modal state
   const [depositOpen, setDepositOpen] = useState(false);
-  const [depositAmount, setDepositAmount] = useState('0.1');
+  const [depositAmount, setDepositAmount] = useState('1');
   const [depositTxHash, setDepositTxHash] = useState('');
   const [verifyingDeposit, setVerifyingDeposit] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
@@ -228,8 +228,8 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
 
   const handlePayDepositTon = async () => {
     const amt = parseFloat(depositAmount);
-    if (!Number.isFinite(amt) || amt < 0.1) {
-      return showToast('Minimum deposit is 0.1 GRAM / TON', 'error');
+    if (!Number.isFinite(amt) || amt < 0.2) {
+      return showToast('Minimum deposit is 0.2 GRAM / TON', 'error');
     }
     const memo = `VERIFY_${telegramId}`;
     const nano = String(Math.round(amt * 1e9));
@@ -652,7 +652,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
               </span>
               <h3 className="text-base font-bold text-ink mt-0.5">💎 Deposit GRAM to Play</h3>
               <p className="text-[11px] text-ink-soft mt-1">
-                Send TON or GRAM Jetton (min 0.1) to the deposit address with your memo, then tap Verify.
+                Send TON or GRAM Jetton (min 0.2) to the deposit address with your memo, then tap Verify.
               </p>
             </div>
 
@@ -661,7 +661,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                 Amount (GRAM / TON)
               </label>
               <div className="grid grid-cols-4 gap-1.5">
-                {['0.1', '0.5', '1.0', '2.5'].map((v) => (
+                {['1', '5', '10', '50'].map((v) => (
                   <button
                     key={v}
                     type="button"
@@ -672,14 +672,15 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                         : 'bg-surface-soft text-ink border-border'
                     }`}
                   >
-                    {v}
+                    {v} GRAM
                   </button>
                 ))}
               </div>
               <input
                 type="number"
-                step="0.05"
-                min="0.1"
+                step="0.1"
+                min="0.2"
+                placeholder="Min 0.2 GRAM"
                 value={depositAmount}
                 onChange={(e) => setDepositAmount(e.target.value)}
                 className="w-full bg-surface-soft border border-border rounded-xl px-3 py-2 text-sm font-mono font-bold text-ink"

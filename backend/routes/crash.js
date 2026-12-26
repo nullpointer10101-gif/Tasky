@@ -12,7 +12,7 @@ const DEFAULT_CRASH_CONFIG = {
   enabled: true,
   min_gram_bet: 0.1,
   max_gram_bet: 5.0,
-  min_deposit_gram: 0.1,
+  min_deposit_gram: 0.2,
   max_gram_profit: 2.5,
   house_edge_pct: 15, // 15% house edge (low-reward BC.Game/Stake curve)
   instant_crash_pct: 12, // 12% instant 1.00x bust rate
@@ -464,7 +464,7 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       limits: {
         min_gram_bet: Number(cfg.min_gram_bet ?? 0.1),
         max_gram_bet: Number(cfg.max_gram_bet ?? 5.0),
-        min_deposit_gram: Number(cfg.min_deposit_gram ?? 0.1),
+        min_deposit_gram: Number(cfg.min_deposit_gram ?? 0.2),
         max_gram_profit: Number(cfg.max_gram_profit ?? 2.5),
       },
       growth_rate: GROWTH_RATE,

@@ -355,8 +355,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
       return;
     }
     const amt = parseFloat(withdrawGramAmount);
-    if (!amt || amt < 0.01) {
-      showToast('Minimum withdrawal is 0.01 GRAM', 'error');
+    if (!amt || amt < 0.5) {
+      showToast('Minimum withdrawal is 0.5 GRAM', 'error');
       return;
     }
     const maxLimit = gramInfo?.max_withdrawal || 0.02;
@@ -798,11 +798,11 @@ export default function Wallet({ user, refreshUser, navigate }) {
                   <div className="flex gap-2">
                     <input
                       type="number"
-                      step="0.01"
-                      min="0.01"
+                      step="0.05"
+                      min="0.5"
                       value={withdrawGramAmount}
                       onChange={(e) => setWithdrawGramAmount(e.target.value)}
-                      placeholder="Min 0.01 GRAM"
+                      placeholder="Min 0.5 GRAM"
                       className="flex-1 bg-surface-soft border border-border rounded-xl px-3.5 py-2.5 text-ink font-mono text-sm font-semibold placeholder:text-ink-faint focus:outline-none focus:border-brand"
                     />
                     <button
@@ -852,7 +852,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     disabled={
                       isWithdrawingGram ||
                       !withdrawGramAmount ||
-                      parseFloat(withdrawGramAmount) < 0.01 ||
+                      parseFloat(withdrawGramAmount) < 0.5 ||
                       gramInfo?.has_reached_daily_limit
                     }
                     className="w-full"
