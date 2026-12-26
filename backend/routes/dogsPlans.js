@@ -538,18 +538,6 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
     await expireStalePlans(pool, tidStr);
-
-    if (spec.max_global_slots) {
-      const slotRes = await pool.query(
-        `SELECT COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = $1`,
-        [spec.plan_key]
-      );
-      if ((slotRes.rows[0]?.cnt || 0) >= spec.max_global_slots) {
-        return res.status(400).json({
-          error: `Sold out! All ${spec.max_global_slots} exclusive slots for ${spec.name} have been claimed.`,
-        });
-      }
-    }
     const refSince = await getFreePlanRefSince(pool);
 
     const [userRes, activeValidReferrals, plansRes, invoiceRes] = await Promise.all([
