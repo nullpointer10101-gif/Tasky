@@ -76,11 +76,12 @@ function getCurrencyTheme(token) {
       label: 'DOGS PAYOUT',
       badge: 'DOGS',
       subtitle: 'DOGS Jetton Transfer on TON',
-      c1: '#fde047',
-      c2: '#f59e0b',
-      accent: '#fbbf24',
-      glow1: '#f59e0b',
-      glow2: '#ea580c',
+      c1: '#F59E0B',
+      c2: '#EA580C',
+      accent: '#D97706',
+      softBg: '#FEF3C7',
+      softBorder: '#FCD34D',
+      pillText: '#92400E',
     };
   }
   if (t.includes('TASKY')) {
@@ -88,11 +89,12 @@ function getCurrencyTheme(token) {
       label: 'TASKY PAYOUT',
       badge: 'TASKY',
       subtitle: 'Tasky Ecosystem Reward',
-      c1: '#c084fc',
-      c2: '#6366f1',
-      accent: '#a78bfa',
-      glow1: '#a855f7',
-      glow2: '#6366f1',
+      c1: '#8B5CF6',
+      c2: '#EC4899',
+      accent: '#7C3AED',
+      softBg: '#F3E8FF',
+      softBorder: '#D8B4FE',
+      pillText: '#5B21B6',
     };
   }
   if (t.includes('USDT') || t.includes('TON')) {
@@ -100,167 +102,200 @@ function getCurrencyTheme(token) {
       label: `${t} PAYOUT`,
       badge: t,
       subtitle: `${t} Transfer on TON Network`,
-      c1: '#6ee7b7',
-      c2: '#10b981',
-      accent: '#34d399',
-      glow1: '#10b981',
-      glow2: '#059669',
+      c1: '#10B981',
+      c2: '#0D9488',
+      accent: '#059669',
+      softBg: '#D1FAE5',
+      softBorder: '#6EE7B7',
+      pillText: '#065F46',
     };
   }
   return {
     label: `${t} PAYOUT`,
     badge: t,
     subtitle: 'GRAM Jetton Transfer on TON',
-    c1: '#00f2fe',
-    c2: '#4facfe',
-    accent: '#38bdf8',
-    glow1: '#00f2fe',
-    glow2: '#6366f1',
+    c1: '#0EA5E9',
+    c2: '#6366F1',
+    accent: '#0284C7',
+    softBg: '#E0F2FE',
+    softBorder: '#7DD3FC',
+    pillText: '#075985',
   };
 }
 
 /**
- * Dynamically generates a minimalistic luxury PNG payout banner with a custom vector Tasky puppy emblem
+ * Generates a bright, colorful White-Theme PNG payout banner tailored to user tier (VIP Plan / Depositor / Standard) & currency
  */
-function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr }) {
+function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr, userTier = 'standard', planName = '' }) {
   const tokenUpper = String(token || 'GRAM').toUpperCase();
-  const theme = getCurrencyTheme(tokenUpper);
+  const base = getCurrencyTheme(tokenUpper);
+
+  // Override visual palette by user tier so VIP Plan holders, Depositors, and Standard users get distinct cards
+  let tierPalette = {
+    bannerA: base.c1,
+    bannerB: base.c2,
+    accent: base.accent,
+    softBg: base.softBg,
+    softBorder: base.softBorder,
+    pillText: base.pillText,
+    tierBadge: `${tokenUpper} PAYOUT`,
+    puppyFur: base.c1,
+    showCrown: false,
+    showDiamond: false,
+  };
+
+  if (userTier === 'vip_plan') {
+    const cleanPlan = (planName || 'VIP PLAN').toUpperCase().slice(0, 22);
+    tierPalette = {
+      bannerA: '#F59E0B',
+      bannerB: '#EC4899',
+      accent: '#D97706',
+      softBg: '#FEF3C7',
+      softBorder: '#FBBF24',
+      pillText: '#92400E',
+      tierBadge: `VIP · ${cleanPlan}`,
+      puppyFur: '#F59E0B',
+      showCrown: true,
+      showDiamond: false,
+    };
+  } else if (userTier === 'depositor') {
+    tierPalette = {
+      bannerA: '#0284C7',
+      bannerB: '#10B981',
+      accent: '#0284C7',
+      softBg: '#E0F2FE',
+      softBorder: '#38BDF8',
+      pillText: '#075985',
+      tierBadge: 'PRO DEPOSITOR',
+      puppyFur: '#0EA5E9',
+      showCrown: false,
+      showDiamond: true,
+    };
+  }
+
   const amountText = escapeXml(`+${amount} ${tokenUpper}`);
   const truncatedWallet = escapeXml(wallet ? (wallet.length > 20 ? `${wallet.slice(0, 8)}···${wallet.slice(-6)}` : wallet) : 'N/A');
   const rawRecipient = (recipient && recipient !== '@unknown' && recipient !== 'unknown') ? recipient : 'Verified Member';
   const cleanRecipient = escapeXml(rawRecipient.length > 22 ? `${rawRecipient.slice(0, 20)}..` : rawRecipient);
   const cleanType = escapeXml((type || `${tokenUpper} Payout`).slice(0, 30));
   const cleanDate = escapeXml(dateStr || '');
+  const cleanTierBadge = escapeXml(tierPalette.tierBadge);
+
+  const crownVector = tierPalette.showCrown
+    ? `<g transform="translate(30, -14)">
+         <path d="M4 16 L8 4 L15 10 L20 2 L25 10 L32 4 L36 16 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.4" stroke-linejoin="round"/>
+       </g>`
+    : '';
+
+  const diamondBadge = tierPalette.showDiamond
+    ? `<g transform="translate(76, 76)">
+         <circle cx="14" cy="14" r="14" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="2.5"/>
+         <polygon points="14,6 21,12 14,22 7,12" fill="#FFFFFF"/>
+       </g>`
+    : '';
 
   const svg = `
   <svg width="900" height="470" viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="bgLux" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#05070c"/>
-        <stop offset="55%" stop-color="#0b101b"/>
-        <stop offset="100%" stop-color="#06080f"/>
+      <linearGradient id="topRibbon" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="${tierPalette.bannerA}"/>
+        <stop offset="100%" stop-color="${tierPalette.bannerB}"/>
       </linearGradient>
-
-      <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.7"/>
-        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.12"/>
-        <stop offset="100%" stop-color="${theme.c2}" stop-opacity="0.55"/>
+      <linearGradient id="heroGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#0F172A"/>
+        <stop offset="55%" stop-color="${tierPalette.accent}"/>
+        <stop offset="100%" stop-color="${tierPalette.bannerB}"/>
       </linearGradient>
-
-      <linearGradient id="amountGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#ffffff"/>
-        <stop offset="35%" stop-color="${theme.c1}"/>
-        <stop offset="100%" stop-color="${theme.c2}"/>
-      </linearGradient>
-
-      <linearGradient id="cardGlass" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.045"/>
-        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.015"/>
-      </linearGradient>
-
-      <radialGradient id="spotGlow" cx="78%" cy="42%" r="48%">
-        <stop offset="0%" stop-color="${theme.glow1}" stop-opacity="0.20"/>
-        <stop offset="60%" stop-color="${theme.glow2}" stop-opacity="0.06"/>
-        <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
-      </radialGradient>
-
-      <radialGradient id="leftGlow" cx="15%" cy="20%" r="45%">
-        <stop offset="0%" stop-color="${theme.accent}" stop-opacity="0.12"/>
-        <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
+      <radialGradient id="pastelBlob" cx="85%" cy="35%" r="45%">
+        <stop offset="0%" stop-color="${tierPalette.bannerA}" stop-opacity="0.16"/>
+        <stop offset="60%" stop-color="${tierPalette.bannerB}" stop-opacity="0.07"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
       </radialGradient>
     </defs>
 
-    <!-- Base Obsidian Canvas -->
-    <rect width="900" height="470" rx="24" fill="url(#bgLux)"/>
-    <rect width="900" height="470" rx="24" fill="url(#spotGlow)"/>
-    <rect width="900" height="470" rx="24" fill="url(#leftGlow)"/>
+    <!-- Crisp White Card Background -->
+    <rect width="900" height="470" rx="26" fill="#FFFFFF"/>
+    <rect width="900" height="470" rx="26" fill="url(#pastelBlob)"/>
+    <rect x="1.5" y="1.5" width="897" height="467" rx="25" fill="none" stroke="#E2E8F0" stroke-width="2"/>
 
-    <!-- Subtle Luxury Grid Lines -->
-    <line x1="0" y1="96" x2="900" y2="96" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
-    <line x1="0" y1="322" x2="900" y2="322" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    <!-- Top Colorful Header Ribbon -->
+    <path d="M0 26 Q0 0 26 0 L874 0 Q900 0 900 26 L900 84 L0 84 Z" fill="url(#topRibbon)"/>
+    <circle cx="820" cy="18" r="65" fill="#FFFFFF" opacity="0.12"/>
+    <circle cx="750" cy="70" r="40" fill="#FFFFFF" opacity="0.10"/>
 
-    <!-- Minimalist Outer Metallic Frame -->
-    <rect x="1.5" y="1.5" width="897" height="467" rx="23" fill="none" stroke="url(#goldBorder)" stroke-width="2"/>
-
-    <!-- Subtle Watermark Tasky Puppy Crest (Right Side) -->
-    <g transform="translate(650, 118) scale(1.7)" opacity="0.085">
-      <!-- Floppy Ears -->
-      <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${theme.accent}"/>
-      <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${theme.accent}"/>
-      <!-- Head -->
-      <ellipse cx="60" cy="54" rx="34" ry="30" fill="#ffffff"/>
-      <!-- Spotty Eye Patch -->
-      <ellipse cx="44" cy="48" rx="11" ry="12" fill="${theme.accent}"/>
-      <!-- Eyes & Nose -->
-      <circle cx="44" cy="48" r="4.5" fill="#05070c"/>
-      <circle cx="75" cy="48" r="4.5" fill="#05070c"/>
-      <ellipse cx="60" cy="61" rx="7" ry="5" fill="#05070c"/>
-      <path d="M53 69 Q60 75 67 69" fill="none" stroke="#05070c" stroke-width="3" stroke-linecap="round"/>
-    </g>
-
-    <!-- Header Row -->
-    <g transform="translate(40, 28)">
-      <!-- Mini Vector Tasky Puppy Badge -->
-      <rect width="42" height="42" rx="13" fill="url(#cardGlass)" stroke="${theme.accent}" stroke-opacity="0.55" stroke-width="1.2"/>
-      <g transform="translate(6, 6) scale(0.25)">
-        <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${theme.accent}"/>
-        <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${theme.accent}"/>
-        <ellipse cx="60" cy="54" rx="34" ry="30" fill="#f8fafc"/>
-        <ellipse cx="44" cy="48" rx="11" ry="12" fill="${theme.accent}"/>
-        <circle cx="44" cy="48" r="4.5" fill="#05070c"/>
-        <circle cx="75" cy="48" r="4.5" fill="#05070c"/>
-        <ellipse cx="60" cy="61" rx="7" ry="5" fill="#05070c"/>
+    <!-- Header Content (Inside Vibrant Ribbon) -->
+    <g transform="translate(36, 18)">
+      <!-- Tasky Brand Pill -->
+      <rect width="48" height="48" rx="15" fill="#FFFFFF"/>
+      <g transform="translate(7, 8) scale(0.28)">
+        <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${tierPalette.puppyFur}"/>
+        <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${tierPalette.puppyFur}"/>
+        <ellipse cx="60" cy="54" rx="34" ry="30" fill="#FEF9C3" stroke="#0F172A" stroke-width="3"/>
+        <ellipse cx="44" cy="48" rx="11" ry="12" fill="${tierPalette.puppyFur}"/>
+        <circle cx="44" cy="48" r="4.5" fill="#0F172A"/>
+        <circle cx="75" cy="48" r="4.5" fill="#0F172A"/>
+        <ellipse cx="60" cy="61" rx="7" ry="5" fill="#0F172A"/>
       </g>
 
-      <text x="56" y="18" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="800" fill="#f8fafc" letter-spacing="1.2">TASKY</text>
-      <text x="56" y="36" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="${theme.accent}" letter-spacing="2.2">${escapeXml(theme.label)}</text>
+      <text x="64" y="21" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="900" fill="#FFFFFF" letter-spacing="0.8">TASKY PAYOUTS</text>
+      <text x="64" y="40" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF" fill-opacity="0.92" letter-spacing="1.4">${cleanTierBadge}</text>
 
-      <!-- Verified Status Pill (Properly sized, zero overflow) -->
-      <g transform="translate(626, 4)">
-        <rect width="194" height="34" rx="17" fill="#064e3b" fill-opacity="0.45" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.2"/>
-        <circle cx="20" cy="17" r="4.5" fill="#34d399"/>
-        <text x="34" y="21" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#6ee7b7" letter-spacing="0.8">VERIFIED ON-CHAIN</text>
+      <!-- Verified White Pill -->
+      <g transform="translate(640, 7)">
+        <rect width="188" height="34" rx="17" fill="#FFFFFF"/>
+        <circle cx="19" cy="17" r="5" fill="#10B981"/>
+        <text x="33" y="21.5" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#065F46" letter-spacing="0.6">VERIFIED ON TON</text>
       </g>
     </g>
 
-    <!-- Center Luxury Hero Section -->
+    <!-- Cute Colorful Puppy Mascot Emblem (Right Side) -->
+    <g transform="translate(668, 128) scale(1.45)">
+      <circle cx="60" cy="56" r="54" fill="${tierPalette.softBg}" stroke="${tierPalette.softBorder}" stroke-width="2"/>
+      ${crownVector}
+      <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="${tierPalette.puppyFur}"/>
+      <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="${tierPalette.puppyFur}"/>
+      <ellipse cx="60" cy="56" rx="33" ry="29" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.2"/>
+      <ellipse cx="44" cy="50" rx="11" ry="12" fill="${tierPalette.softBorder}"/>
+      <circle cx="44" cy="50" r="4.5" fill="#0F172A"/>
+      <circle cx="76" cy="50" r="4.5" fill="#0F172A"/>
+      <circle cx="45.5" cy="48.5" r="1.5" fill="#FFFFFF"/>
+      <circle cx="77.5" cy="48.5" r="1.5" fill="#FFFFFF"/>
+      <ellipse cx="60" cy="63" rx="6.5" ry="4.8" fill="#0F172A"/>
+      <path d="M53 71 Q60 77 67 71" fill="none" stroke="#0F172A" stroke-width="2.6" stroke-linecap="round"/>
+      ${diamondBadge}
+    </g>
+
+    <!-- Hero Amount Section -->
     <g transform="translate(40, 124)">
-      <text x="0" y="16" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748b" letter-spacing="2.6">CONFIRMED ${escapeXml(theme.badge)} SETTLEMENT</text>
-      <text x="0" y="92" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="68" font-weight="900" fill="url(#amountGrad)" letter-spacing="-1">${amountText}</text>
+      <rect width="235" height="28" rx="14" fill="${tierPalette.softBg}" stroke="${tierPalette.softBorder}" stroke-width="1"/>
+      <text x="117.5" y="18" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="800" fill="${tierPalette.pillText}" letter-spacing="1.4" text-anchor="middle">${escapeXml(base.badge)} SETTLEMENT</text>
 
-      <!-- Currency Pill -->
-      <g transform="translate(0, 118)">
-        <rect width="255" height="30" rx="15" fill="url(#cardGlass)" stroke="${theme.accent}" stroke-opacity="0.35" stroke-width="1"/>
-        <circle cx="16" cy="15" r="4" fill="${theme.accent}"/>
-        <text x="28" y="19" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#cbd5e1" letter-spacing="0.5">${escapeXml(theme.subtitle)}</text>
-      </g>
+      <text x="0" y="96" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="66" font-weight="900" fill="url(#heroGrad)" letter-spacing="-1">${amountText}</text>
+      <text x="0" y="132" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#475569">${escapeXml(base.subtitle)}</text>
     </g>
 
-    <!-- Bottom Luxury Metadata Strip -->
-    <g transform="translate(40, 344)">
-      <rect width="820" height="78" rx="16" fill="url(#cardGlass)" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    <!-- Clean Light Metadata Strip -->
+    <g transform="translate(36, 336)">
+      <rect width="828" height="82" rx="18" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
 
-      <!-- Col 1: Recipient -->
-      <text x="24" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">RECIPIENT</text>
-      <text x="24" y="54" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="800" fill="#f8fafc">${cleanRecipient}</text>
+      <text x="24" y="29" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#64748B" letter-spacing="1.4">RECIPIENT</text>
+      <text x="24" y="57" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16.5" font-weight="800" fill="#0F172A">${cleanRecipient}</text>
 
-      <line x1="230" y1="16" x2="230" y2="62" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+      <line x1="242" y1="18" x2="242" y2="64" stroke="#E2E8F0" stroke-width="1.5"/>
 
-      <!-- Col 2: Wallet -->
-      <text x="252" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">TON WALLET</text>
-      <text x="252" y="54" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="${theme.accent}">${truncatedWallet}</text>
+      <text x="266" y="29" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#64748B" letter-spacing="1.4">TON WALLET</text>
+      <text x="266" y="57" font-family="Consolas, monospace" font-size="15" font-weight="700" fill="${tierPalette.accent}">${truncatedWallet}</text>
 
-      <line x1="495" y1="16" x2="495" y2="62" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+      <line x1="514" y1="18" x2="514" y2="64" stroke="#E2E8F0" stroke-width="1.5"/>
 
-      <!-- Col 3: Campaign & Time -->
-      <text x="518" y="28" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.6">${cleanType.toUpperCase()}</text>
-      <text x="518" y="54" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#cbd5e1">${cleanDate}</text>
+      <text x="538" y="29" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#64748B" letter-spacing="1.4">${cleanType.toUpperCase()}</text>
+      <text x="538" y="57" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#334155">${cleanDate}</text>
     </g>
 
     <!-- Footer -->
-    <g transform="translate(40, 448)">
-      <text x="0" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569" letter-spacing="0.8">TASKY AUTOMATED TON PAYOUTS</text>
-      <text x="820" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="${theme.accent}" text-anchor="end" letter-spacing="0.6">@TaskyAppbot</text>
+    <g transform="translate(36, 446)">
+      <text x="0" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#94A3B8" letter-spacing="0.6">TASKY AUTOMATED TON PAYOUTS</text>
+      <text x="828" y="0" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="800" fill="${tierPalette.accent}" text-anchor="end">@TaskyAppbot</text>
     </g>
   </svg>
   `;
@@ -341,9 +376,10 @@ async function broadcastPayoutProof(bot, {
     // Auto-detect NFT payout
     const isNftPayout = is_nft || /nft|miner/i.test(type) || !!nft_name;
 
-    // 2. Fetch live user stats (VIP plan, valid referrals, same-currency withdrawal attempts & last payout)
+    // 2. Fetch live user stats (VIP plan, depositor status, valid referrals, same-currency withdrawal attempts & last payout)
     let validReferrals = 0;
     let activePlanNames = [];
+    let totalDepositedGram = 0;
     let withdrawalAttempt = 1;
     let lastWithdrawTs = null;
     let resolvedUsername = username;
@@ -391,7 +427,7 @@ async function broadcastPayoutProof(bot, {
           );
         }
 
-        const [uRes, plansRes, wdRes, refRes] = await Promise.all([
+        const [uRes, plansRes, wdRes, refRes, depRes] = await Promise.all([
           pool.query(
             'SELECT username, first_name, valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1',
             [tidStr]
@@ -414,7 +450,13 @@ async function broadcastPayoutProof(bot, {
              ) AS cnt`,
             [tidStr]
           ),
+          pool.query(
+            `SELECT COALESCE(SUM(amount_gram), 0) AS total_dep FROM gram_deposits WHERE telegram_id::text = $1 AND status = 'approved'`,
+            [tidStr]
+          ).catch(() => ({ rows: [{ total_dep: 0 }] })),
         ]);
+
+        totalDepositedGram = parseFloat(depRes.rows[0]?.total_dep || 0);
 
         if (uRes.rows[0]) {
           const userValid = parseInt(uRes.rows[0].valid_referrals || 0, 10) || 0;
@@ -544,15 +586,23 @@ ${vipIcon} <b>Tier:</b> ${vipStatusText}
       }
     }
 
-    // Option B: Always generate our crisp currency-branded PNG payout card matching the earned token (DOGS / GRAM / TASKY / USDT)
+    // Option B: Generate tier-specific white/colorful PNG payout banner (VIP Plan / Depositor / Standard)
+    const userTier = activePlanNames.length > 0
+      ? 'vip_plan'
+      : totalDepositedGram >= 0.1
+        ? 'depositor'
+        : 'standard';
+
     try {
       const pngBuffer = generatePayoutCardPngBuffer({
         amount,
         token: tokenUpper,
-        recipient: username ? `@${username}` : (first_name || 'Member'),
+        recipient: userHandle,
         wallet,
         type,
-        dateStr
+        dateStr,
+        userTier,
+        planName: activePlanNames[0] || '',
       });
 
       const cardResult = await bot.sendPhoto(channelId, pngBuffer, {
@@ -615,97 +665,103 @@ async function resolvePayoutChannelConfig() {
 }
 
 /**
- * Generates an inspiring, clean dark-fintech PNG banner (zero emojis in SVG to prevent tofu boxes).
+ * Generates a bright, colorful White-Theme PNG banner for Plan Purchases & GRAM Deposits (distinct from withdrawal cards).
  */
 function generatePromoCardPngBuffer({ mode = 'plan', badgeText, headline, subheadline, detailTitle, detailValue, recipient }) {
   const cleanRecipient = (recipient || 'Tasky Member').replace(/[<>&]/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim().slice(0, 28) || 'Tasky Member';
-  const cleanHeadline = String(headline || '').replace(/[<>&]/g, '');
-  const cleanSub = String(subheadline || '').replace(/[<>&]/g, '');
-  const cleanDetailTitle = String(detailTitle || '').replace(/[<>&]/g, '');
-  const cleanDetailValue = String(detailValue || '').replace(/[<>&]/g, '');
-  const cleanBadge = String(badgeText || '').replace(/[<>&]/g, '');
+  const cleanHeadline = escapeXml(headline || '');
+  const cleanSub = escapeXml(subheadline || '');
+  const cleanDetailTitle = escapeXml(detailTitle || '');
+  const cleanDetailValue = escapeXml(detailValue || '');
+  const cleanBadge = escapeXml(badgeText || '');
 
   const isPlan = mode === 'plan';
-  const accentA = isPlan ? '#F59E0B' : '#38BDF8';
-  const accentB = isPlan ? '#FDE68A' : '#34D399';
-  const badgeBg = isPlan ? '#291D09' : '#0B2239';
+  const gradA = isPlan ? '#F97316' : '#0284C7';
+  const gradB = isPlan ? '#EC4899' : '#10B981';
+  const accent = isPlan ? '#EA580C' : '#0284C7';
+  const softBg = isPlan ? '#FFF7ED' : '#ECFEFF';
+  const softBorder = isPlan ? '#FDBA74' : '#67E8F9';
+  const pillText = isPlan ? '#9A3412' : '#155E75';
 
-  // Crisp inline vector emblem (Gold Crown/Coin for Plans, TON Diamond for Deposits)
+  // Crisp left emblem: Crown + Puppy for Plan Purchases, TON Diamond + Puppy for Deposits
   const vectorEmblem = isPlan
-    ? `<g transform="translate(56, 134)">
-         <circle cx="44" cy="44" r="42" fill="#1F1606" stroke="#F59E0B" stroke-width="2.5"/>
-         <circle cx="44" cy="44" r="34" fill="none" stroke="#F59E0B" stroke-opacity="0.3" stroke-width="1"/>
-         <path d="M24 54 L28 32 L38 42 L44 28 L50 42 L60 32 L64 54 Z" fill="#FBBF24"/>
-         <rect x="24" y="57" width="40" height="5" rx="2.5" fill="#F59E0B"/>
+    ? `<g transform="translate(46, 130)">
+         <circle cx="54" cy="54" r="52" fill="${softBg}" stroke="${softBorder}" stroke-width="2.5"/>
+         <path d="M36 22 L41 8 L49 15 L54 5 L59 15 L67 8 L72 22 Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.5" stroke-linejoin="round"/>
+         <g transform="translate(18, 22) scale(0.6)">
+           <path d="M22 36 C8 38, 4 64, 16 74 C24 78, 30 62, 30 46 Z" fill="#F97316"/>
+           <path d="M98 36 C112 38, 116 64, 104 74 C96 78, 90 62, 90 46 Z" fill="#F97316"/>
+           <ellipse cx="60" cy="56" rx="33" ry="29" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+           <ellipse cx="44" cy="50" rx="11" ry="12" fill="#FED7AA"/>
+           <circle cx="44" cy="50" r="4.5" fill="#0F172A"/>
+           <circle cx="76" cy="50" r="4.5" fill="#0F172A"/>
+           <ellipse cx="60" cy="63" rx="6.5" ry="4.8" fill="#0F172A"/>
+           <path d="M53 71 Q60 77 67 71" fill="none" stroke="#0F172A" stroke-width="2.8" stroke-linecap="round"/>
+         </g>
        </g>`
-    : `<g transform="translate(56, 134)">
-         <circle cx="44" cy="44" r="42" fill="#071B2E" stroke="#38BDF8" stroke-width="2.5"/>
-         <circle cx="44" cy="44" r="34" fill="none" stroke="#38BDF8" stroke-opacity="0.3" stroke-width="1"/>
-         <polygon points="44,20 65,36 44,68 23,36" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linejoin="round"/>
-         <line x1="23" y1="36" x2="65" y2="36" stroke="#38BDF8" stroke-width="2"/>
-         <line x1="44" y1="20" x2="44" y2="68" stroke="#38BDF8" stroke-opacity="0.6" stroke-width="1.5"/>
+    : `<g transform="translate(46, 130)">
+         <circle cx="54" cy="54" r="52" fill="${softBg}" stroke="${softBorder}" stroke-width="2.5"/>
+         <polygon points="54,22 82,44 54,86 26,44" fill="#FFFFFF" stroke="#0284C7" stroke-width="3" stroke-linejoin="round"/>
+         <line x1="26" y1="44" x2="82" y2="44" stroke="#0284C7" stroke-width="2.2"/>
+         <line x1="54" y1="22" x2="54" y2="86" stroke="#10B981" stroke-width="2"/>
        </g>`;
 
   const svg = `
-  <svg width="800" height="420" viewBox="0 0 800 420" xmlns="http://www.w3.org/2000/svg">
+  <svg width="860" height="440" viewBox="0 0 860 440" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#070B14"/>
-        <stop offset="55%" stop-color="#0D1322"/>
-        <stop offset="100%" stop-color="#05080F"/>
+      <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="${gradA}"/>
+        <stop offset="100%" stop-color="${gradB}"/>
       </linearGradient>
       <linearGradient id="heroGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="${accentA}"/>
-        <stop offset="100%" stop-color="${accentB}"/>
-      </linearGradient>
-      <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${accentA}" stop-opacity="0.55"/>
-        <stop offset="100%" stop-color="#1E293B" stop-opacity="0.4"/>
+        <stop offset="0%" stop-color="#0F172A"/>
+        <stop offset="50%" stop-color="${gradA}"/>
+        <stop offset="100%" stop-color="${gradB}"/>
       </linearGradient>
     </defs>
 
-    <rect width="800" height="420" rx="24" fill="url(#bgGrad)"/>
-    <rect x="2" y="2" width="796" height="416" rx="22" fill="none" stroke="url(#frameGrad)" stroke-width="2"/>
+    <rect width="860" height="440" rx="26" fill="#FFFFFF"/>
+    <rect x="1.5" y="1.5" width="857" height="437" rx="25" fill="none" stroke="#E2E8F0" stroke-width="2"/>
 
-    <!-- Subtle decorative grid lines -->
-    <line x1="0" y1="92" x2="800" y2="92" stroke="#1E293B" stroke-opacity="0.55" stroke-width="1"/>
-    <line x1="0" y1="274" x2="800" y2="274" stroke="#1E293B" stroke-opacity="0.55" stroke-width="1"/>
+    <!-- Colorful Top Banner -->
+    <path d="M0 26 Q0 0 26 0 L834 0 Q860 0 860 26 L860 82 L0 82 Z" fill="url(#ribbonGrad)"/>
+    <circle cx="790" cy="24" r="54" fill="#FFFFFF" opacity="0.14"/>
 
-    <!-- Top Header -->
-    <g transform="translate(36, 28)">
-      <rect width="230" height="36" rx="18" fill="${badgeBg}" stroke="${accentA}" stroke-opacity="0.55" stroke-width="1.2"/>
-      <text x="115" y="23" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="800" fill="${accentB}" letter-spacing="1" text-anchor="middle">${cleanBadge}</text>
+    <!-- Header -->
+    <g transform="translate(36, 22)">
+      <rect width="260" height="36" rx="18" fill="#FFFFFF"/>
+      <text x="130" y="22.5" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="900" fill="${pillText}" letter-spacing="1" text-anchor="middle">${cleanBadge}</text>
 
-      <g transform="translate(518, 0)">
-        <rect width="210" height="36" rx="18" fill="#064E3B" fill-opacity="0.45" stroke="#10B981" stroke-width="1.2"/>
-        <circle cx="22" cy="18" r="4.5" fill="#10B981"/>
-        <text x="36" y="23" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6EE7B7" letter-spacing="0.5">VERIFIED ON TON</text>
+      <g transform="translate(596, 0)">
+        <rect width="192" height="36" rx="18" fill="#FFFFFF"/>
+        <circle cx="20" cy="18" r="4.5" fill="#10B981"/>
+        <text x="34" y="22.5" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#065F46" letter-spacing="0.5">VERIFIED ON TON</text>
       </g>
     </g>
 
     <!-- Main Hero Section -->
     ${vectorEmblem}
-    <g transform="translate(172, 134)">
-      <text x="0" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="900" fill="url(#heroGrad)">${cleanHeadline}</text>
-      <text x="0" y="72" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#CBD5E1">${cleanSub}</text>
+    <g transform="translate(178, 134)">
+      <text x="0" y="42" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="900" fill="url(#heroGrad)">${cleanHeadline}</text>
+      <text x="0" y="82" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#475569">${cleanSub}</text>
     </g>
 
     <!-- Bottom Info Cards -->
-    <g transform="translate(36, 294)">
-      <rect width="352" height="82" rx="14" fill="#0B111E" stroke="#1E293B" stroke-width="1.2"/>
-      <text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" letter-spacing="1">MEMBER</text>
-      <text x="20" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">${cleanRecipient}</text>
+    <g transform="translate(36, 296)">
+      <rect width="380" height="84" rx="16" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+      <text x="22" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="800" fill="#64748B" letter-spacing="1.2">MEMBER</text>
+      <text x="22" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#0F172A">${cleanRecipient}</text>
 
-      <g transform="translate(376, 0)">
-        <rect width="352" height="82" rx="14" fill="#0B111E" stroke="#1E293B" stroke-width="1.2"/>
-        <text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" letter-spacing="1">${cleanDetailTitle}</text>
-        <text x="20" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#34D399">${cleanDetailValue}</text>
+      <g transform="translate(408, 0)">
+        <rect width="380" height="84" rx="16" fill="${softBg}" stroke="${softBorder}" stroke-width="1.5"/>
+        <text x="22" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="800" fill="${pillText}" letter-spacing="1.2">${cleanDetailTitle}</text>
+        <text x="22" y="60" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="900" fill="${accent}">${cleanDetailValue}</text>
       </g>
     </g>
 
     <!-- Footer -->
-    <text x="36" y="402" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#475569">Tasky Automated TON Payouts</text>
-    <text x="764" y="402" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="${accentA}" text-anchor="end">@TaskyAppbot</text>
+    <text x="36" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#94A3B8">TASKY AUTOMATED TON PAYOUTS</text>
+    <text x="824" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="800" fill="${accent}" text-anchor="end">@TaskyAppbot</text>
   </svg>`;
 
   const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
