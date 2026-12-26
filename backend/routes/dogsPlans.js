@@ -153,38 +153,59 @@ const DOGS_PLANS_CATALOG = {
   legend_8g: {
     plan_key: 'legend_8g',
     name: 'Legend Pack',
-    subtitle: 'VIP yield pack · 25,000 DOGS daily for 12 days via TON wallet',
+    subtitle: 'VIP yield pack · 20,000 DOGS daily for 10 days via TON wallet',
     description:
-      'Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +25,000 DOGS every 24h for 12 days (300,000 DOGS total).',
+      'Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +20,000 DOGS every 24h for 10 days (200,000 DOGS total).',
     badge: '8.0 GRAM · VIP TIER',
     tier_tag: 'VIP TIER',
     image: '/plans/alpha-pack.jpg',
     payment_type: 'wallet_gram',
     price_gram: 8.0,
     required_valid_referrals: 0,
-    daily_dogs: 25000,
-    validity_days: 12,
-    max_claims: 12,
-    total_dogs: 300000,
+    daily_dogs: 20000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 200000,
     is_visible: true,
     is_purchasable: true,
   },
   whale_10g: {
     plan_key: 'whale_10g',
     name: 'Whale King Pack',
-    subtitle: 'Maximum yield pack · 40,000 DOGS daily for 10 days via TON wallet',
+    subtitle: 'High-yield pack · 30,000 DOGS daily for 10 days via TON wallet',
     description:
-      'Our highest-tier DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +40,000 DOGS every 24h for 10 days (400,000 DOGS total).',
+      'High-yield DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +30,000 DOGS every 24h for 10 days (300,000 DOGS total).',
     badge: '10.0 GRAM · BEST VALUE',
     tier_tag: 'BEST VALUE',
     image: '/plans/top-dog.jpg',
     payment_type: 'wallet_gram',
     price_gram: 10.0,
     required_valid_referrals: 0,
-    daily_dogs: 40000,
+    daily_dogs: 30000,
     validity_days: 10,
     max_claims: 10,
-    total_dogs: 400000,
+    total_dogs: 300000,
+    is_visible: true,
+    is_purchasable: true,
+  },
+  exclusive_50g: {
+    plan_key: 'exclusive_50g',
+    name: 'Royal Sovereign 50G',
+    subtitle: 'Ultra-Exclusive 2-Slot Miner · 150,000 DOGS daily for 10 days',
+    description:
+      'Strictly limited to 2 holders worldwide! Deposit 50.0 GRAM from your external TON wallet to unlock +150,000 DOGS every 24h for 10 days (1,500,000 DOGS total).',
+    badge: '50 GRAM · 2 SLOTS ONLY',
+    tier_tag: 'EXCLUSIVE · 2 SLOTS',
+    image: '/plans/top-dog.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 50.0,
+    required_valid_referrals: 0,
+    daily_dogs: 150000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 1500000,
+    max_global_slots: 2,
+    is_exclusive: true,
     is_visible: true,
     is_purchasable: true,
   },
@@ -233,6 +254,7 @@ const DOGS_PLANS_CATALOG = {
 };
 
 const VISIBLE_CATALOG_KEYS = [
+  'exclusive_50g',
   'whale_10g',
   'legend_8g',
   'titan_5g',
@@ -516,6 +538,18 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
     await expireStalePlans(pool, tidStr);
+
+    if (spec.max_global_slots) {
+      const slotRes = await pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = $1`,
+        [spec.plan_key]
+      );
+      if ((slotRes.rows[0]?.cnt || 0) >= spec.max_global_slots) {
+        return res.status(400).json({
+          error: `Sold out! All ${spec.max_global_slots} exclusive slots for ${spec.name} have been claimed.`,
+        });
+      }
+    }
     const refSince = await getFreePlanRefSince(pool);
 
     const [userRes, activeValidReferrals, plansRes, invoiceRes] = await Promise.all([
@@ -544,12 +578,28 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
     const freePlanUsed = enrichedPlans.some((p) => p.plan_key === 'free_500');
     const hasActivePaidPlan = enrichedPlans.some((p) => p.plan_key !== 'free_500' && p.is_active);
 
+    const slotCountsRes = await pool.query(
+      `SELECT plan_key, COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = 'exclusive_50g' GROUP BY plan_key`
+    );
+    const slotMap = {};
+    for (const r of slotCountsRes.rows) slotMap[r.plan_key] = r.cnt;
+
     res.json({
       success: true,
       server_now: new Date(nowMs).toISOString(),
       catalog: VISIBLE_CATALOG_KEYS
         .filter((k) => !(k === 'free_500' && freePlanUsed))
-        .map((k) => DOGS_PLANS_CATALOG[k]),
+        .map((k) => {
+          const item = { ...DOGS_PLANS_CATALOG[k] };
+          if (item.max_global_slots) {
+            const used = slotMap[item.plan_key] || 0;
+            const remaining = Math.max(0, item.max_global_slots - used);
+            item.slots_used = used;
+            item.slots_remaining = remaining;
+            item.is_purchasable = remaining > 0;
+          }
+          return item;
+        }),
       active_valid_referrals: activeValidReferrals,
       free_plan_ref_since: refSince,
       dogs_balance: parseFloat(user.dogs_balance || 0),
@@ -701,6 +751,18 @@ router.post('/create-invoice', async (req, res) => {
   try {
     await expireStalePlans(pool, tidStr);
 
+    if (spec.max_global_slots) {
+      const slotRes = await pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = $1`,
+        [spec.plan_key]
+      );
+      if ((slotRes.rows[0]?.cnt || 0) >= spec.max_global_slots) {
+        return res.status(400).json({
+          error: `Sold out! All ${spec.max_global_slots} exclusive slots for ${spec.name} have been claimed.`,
+        });
+      }
+    }
+
     const activePaid = await pool.query(
       `SELECT id FROM user_dogs_plans
        WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
@@ -774,6 +836,18 @@ async function activatePaidPlanFromTx({ invoice, user, matchedTx }) {
         [tidStr, lockedInv.rows[0]?.tx_hash || matchedTx.eventId]
       );
       return { alreadyPaid: true, plan: existingPlan.rows[0] || null };
+    }
+
+    if (spec.max_global_slots) {
+      await client.query(`SELECT pg_advisory_xact_lock(505050)`);
+      const slotRes = await client.query(
+        `SELECT COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = $1`,
+        [spec.plan_key]
+      );
+      if ((slotRes.rows[0]?.cnt || 0) >= spec.max_global_slots) {
+        await client.query('ROLLBACK');
+        return { soldOut: true };
+      }
     }
 
     const activePaid = await client.query(
@@ -956,6 +1030,18 @@ router.post('/verify-payment', async (req, res) => {
 
   try {
     await expireStalePlans(pool, tidStr);
+
+    if (spec.max_global_slots) {
+      const slotRes = await pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM user_dogs_plans WHERE plan_key = $1`,
+        [spec.plan_key]
+      );
+      if ((slotRes.rows[0]?.cnt || 0) >= spec.max_global_slots) {
+        return res.status(400).json({
+          error: `Sold out! All ${spec.max_global_slots} exclusive slots for ${spec.name} have been claimed.`,
+        });
+      }
+    }
 
     const invQuery = invoice_id
       ? pool.query('SELECT * FROM dogs_plan_invoices WHERE id = $1 AND telegram_id::text = $2', [invoice_id, tidStr])

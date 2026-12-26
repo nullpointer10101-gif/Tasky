@@ -38,39 +38,60 @@ const DEFAULT_ADMIN_WALLET = 'UQA8f9SLFDfZy3-MbKJrA7cyDX_lea8E4aAm425WKkPVerc6';
 
 const FALLBACK_CATALOG = [
   {
+    plan_key: 'exclusive_50g',
+    name: 'Royal Sovereign 50G',
+    subtitle: 'Ultra-Exclusive 2-Slot Miner · 150,000 DOGS daily for 10 days',
+    description:
+      'Strictly limited to 2 holders worldwide! Deposit 50.0 GRAM from your external TON wallet to unlock +150,000 DOGS every 24h for 10 days (1,500,000 DOGS total).',
+    badge: '50 GRAM · 2 SLOTS ONLY',
+    tier_tag: 'EXCLUSIVE · 2 SLOTS',
+    image: '/plans/top-dog.jpg',
+    payment_type: 'wallet_gram',
+    price_gram: 50.0,
+    required_valid_referrals: 0,
+    daily_dogs: 150000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 1500000,
+    max_global_slots: 2,
+    slots_remaining: 2,
+    is_exclusive: true,
+    is_purchasable: true,
+  },
+  {
     plan_key: 'whale_10g',
     name: 'Whale King Pack',
-    subtitle: 'Maximum yield pack · 40,000 DOGS daily for 10 days via TON wallet',
+    subtitle: 'High-yield pack · 30,000 DOGS daily for 10 days via TON wallet',
     description:
-      'Our highest-tier DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +40,000 DOGS every 24h for 10 days (400,000 DOGS total).',
+      'High-yield DOGS pack! Deposit 10.0 GRAM from your external TON wallet to unlock +30,000 DOGS every 24h for 10 days (300,000 DOGS total).',
     badge: '10.0 GRAM · BEST VALUE',
     tier_tag: 'BEST VALUE',
     image: '/plans/top-dog.jpg',
     payment_type: 'wallet_gram',
     price_gram: 10.0,
     required_valid_referrals: 0,
-    daily_dogs: 40000,
+    daily_dogs: 30000,
     validity_days: 10,
     max_claims: 10,
-    total_dogs: 400000,
+    total_dogs: 300000,
     is_purchasable: true,
   },
   {
     plan_key: 'legend_8g',
     name: 'Legend Pack',
-    subtitle: 'VIP yield pack · 25,000 DOGS daily for 12 days via TON wallet',
+    subtitle: 'VIP yield pack · 20,000 DOGS daily for 10 days via TON wallet',
     description:
-      'Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +25,000 DOGS every 24h for 12 days (300,000 DOGS total).',
+      'Built for serious earners! Deposit 8.0 GRAM from your external TON wallet and claim +20,000 DOGS every 24h for 10 days (200,000 DOGS total).',
     badge: '8.0 GRAM · VIP TIER',
     tier_tag: 'VIP TIER',
     image: '/plans/alpha-pack.jpg',
     payment_type: 'wallet_gram',
     price_gram: 8.0,
     required_valid_referrals: 0,
-    daily_dogs: 25000,
-    validity_days: 12,
-    max_claims: 12,
-    total_dogs: 300000,
+    daily_dogs: 20000,
+    validity_days: 10,
+    max_claims: 10,
+    total_dogs: 200000,
     is_purchasable: true,
   },
   {
@@ -214,6 +235,12 @@ function getTierAccent(planKey) {
         border: 'border-rose-500/40 hover:border-rose-500/80',
         pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35',
         glow: 'from-rose-500/15 to-pink-500/5',
+      };
+    case 'exclusive_50g':
+      return {
+        border: 'border-amber-400/70 hover:border-amber-300',
+        pill: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+        glow: 'from-amber-500/20 via-pink-500/10 to-violet-500/10',
       };
     case 'whale_10g':
       return {
@@ -713,6 +740,87 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
           </div>
         )}
 
+        {/* EXCLUSIVE 50 GRAM 2-SLOT HIGHLIGHTED BANNER (ABOVE GRID WITH BORDER CROSS) */}
+        {(() => {
+          const exclusivePlan = catalog.find((p) => p.plan_key === 'exclusive_50g' || p.is_exclusive);
+          if (!exclusivePlan) return null;
+          const slotsLeft = exclusivePlan.slots_remaining ?? exclusivePlan.max_global_slots ?? 2;
+          const maxSlots = exclusivePlan.max_global_slots ?? 2;
+          const soldOut = slotsLeft <= 0 || exclusivePlan.is_purchasable === false;
+          const activeNow = isPlanActive(exclusivePlan.plan_key);
+
+          return (
+            <div className="relative p-[2px] rounded-3xl bg-gradient-to-r from-amber-400 via-pink-500 to-violet-500 shadow-xl shadow-amber-500/15 overflow-hidden">
+              {/* Diagonal Crossed Border Accent */}
+              <div className="pointer-events-none absolute -top-6 -right-6 w-28 h-28 rotate-45 bg-gradient-to-br from-amber-300/40 via-pink-500/30 to-transparent border border-amber-300/50" />
+              <div className="pointer-events-none absolute -bottom-6 -left-6 w-24 h-24 rotate-45 bg-gradient-to-tr from-violet-500/35 via-amber-400/25 to-transparent border border-pink-400/40" />
+
+              <button
+                type="button"
+                disabled={soldOut}
+                onClick={() => !soldOut && setSelectedPlan(exclusivePlan)}
+                className="relative w-full text-left rounded-[22px] bg-gradient-to-br from-[#140e24] via-[#111827] to-[#1f1218] p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 transition-all hover:brightness-110 disabled:opacity-75"
+              >
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-amber-400/70 shrink-0 shadow-lg">
+                  <img
+                    src={exclusivePlan.image || '/plans/top-dog.jpg'}
+                    alt={exclusivePlan.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-amber-400 text-black font-mono text-[8.5px] font-black uppercase">
+                    VIP 50G
+                  </span>
+                  {activeNow && (
+                    <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-black" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+                  <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-mono text-[9.5px] font-black uppercase tracking-wider">
+                      👑 EXCLUSIVE · {maxSlots} SLOTS ONLY
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-mono text-[9.5px] font-black border ${
+                        soldOut
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      }`}
+                    >
+                      {soldOut ? 'SOLD OUT (0/2)' : `🔥 ${slotsLeft}/${maxSlots} SLOTS LEFT`}
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-lg sm:text-xl font-black text-white tracking-tight">
+                    {exclusivePlan.name}
+                  </h3>
+
+                  <div className="flex items-baseline justify-center sm:justify-start gap-2 flex-wrap">
+                    <span className="font-display text-2xl font-black text-amber-300 tabular-nums">
+                      {Number(exclusivePlan.total_dogs || 1500000).toLocaleString()} DOGS
+                    </span>
+                    <span className="font-mono text-[11px] font-bold text-slate-300">
+                      (+{Number(exclusivePlan.daily_dogs || 150000).toLocaleString()}/d × {exclusivePlan.validity_days || 10}d)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full sm:w-auto shrink-0">
+                  <div
+                    className={`px-5 py-3 rounded-2xl font-mono text-xs font-black text-center shadow-lg ${
+                      soldOut
+                        ? 'bg-slate-800 text-slate-400 border border-slate-700'
+                        : 'bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-black'
+                    }`}
+                  >
+                    {soldOut ? 'SOLD OUT' : `${exclusivePlan.price_gram} GRAM →`}
+                  </div>
+                </div>
+              </button>
+            </div>
+          );
+        })()}
+
         {/* AVAILABLE PACKS BOX GRID */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -723,7 +831,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
-            {catalog.map((plan) => {
+            {catalog.filter((p) => p.plan_key !== 'exclusive_50g' && !p.is_exclusive).map((plan) => {
               const accent = getTierAccent(plan.plan_key);
               const activeNow = isPlanActive(plan.plan_key);
               const isFree = plan.payment_type === 'free';
