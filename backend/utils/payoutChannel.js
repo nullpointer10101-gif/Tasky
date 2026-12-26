@@ -145,16 +145,27 @@ function getMascotDataUri(filename) {
   return null;
 }
 
+function formatAccountAge(createdAt) {
+  if (!createdAt) return 'Active';
+  const diffMs = Math.max(0, Date.now() - new Date(createdAt).getTime());
+  const days = Math.floor(diffMs / 86400000);
+  if (days < 1) return 'Today';
+  if (days < 30) return `${days}d`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo`;
+  const years = Math.floor(months / 12);
+  return `${years}y ${months % 12}mo`.replace(' 0mo', '');
+}
+
 /**
- * Generates a compact, zero-dead-space 840x360 editorial payout card with 3D Tasky Puppy mascot & tier styling
+ * Generates a high-contrast, razor-sharp 860x380 payout card with 3D Tasky Puppy mascot, account age, payout #, & tier styling
  */
-function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr, userTier = 'standard', planName = '' }) {
+function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, dateStr, userTier = 'standard', planName = '', accountAge = 'Active', payoutCount = 1 }) {
   const tokenUpper = String(token || 'GRAM').toUpperCase();
   const base = getCurrencyTheme(tokenUpper);
 
   let p = {
     canvasBg: base.canvasBg,
-    panelBg: base.panelBg,
     panelBorder: base.panelBorder,
     gradA: base.gradA,
     gradB: base.gradB,
@@ -168,11 +179,10 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
   if (userTier === 'vip_plan') {
     const cleanPlan = (planName || 'VIP PLAN').toUpperCase().slice(0, 20);
     p = {
-      canvasBg: '#FAF7FF',
-      panelBg: '#F3E8FF',
-      panelBorder: '#C084FC',
-      gradA: '#4338CA',
-      gradB: '#DB2777',
+      canvasBg: '#F8F4FF',
+      panelBorder: '#A855F7',
+      gradA: '#4F46E5',
+      gradB: '#EC4899',
       accent: '#6D28D9',
       pillBg: '#FEF3C7',
       pillText: '#92400E',
@@ -181,9 +191,8 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
     };
   } else if (userTier === 'depositor') {
     p = {
-      canvasBg: '#F0F9FF',
-      panelBg: '#E0F2FE',
-      panelBorder: '#38BDF8',
+      canvasBg: '#EFF8FF',
+      panelBorder: '#0EA5E9',
       gradA: '#1D4ED8',
       gradB: '#06B6D4',
       accent: '#0369A1',
@@ -198,13 +207,15 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
   const amountText = escapeXml(`+${amount} ${tokenUpper}`);
   const truncatedWallet = escapeXml(wallet ? (wallet.length > 20 ? `${wallet.slice(0, 8)}···${wallet.slice(-6)}` : wallet) : 'N/A');
   const rawRecipient = (recipient && recipient !== '@unknown' && recipient !== 'unknown') ? recipient : 'Verified Member';
-  const cleanRecipient = escapeXml(rawRecipient.length > 20 ? `${rawRecipient.slice(0, 18)}..` : rawRecipient);
+  const cleanRecipient = escapeXml(rawRecipient.length > 18 ? `${rawRecipient.slice(0, 16)}..` : rawRecipient);
   const cleanType = escapeXml((type || `${tokenUpper} Payout`).slice(0, 26));
   const cleanDate = escapeXml(dateStr || '');
   const cleanTierBadge = escapeXml(p.tierBadge);
+  const cleanAge = escapeXml(accountAge || 'Active');
+  const cleanPayoutNum = escapeXml(`#${Math.max(1, parseInt(payoutCount || 1, 10))}`);
 
   const svg = `
-  <svg width="840" height="360" viewBox="0 0 840 360" xmlns="http://www.w3.org/2000/svg">
+  <svg width="860" height="380" viewBox="0 0 860 380" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="${p.gradA}"/>
@@ -212,77 +223,82 @@ function generatePayoutCardPngBuffer({ amount, token, recipient, wallet, type, d
       </linearGradient>
       <linearGradient id="amountGrad" x1="0%" y1="0%" x2="100%" y2="0%">
         <stop offset="0%" stop-color="#0F172A"/>
-        <stop offset="48%" stop-color="${p.gradA}"/>
+        <stop offset="42%" stop-color="${p.gradA}"/>
         <stop offset="100%" stop-color="${p.gradB}"/>
       </linearGradient>
       <clipPath id="rightPanelClip">
-        <rect x="556" y="20" width="264" height="320" rx="22"/>
+        <rect x="576" y="18" width="266" height="344" rx="22"/>
       </clipPath>
     </defs>
 
-    <!-- Soft Tinted Editorial Canvas -->
-    <rect width="840" height="360" rx="26" fill="${p.canvasBg}"/>
-    <rect x="1.5" y="1.5" width="837" height="357" rx="25" fill="none" stroke="${p.panelBorder}" stroke-width="2"/>
+    <!-- High-Contrast Tinted Studio Canvas -->
+    <rect width="860" height="380" rx="26" fill="${p.canvasBg}"/>
+    <rect x="1.5" y="1.5" width="857" height="377" rx="25" fill="none" stroke="${p.panelBorder}" stroke-width="2.2"/>
 
-    <!-- Top Accent Bar -->
-    <rect x="24" y="20" width="6" height="32" rx="3" fill="url(#accentGrad)"/>
+    <!-- Top Header Row -->
+    <rect x="24" y="20" width="7" height="34" rx="3.5" fill="url(#accentGrad)"/>
+    <text x="41" y="34" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="900" fill="#0F172A" letter-spacing="0.8">TASKY PAYOUTS</text>
+    <text x="41" y="52" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="11" font-weight="800" fill="${p.accent}" letter-spacing="1.4">${cleanTierBadge}</text>
 
-    <!-- Header Row (Left Column) -->
-    <text x="40" y="34" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="900" fill="#0F172A" letter-spacing="0.8">TASKY PAYOUTS</text>
-    <text x="40" y="50" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="${p.accent}" letter-spacing="1.4">${cleanTierBadge}</text>
-
-    <!-- Verified Pill -->
-    <g transform="translate(384, 22)">
-      <rect width="152" height="28" rx="14" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2"/>
-      <circle cx="15" cy="14" r="4" fill="#10B981"/>
-      <text x="26" y="18" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#065F46" letter-spacing="0.5">VERIFIED ON TON</text>
+    <!-- Verified On TON Pill -->
+    <g transform="translate(396, 22)">
+      <rect width="160" height="30" rx="15" fill="#10B981"/>
+      <circle cx="16" cy="15" r="4.5" fill="#FFFFFF"/>
+      <text x="28" y="19.5" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" letter-spacing="0.6">VERIFIED ON TON</text>
     </g>
 
-    <!-- Hero Amount (Tight & Bold) -->
-    <g transform="translate(24, 80)">
-      <rect width="186" height="24" rx="12" fill="${p.pillBg}"/>
-      <text x="93" y="16" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="800" fill="${p.pillText}" letter-spacing="1.2" text-anchor="middle">${escapeXml(base.badge)} SETTLEMENT</text>
+    <!-- Hero Amount Section -->
+    <g transform="translate(24, 78)">
+      <rect width="194" height="26" rx="13" fill="${p.pillBg}" stroke="${p.panelBorder}" stroke-width="1"/>
+      <text x="97" y="17" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.5" font-weight="900" fill="${p.pillText}" letter-spacing="1.2" text-anchor="middle">${escapeXml(base.badge)} SETTLEMENT</text>
 
-      <text x="0" y="84" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="60" font-weight="900" fill="url(#amountGrad)" letter-spacing="-1.5">${amountText}</text>
-      <text x="0" y="112" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#475569">${escapeXml(base.subtitle)}</text>
+      <text x="0" y="90" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="64" font-weight="900" fill="url(#amountGrad)" letter-spacing="-1.5">${amountText}</text>
+      <text x="0" y="118" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="14.5" font-weight="700" fill="#334155">${escapeXml(base.subtitle)}</text>
     </g>
 
-    <!-- Compact 2x2 Info Grid (Zero Dead Space) -->
-    <g transform="translate(24, 218)">
+    <!-- Compact High-Contrast Info Grid (Recipient | Wallet | Age | Payout #) -->
+    <g transform="translate(24, 214)">
       <!-- Card 1: Recipient -->
-      <rect width="250" height="56" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-      <text x="14" y="21" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="1.2">RECIPIENT</text>
-      <text x="14" y="42" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">${cleanRecipient}</text>
+      <rect width="192" height="62" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="14" y="22" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="1.2">RECIPIENT</text>
+      <text x="14" y="45" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="900" fill="#0F172A">${cleanRecipient}</text>
 
-      <!-- Card 2: Wallet -->
-      <g transform="translate(262, 0)">
-        <rect width="250" height="56" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-        <text x="14" y="21" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="1.2">TON WALLET</text>
-        <text x="14" y="42" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="${p.accent}">${truncatedWallet}</text>
+      <!-- Card 2: TON Wallet -->
+      <g transform="translate(202, 0)">
+        <rect width="200" height="62" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+        <text x="14" y="22" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="1.2">TON WALLET</text>
+        <text x="14" y="45" font-family="Consolas, Liberation Mono, monospace" font-size="13.5" font-weight="800" fill="${p.accent}">${truncatedWallet}</text>
+      </g>
+
+      <!-- Card 3: Age & Payout # -->
+      <g transform="translate(412, 0)">
+        <rect width="120" height="62" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+        <text x="14" y="22" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="1">AGE · PAYOUT</text>
+        <text x="14" y="45" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="14.5" font-weight="900" fill="#0F172A">${cleanAge} · <tspan fill="${p.accent}">${cleanPayoutNum}</tspan></text>
       </g>
 
       <!-- Row 2 Full Strip: Type & Date -->
-      <g transform="translate(0, 64)">
-        <rect width="512" height="40" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-        <text x="14" y="24" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="800" fill="${p.accent}">${cleanType}</text>
-        <text x="498" y="24" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#64748B" text-anchor="end">${cleanDate}</text>
+      <g transform="translate(0, 72)">
+        <rect width="532" height="44" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+        <text x="14" y="26.5" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="12" font-weight="900" fill="${p.accent}">${cleanType}</text>
+        <text x="518" y="26.5" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#475569" text-anchor="end">${cleanDate}</text>
       </g>
     </g>
 
     <!-- Footer -->
-    <text x="24" y="344" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#94A3B8">TASKY AUTOMATED TON PAYOUTS</text>
-    <text x="536" y="344" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="800" fill="${p.accent}" text-anchor="end">@TaskyAppbot</text>
+    <text x="24" y="362" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="11" font-weight="800" fill="#64748B" letter-spacing="0.4">TASKY AUTOMATED TON PAYOUTS</text>
+    <text x="556" y="362" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.5" font-weight="900" fill="${p.accent}" text-anchor="end">@TaskyAppbot</text>
 
     <!-- Right Showcase Panel with 3D Spotty Puppy -->
-    <rect x="556" y="20" width="264" height="320" rx="22" fill="#FFFFFF" stroke="${p.panelBorder}" stroke-width="1.8"/>
-    <rect x="556" y="20" width="264" height="10" rx="5" fill="url(#accentGrad)" clip-path="url(#rightPanelClip)"/>
-    ${mascotUri ? `<image href="${mascotUri}" x="562" y="36" width="252" height="252" preserveAspectRatio="xMidYMid meet"/>` : ''}
-    <rect x="580" y="294" width="216" height="30" rx="15" fill="url(#accentGrad)"/>
-    <text x="688" y="313.5" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="900" fill="#FFFFFF" letter-spacing="1" text-anchor="middle">${cleanTierBadge}</text>
+    <rect x="576" y="18" width="266" height="344" rx="22" fill="#FFFFFF" stroke="${p.panelBorder}" stroke-width="2"/>
+    <rect x="576" y="18" width="266" height="12" rx="6" fill="url(#accentGrad)" clip-path="url(#rightPanelClip)"/>
+    ${mascotUri ? `<image href="${mascotUri}" x="580" y="38" width="258" height="258" preserveAspectRatio="xMidYMid meet"/>` : ''}
+    <rect x="598" y="308" width="222" height="34" rx="17" fill="url(#accentGrad)"/>
+    <text x="709" y="329.5" font-family="Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF" letter-spacing="1" text-anchor="middle">${cleanTierBadge}</text>
   </svg>
   `;
 
-  const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } });
+  const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1400 } });
   return resvg.render().asPng();
 }
 
@@ -371,6 +387,8 @@ async function broadcastPayoutProof(bot, {
     const isDogsToken = tokenUpper === 'DOGS';
     const isGramToken = tokenUpper === 'GRAM';
 
+    let accountAgeLabel = 'Active';
+
     if (telegram_id) {
       const tidStr = String(telegram_id);
       try {
@@ -411,7 +429,7 @@ async function broadcastPayoutProof(bot, {
 
         const [uRes, plansRes, wdRes, refRes, depRes] = await Promise.all([
           pool.query(
-            'SELECT username, first_name, valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1',
+            'SELECT username, first_name, valid_referrals, created_at FROM users WHERE telegram_id::text = $1 LIMIT 1',
             [tidStr]
           ),
           pool.query(
@@ -446,6 +464,7 @@ async function broadcastPayoutProof(bot, {
           validReferrals = Math.max(userValid, actualValid);
           if (!resolvedUsername && uRes.rows[0].username) resolvedUsername = uRes.rows[0].username;
           if (!resolvedFirstName && uRes.rows[0].first_name) resolvedFirstName = uRes.rows[0].first_name;
+          accountAgeLabel = formatAccountAge(uRes.rows[0].created_at);
         }
 
         if (plansRes.rows.length > 0) {
@@ -585,6 +604,8 @@ ${vipIcon} <b>Tier:</b> ${vipStatusText}
         dateStr,
         userTier,
         planName: activePlanNames[0] || '',
+        accountAge: accountAgeLabel,
+        payoutCount: withdrawalAttempt,
       });
 
       const cardResult = await bot.sendPhoto(channelId, pngBuffer, {
