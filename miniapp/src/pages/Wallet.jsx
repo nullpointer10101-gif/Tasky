@@ -426,7 +426,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   };
 
   const handleCopyMemo = () => {
-    const memo = `VERIFY_${user?.telegram_id || ''}`;
+    const memo = `TASKY_${user?.telegram_id || ''}`;
     navigator.clipboard.writeText(memo);
     setMemoCopied(true);
     showToast('Memo / Comment copied!', 'success');
@@ -448,7 +448,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
         setShowSwapVerificationModal(false);
       } else {
         showToast(
-          error || '5 GRAM deposit not detected on TON blockchain yet. Send 5 GRAM with your VERIFY_ memo first.',
+          error || '5 GRAM deposit not detected on TON blockchain yet. Send 5 GRAM with your TASKY_ memo first.',
           'info'
         );
       }
@@ -463,7 +463,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const handlePayVerificationDeposit = (walletType = 'tonkeeper') => {
     const amountGram = 5;
     const nanoAmount = Math.round(amountGram * 1e9);
-    const comment = encodeURIComponent(`VERIFY_${user?.telegram_id || ''}`);
+    const comment = encodeURIComponent(`TASKY_${user?.telegram_id || ''}`);
 
     const url =
       walletType === 'tonkeeper'
@@ -1271,7 +1271,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                 </button>
               </div>
               <div className="font-mono text-xs font-bold text-warning bg-bg px-2.5 py-2 rounded-xl border border-border select-all">
-                VERIFY_{user?.telegram_id || ''}
+                TASKY_{user?.telegram_id || ''}
               </div>
             </div>
 

@@ -231,7 +231,7 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
     if (!Number.isFinite(amt) || amt < 0.2) {
       return showToast('Minimum deposit is 0.2 GRAM / TON', 'error');
     }
-    const memo = `VERIFY_${telegramId}`;
+    const memo = `TASKY_${telegramId}`;
     const nano = String(Math.round(amt * 1e9));
 
     try {
@@ -706,14 +706,14 @@ export default function CrashGame({ telegramId, onExit, refreshUser }) {
                 <span className="font-mono text-[10px] font-bold uppercase text-warning">Required Memo</span>
                 <button
                   type="button"
-                  onClick={() => copyText(`VERIFY_${telegramId}`, 'memo')}
+                  onClick={() => copyText(`TASKY_${telegramId}`, 'memo')}
                   className="text-[11px] font-bold text-warning flex items-center gap-1"
                 >
                   {copiedField === 'memo' ? <Check size={12} /> : <Copy size={12} />} Copy
                 </button>
               </div>
               <div className="font-mono text-xs font-bold text-warning select-all">
-                VERIFY_{telegramId}
+                TASKY_{telegramId}
               </div>
             </div>
 

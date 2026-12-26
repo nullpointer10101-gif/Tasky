@@ -489,8 +489,8 @@ router.post('/deposit/auto-verify', async (req, res) => {
           if (matchedEvents.length === 0 || totalDepositedGram <= 0 || (minRequiredGram > 0 && totalDepositedGram < minRequiredGram)) {
             return res.status(404).json({
               error: purpose === 'swap_verify'
-                ? '5 GRAM verification deposit not detected on TON blockchain yet. Send 5 GRAM with your VERIFY_ memo first.'
-                : 'No deposit found. Please make sure you included your memo comment in the transfer.'
+                ? '5 GRAM verification deposit not detected on TON blockchain yet. Send 5 GRAM with your TASKY_ memo first.'
+                : 'No deposit found. Please make sure you included your TASKY_ memo comment in the transfer.'
             });
           }
 
