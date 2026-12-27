@@ -52,6 +52,13 @@ function verifyTelegramInitData(initData) {
       return { valid: false, reason: 'invalid_signature' };
     }
 
+    // Reject stale initData older than 24 hours to prevent permanent token replay
+    const authDateSec = parseInt(urlParams.get('auth_date') || '0', 10);
+    const MAX_INIT_DATA_AGE_SEC = 86400;
+    if (!authDateSec || (Math.floor(Date.now() / 1000) - authDateSec) > MAX_INIT_DATA_AGE_SEC) {
+      return { valid: false, reason: 'expired_init_data' };
+    }
+
     let user = null;
     const rawUser = urlParams.get('user');
     if (rawUser) {
