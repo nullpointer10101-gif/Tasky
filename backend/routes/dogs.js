@@ -585,6 +585,32 @@ publicRouter.post('/withdraw', async (req, res) => {
       return res.status(403).json({ error: 'Please verify joining all required official channels before withdrawing DOGS.' });
     }
 
+    // Live Telegram channel membership check: require at least 2 of 4 official channels
+    // (@TaskyPayouts, @TaskyOfficialCommunity, @AlphaDropDaily, @Tasky_Official)
+    const usersRouter = require('./users');
+    if (
+      !user.is_trusted_dogs &&
+      typeof usersRouter.checkAllFourChannels === 'function' &&
+      !(typeof usersRouter.isChannelVerificationBypassed === 'function' && usersRouter.isChannelVerificationBypassed(user))
+    ) {
+      try {
+        const liveCheck = await usersRouter.checkAllFourChannels(tidStr, 2500);
+        const definitiveChecks = liveCheck.details.filter(d => !d.apiError).length;
+        const joinedCount = liveCheck.details.filter(d => d.joined).length;
+        if (definitiveChecks >= 2 && joinedCount < 2) {
+          await client.query('ROLLBACK');
+          await pool.query('UPDATE users SET channels_v3_verified = FALSE WHERE telegram_id::text = $1', [tidStr]).catch(() => {});
+          return res.status(403).json({
+            error: 'Please join at least 2 official channels (@TaskyPayouts, @TaskyOfficialCommunity, @AlphaDropDaily, @Tasky_Official) before withdrawing DOGS.',
+            joined_channels: joinedCount,
+            min_channels_required: 2,
+          });
+        }
+      } catch (chErr) {
+        console.warn('[DOGS] Live 2-of-4 channel check skipped:', chErr.message);
+      }
+    }
+
     // Filter 3: Require 5 fresh ads watched per daily DOGS withdrawal (anti-bot + revenue)
     const adsWatched = await getDogsWithdrawalAdsCount(client, tidStr);
     if (adsWatched < MIN_ADS_FOR_DOGS_WITHDRAWAL) {

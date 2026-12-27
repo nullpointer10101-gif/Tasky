@@ -719,4 +719,6 @@ router.post('/verify-channels', async (req, res) => {
     }
 });
 
+router.checkAllFourChannels = checkAllFourChannels;
+router.isChannelVerificationBypassed = isChannelVerificationBypassed;
 module.exports = router;
