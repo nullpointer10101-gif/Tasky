@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { Address } = require('@ton/core');
 const { pool } = require('../db');
 const bot = require('../bot');
@@ -404,8 +405,8 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
   }
 });
 
-// POST /api/dogs/watch-withdrawal-ad — Anti-bot 5-ad gate per daily DOGS withdrawal
-publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
+// POST /api/dogs/start-withdrawal-ad (issues one-time cryptographic ad session token)
+publicRouter.post('/start-withdrawal-ad', async (req, res) => {
   const { telegram_id } = req.body || {};
   if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
 
@@ -414,6 +415,53 @@ publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
   if (!tgAuth.ok) return;
 
   const tidStr = String(telegram_id);
+  const now = Date.now();
+  global.dogsAdSessions = global.dogsAdSessions || new Map();
+
+  const session_token = crypto.randomBytes(24).toString('hex');
+  global.dogsAdSessions.set(session_token, {
+    telegram_id: tidStr,
+    created_at: now
+  });
+
+  if (global.dogsAdSessions.size > 2000) {
+    for (const [tok, data] of global.dogsAdSessions.entries()) {
+      if (now - data.created_at > 300000) {
+        global.dogsAdSessions.delete(tok);
+      }
+    }
+  }
+
+  res.json({ success: true, session_token });
+});
+
+// POST /api/dogs/watch-withdrawal-ad — Anti-bot 5-ad gate per daily DOGS withdrawal
+publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
+  const { telegram_id, session_token } = req.body || {};
+  if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
+
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
+
+  const tidStr = String(telegram_id);
+
+  // Strict Server-Side Ad Session Verification (prevents direct POST without watching an ad)
+  global.dogsAdSessions = global.dogsAdSessions || new Map();
+  const sessionData = session_token ? global.dogsAdSessions.get(session_token) : null;
+  if (!session_token || !sessionData) {
+    return res.status(400).json({ error: 'Invalid or expired ad session. Please watch the full ad.' });
+  }
+  if (sessionData.telegram_id !== tidStr) {
+    return res.status(403).json({ error: 'Ad session user mismatch.' });
+  }
+  const sessionElapsedSec = (Date.now() - sessionData.created_at) / 1000;
+  // One-time token: delete immediately to prevent replay
+  global.dogsAdSessions.delete(session_token);
+  if (sessionElapsedSec < 7.0) {
+    return res.status(400).json({ error: 'Ad not completed. Please watch the full ad before closing.' });
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

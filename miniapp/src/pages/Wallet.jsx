@@ -41,6 +41,7 @@ import {
   autoVerifyDeposit,
   getDogsStatus,
   requestDogsWithdrawal,
+  startDogsWithdrawalAd,
   watchDogsWithdrawalAd,
 } from '../api';
 import triggerConfetti from '../confetti';
@@ -216,13 +217,19 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
     setWatchingDogsAd(true);
     try {
+      const { data: startData, error: startErr } = await startDogsWithdrawalAd(tid);
+      if (startErr || !startData?.session_token) {
+        showToast(startErr || 'Could not start ad verification. Please try again.', 'error');
+        return;
+      }
+
       const adResult = await showRewardedAd('adexium');
       if (!adResult.success) {
         showToast(adResult.error || 'Watch the full ad to unlock your DOGS withdrawal.', 'error');
         return;
       }
 
-      const { data, error } = await watchDogsWithdrawalAd(tid, adResult.network || 'adexium');
+      const { data, error } = await watchDogsWithdrawalAd(tid, adResult.network || 'adexium', startData.session_token);
       if (error) {
         showToast(error, 'error');
         return;
