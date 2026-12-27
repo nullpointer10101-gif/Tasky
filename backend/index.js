@@ -254,6 +254,8 @@ app.post('/api/upload', upload.single('image'), (req, res) => {
 });
 
 // Routes
+const { antiBotMiddleware } = require('./utils/antiBot');
+app.use('/api', antiBotMiddleware);
 app.use('/api/users', require('./routes/users'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/referral', require('./routes/referral'));
