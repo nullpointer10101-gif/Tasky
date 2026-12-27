@@ -11,6 +11,7 @@ export default function DogsCampaign() {
   const [processingId, setProcessingId] = useState(null);
   const [rejectModalItem, setRejectModalItem] = useState(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [togglingAutoPayout, setTogglingAutoPayout] = useState(false);
 
   // Referral & User Audit Modal State
   const [auditTarget, setAuditTarget] = useState(null); // withdrawal row
@@ -64,6 +65,21 @@ export default function DogsCampaign() {
   useEffect(() => {
     fetchOverview();
   }, [fetchOverview]);
+
+  const handleToggleAutoPayout = async () => {
+    const nextVal = !autoPayoutInput;
+    setTogglingAutoPayout(true);
+    try {
+      await api.post('/dogs/settings', { auto_payout: nextVal });
+      setAutoPayoutInput(nextVal);
+      toast.success(nextVal ? '⚡ Auto-Withdrawals ON (legitimate users auto-paid)' : '🛑 Auto-Withdrawals OFF (all withdrawals require manual approval)');
+      fetchOverview();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to toggle auto-withdrawals');
+    } finally {
+      setTogglingAutoPayout(false);
+    }
+  };
 
   const handleSaveSettings = async () => {
     setSavingSettings(true);
@@ -344,6 +360,27 @@ export default function DogsCampaign() {
           >
             <AlertTriangle size={14} />
             {warningAllDogs ? 'Sending...' : 'Warn All DOGS Proof'}
+          </button>
+          <button
+            onClick={handleToggleAutoPayout}
+            disabled={togglingAutoPayout}
+            className={`px-3.5 py-2 rounded-xl border flex items-center gap-2.5 text-xs font-black transition-all ${
+              autoPayoutInput
+                ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/25'
+                : 'bg-rose-500/15 border-rose-400/50 text-rose-300 hover:bg-rose-500/25'
+            }`}
+            title="Toggle instant automatic DOGS withdrawals ON or OFF"
+          >
+            <span className="uppercase tracking-wider">
+              Auto-Withdraw: {autoPayoutInput ? 'ON' : 'OFF'}
+            </span>
+            <span
+              className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                autoPayoutInput ? 'bg-emerald-500 justify-end' : 'bg-slate-600 justify-start'
+              }`}
+            >
+              <span className="w-4 h-4 rounded-full bg-white shadow" />
+            </span>
           </button>
           <button
             onClick={fetchOverview}

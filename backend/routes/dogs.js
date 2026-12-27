@@ -639,14 +639,9 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     const fraud = await checkFraud(tidStr, targetWallet, client);
 
-    // Anti-Sybil guard: hold withdrawals from brand-new (<48h) accounts without prior approved payout or <90s task-burst accounts for manual review
+    // Anti-Sybil guard: hold withdrawals from <90s task-burst accounts (or >10s impossible speed) for manual review
+    // Note: Real new users under 48h are NOT blocked by age; botnets are caught by behavioral & wave checks in fraud.js
     if (!userLimits.hasPurchasedPlan && !user.is_trusted_dogs) {
-      const accountAgeHours = user.created_at ? (Date.now() - new Date(user.created_at).getTime()) / 3600000 : 999;
-      const priorApprovedRes = await client.query(
-        `SELECT 1 FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status = 'approved' LIMIT 1`,
-        [tidStr]
-      );
-      const hasPriorApproved = priorApprovedRes.rows.length > 0;
       const taskSpanRes = await client.query(
         `SELECT COUNT(*)::int AS cnt,
                 COALESCE(EXTRACT(EPOCH FROM (MAX(completed_at) - MIN(completed_at))), 0)::int AS span_sec
@@ -655,12 +650,10 @@ publicRouter.post('/withdraw', async (req, res) => {
       );
       const tCnt = taskSpanRes.rows[0]?.cnt || 0;
       const tSpan = taskSpanRes.rows[0]?.span_sec || 0;
-      const sybilReasons = [];
-      if (accountAgeHours < 48 && !hasPriorApproved) sybilReasons.push(`new_account_${Math.max(0, Math.round(accountAgeHours))}h`);
-      if (tCnt >= 3 && tSpan < 90) sybilReasons.push(`rapid_task_burst_${tSpan}s`);
-      if (sybilReasons.length > 0) {
+      if (tCnt >= 3 && tSpan < 90) {
+        const reason = `rapid_task_burst_${tSpan}s`;
         fraud.flagged = true;
-        fraud.reason = fraud.reason ? `${fraud.reason}; ${sybilReasons.join(', ')}` : sybilReasons.join(', ');
+        fraud.reason = fraud.reason ? `${fraud.reason}; ${reason}` : reason;
       }
     }
 
