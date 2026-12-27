@@ -53,21 +53,32 @@ async function creditDogsReferralOnTaskComplete(dbClient, referredTelegramId) {
         const referred_by = referredUser?.referred_by;
         if (!referred_by || String(referred_by) === tidStr) return 0;
 
+        if (referredUser.is_banned) return 0;
+
         const checkReferrer = await dbClient.query(
-            'SELECT referrals_paused FROM users WHERE telegram_id::text = $1',
+            'SELECT referrals_paused, is_banned FROM users WHERE telegram_id::text = $1',
             [String(referred_by)]
         );
-        if (checkReferrer.rows[0]?.referrals_paused) return 0;
+        if (checkReferrer.rows[0]?.referrals_paused || checkReferrer.rows[0]?.is_banned) return 0;
 
         const dogsSettingsRes = await dbClient.query("SELECT value FROM system_settings WHERE key = 'dogs_campaign'");
         const dogsCfg = dogsSettingsRes.rows[0]?.value || { active: true, reward_per_referral: 100, tasks_required: 3 };
         const requiredTasks = Math.max(1, Number(dogsCfg.tasks_required ?? 3));
 
         const approvedTasksRes = await dbClient.query(
-            `SELECT COUNT(*) FROM user_tasks WHERE telegram_id::text = $1 AND status = 'approved'`,
+            `SELECT COUNT(*)::int AS cnt,
+                    COALESCE(EXTRACT(EPOCH FROM (MAX(completed_at) - MIN(completed_at))), 0)::int AS span_sec
+             FROM user_tasks
+             WHERE telegram_id::text = $1 AND status = 'approved'`,
             [tidStr]
         );
-        if (parseInt(approvedTasksRes.rows[0]?.count || '0', 10) < requiredTasks) return 0;
+        const taskCount = approvedTasksRes.rows[0]?.cnt || 0;
+        const taskSpanSec = approvedTasksRes.rows[0]?.span_sec || 0;
+        if (taskCount < requiredTasks) return 0;
+        if (requiredTasks >= 2 && taskSpanSec < 90) {
+            console.log(`[Referral DOGS] Skipped +100 DOGS for ${tidStr} -> ${referred_by} (task span ${taskSpanSec}s < 90s)`);
+            return 0;
+        }
 
         const dogsReward = Number(dogsCfg.reward_per_referral ?? 100);
         if (dogsCfg.active === false || dogsReward <= 0) return 0;

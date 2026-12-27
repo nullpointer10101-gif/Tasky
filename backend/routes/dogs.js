@@ -639,6 +639,26 @@ publicRouter.post('/withdraw', async (req, res) => {
 
     const fraud = await checkFraud(tidStr, targetWallet, client);
 
+    // Anti-Sybil guard: hold withdrawals from brand-new (<24h) accounts or <90s task-burst accounts for manual review
+    if (!userLimits.hasPurchasedPlan) {
+      const accountAgeHours = user.created_at ? (Date.now() - new Date(user.created_at).getTime()) / 3600000 : 999;
+      const taskSpanRes = await client.query(
+        `SELECT COUNT(*)::int AS cnt,
+                COALESCE(EXTRACT(EPOCH FROM (MAX(completed_at) - MIN(completed_at))), 0)::int AS span_sec
+         FROM user_tasks WHERE telegram_id::text = $1 AND status = 'approved'`,
+        [tidStr]
+      );
+      const tCnt = taskSpanRes.rows[0]?.cnt || 0;
+      const tSpan = taskSpanRes.rows[0]?.span_sec || 0;
+      const sybilReasons = [];
+      if (accountAgeHours < 24) sybilReasons.push(`new_account_${Math.max(0, Math.round(accountAgeHours))}h`);
+      if (tCnt >= 3 && tSpan < 90) sybilReasons.push(`rapid_task_burst_${tSpan}s`);
+      if (sybilReasons.length > 0) {
+        fraud.flagged = true;
+        fraud.reason = fraud.reason ? `${fraud.reason}; ${sybilReasons.join(', ')}` : sybilReasons.join(', ');
+      }
+    }
+
     await client.query(
       `UPDATE users SET dogs_balance = dogs_balance - $1, gram_wallet_address = COALESCE(gram_wallet_address, $2) WHERE telegram_id::text = $3`,
       [amount, targetWallet, tidStr]
