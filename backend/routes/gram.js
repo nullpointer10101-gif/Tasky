@@ -543,6 +543,9 @@ router.post('/save-address', async (req, res) => {
     if (!telegram_id || !gram_wallet_address) {
         return res.status(400).json({ error: 'telegram_id and gram_wallet_address are required' });
     }
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
 
     const cleanAddress = gram_wallet_address.trim();
     if (cleanAddress.length < 10) {

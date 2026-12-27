@@ -195,7 +195,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
           showToast(error, 'error');
         }
       } else if (data?.success) {
-        showToast(data.message || `Queued! ${amt} DOGS will be auto-paid within 30 minutes.`, 'success');
+        showToast(data.message || `Withdrawal request for ${amt} DOGS submitted! Pending manual admin approval.`, 'success');
         triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
         setDogsAdsModal(null);
         setDogsQueuedModal({ amount: amt, wallet: targetWallet });
@@ -696,7 +696,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                         {Number(dogsInfo?.daily_withdrawals_used ?? 0)}/{Number(dogsInfo?.daily_withdrawal_limit ?? 1)}
                       </strong>
                     </span>
-                    <span className="text-success font-semibold">Auto-paid under 30m</span>
+                    <span className="text-warning font-semibold">Manual Admin Approval</span>
                   </div>
 
                   {(() => {
@@ -747,7 +747,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       </>
                     ) : dogsInfo?.has_pending_withdrawal ? (
                       <>
-                        <Clock size={15} /> Queued · Auto-paid within 30m
+                        <Clock size={15} /> Pending · Manual Admin Review
                       </>
                     ) : dogsInfo?.has_reached_daily_limit ? (
                       <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
@@ -769,7 +769,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
                   {dogsInfo?.has_pending_withdrawal ? (
                     <p className="text-[11px] font-mono text-warning text-center tabular-nums">
-                      Queued · Auto-paid within <strong className="text-ink">30 mins</strong>
+                      Pending · <strong className="text-ink">Manual Admin Review</strong>
                     </p>
                   ) : dogsInfo?.has_reached_daily_limit && dogsHistory[0] ? (
                     <p className="text-[11px] font-mono text-ink-soft text-center tabular-nums">
@@ -1145,7 +1145,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
                 <div className="space-y-1">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-soft text-warning font-mono text-[10px] font-bold uppercase tracking-wider">
-                    Auto-Paid Under 30 Mins
+                    Manual Admin Approval
                   </span>
                   <h3 className="font-display text-xl font-bold text-ink pt-1">
                     Withdrawal Queued!
@@ -1157,7 +1157,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
 
                 <div className="bg-surface-soft border border-border rounded-2xl p-3.5 text-xs text-ink-soft space-y-2 text-left">
                   <p className="leading-relaxed">
-                    Your withdrawal is <strong className="text-ink">in processing</strong> inside our automatic batch queue. It will be sent straight to your TON wallet <strong className="text-success">within 30 minutes</strong>.
+                    Your withdrawal is <strong className="text-ink">pending manual review</strong> by our team. Once approved, it will be sent straight to your TON wallet.
                   </p>
                   <div className="flex items-center justify-between pt-2 border-t border-border font-mono text-[11px]">
                     <span className="text-ink-faint">Wallet</span>

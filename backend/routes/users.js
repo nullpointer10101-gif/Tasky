@@ -555,6 +555,9 @@ router.get('/special-offer/status/:telegram_id', async (req, res) => {
 router.post('/special-offer/claim', async (req, res) => {
     const { telegram_id } = req.body;
     if (!telegram_id) return res.status(400).json({ error: 'telegram_id required' });
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
 
     const client = await pool.connect();
     try {
@@ -648,6 +651,9 @@ router.post('/verify-channels', async (req, res) => {
     const rawId = req.body?.telegram_id || req.query?.telegram_id;
     if (!rawId) return res.status(400).json({ error: 'telegram_id required' });
     const telegram_id = String(rawId);
+    const { requireTelegramWebApp } = require('../utils/telegramAuth');
+    const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+    if (!tgAuth.ok) return;
 
     try {
         const userRes = await pool.query('SELECT * FROM users WHERE telegram_id::text = $1', [telegram_id]);

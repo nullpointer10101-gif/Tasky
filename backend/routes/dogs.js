@@ -8,7 +8,7 @@ const { DOGS_JETTON_MASTER, getTreasuryWalletAddress, getTreasuryDogsBalance, se
 
 const DEFAULT_DOGS_SETTINGS = {
   active: true,
-  auto_payout: true,
+  auto_payout: false,
   reward_per_referral: 100,
   tasks_required: 3,
   first_min_withdrawal: 100,
@@ -701,13 +701,8 @@ publicRouter.post('/withdraw', async (req, res) => {
       console.warn('[DOGS] Burst check error:', burstErr.message);
     }
 
-    const autoEligible = Boolean(
-      !fraud.flagged &&
-      !burstPaused &&
-      adsWatched >= MIN_ADS_FOR_DOGS_WITHDRAWAL &&
-      settings.auto_payout !== false &&
-      process.env.TREASURY_MNEMONIC
-    );
+    // All DOGS withdrawals require manual admin approval
+    const autoEligible = false;
 
     if (!autoEligible) {
       const displayName = user.username ? `@${user.username}` : (user.first_name || tidStr);
@@ -730,7 +725,7 @@ publicRouter.post('/withdraw', async (req, res) => {
       batch_queued: autoEligible,
       message: autoEligible
         ? `🐶 Queued! ${amount} DOGS will be auto-paid to your TON wallet within 30 minutes.`
-        : `🐶 Withdrawal request for ${amount} DOGS submitted!`,
+        : `🐶 Withdrawal request for ${amount} DOGS submitted! Pending manual admin approval.`,
       withdrawal: wRes.rows[0],
       new_dogs_balance: parseFloat((currentBalance - amount).toFixed(4))
     });
