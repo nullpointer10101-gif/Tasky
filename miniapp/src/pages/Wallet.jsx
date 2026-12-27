@@ -23,6 +23,7 @@ import {
   Flame,
   Sparkles,
   Check,
+  Play,
 } from 'lucide-react';
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -40,6 +41,7 @@ import {
   autoVerifyDeposit,
   getDogsStatus,
   requestDogsWithdrawal,
+  watchDogsWithdrawalAd,
 } from '../api';
 import triggerConfetti from '../confetti';
 import { useToast } from '../App';
@@ -81,6 +83,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
   const [currentTimeStr, setCurrentTimeStr] = useState('');
   const [dogsQueuedModal, setDogsQueuedModal] = useState(null);
   const [dogsMaxLimitModal, setDogsMaxLimitModal] = useState(null);
+  const [dogsAdsModal, setDogsAdsModal] = useState(null);
+  const [watchingDogsAd, setWatchingDogsAd] = useState(false);
   const dogsInfoRef = React.useRef(null);
 
   const { showToast } = useToast();
@@ -175,6 +179,73 @@ export default function Wallet({ user, refreshUser, navigate }) {
     return () => clearInterval(timer);
   }, [dogsInfo?.has_reached_daily_limit, dogsInfo?.next_withdrawal_at, dogsInfo?.seconds_until_next_withdrawal, dogsInfo?.server_now]);
 
+  const submitDogsWithdrawalConfirmed = async (tid, amt, targetWallet) => {
+    setIsWithdrawingDogs(true);
+    try {
+      const { data, error, raw } = await requestDogsWithdrawal(tid, amt, targetWallet, 'wallet');
+      if (error) {
+        if (raw?.requires_withdrawal_ads) {
+          setDogsAdsModal({
+            watched: Number(raw.dogs_withdrawal_ads_watched ?? 0),
+            required: Number(raw.min_ads_required ?? 5),
+            amount: amt,
+            wallet: targetWallet,
+          });
+        } else {
+          showToast(error, 'error');
+        }
+      } else if (data?.success) {
+        showToast(data.message || `Queued! ${amt} DOGS will be auto-paid within 30 minutes.`, 'success');
+        triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        setDogsAdsModal(null);
+        setDogsQueuedModal({ amount: amt, wallet: targetWallet });
+        setWithdrawDogsAmount('');
+        await fetchDogsData();
+        refreshUser?.();
+      }
+    } catch (_) {
+      showToast('Failed to submit DOGS withdrawal', 'error');
+    } finally {
+      setIsWithdrawingDogs(false);
+    }
+  };
+
+  const handleWatchDogsAd = async () => {
+    const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+    if (!tid || watchingDogsAd || !dogsAdsModal) return;
+
+    setWatchingDogsAd(true);
+    try {
+      const adResult = await showRewardedAd('adexium');
+      if (!adResult.success) {
+        showToast(adResult.error || 'Watch the full ad to unlock your DOGS withdrawal.', 'error');
+        return;
+      }
+
+      const { data, error } = await watchDogsWithdrawalAd(tid, adResult.network || 'adexium');
+      if (error) {
+        showToast(error, 'error');
+        return;
+      }
+
+      const newWatched = Number(data?.dogs_withdrawal_ads_watched ?? (dogsAdsModal.watched + 1));
+      const req = Number(data?.min_ads_required ?? dogsAdsModal.required ?? 5);
+      setDogsAdsModal((prev) => (prev ? { ...prev, watched: newWatched, required: req } : null));
+      setDogsInfo((prev) => (prev ? { ...prev, dogs_withdrawal_ads_watched: newWatched } : prev));
+
+      if (newWatched >= req) {
+        showToast('5/5 Ads completed! Submitting your DOGS withdrawal...', 'success');
+        await submitDogsWithdrawalConfirmed(tid, dogsAdsModal.amount, dogsAdsModal.wallet);
+      } else {
+        showToast(`Ad ${newWatched}/${req} verified! Watch ${req - newWatched} more.`, 'success');
+      }
+    } catch (_) {
+      showToast('Ad verification failed. Please try again.', 'error');
+    } finally {
+      setWatchingDogsAd(false);
+    }
+  };
+
   const handleWithdrawDogs = async () => {
     const tid = user?.telegram_id || window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     if (!tid) return showToast('Telegram user ID required', 'error');
@@ -186,13 +257,8 @@ export default function Wallet({ user, refreshUser, navigate }) {
         : null;
     const isFirstWithdraw = Boolean(dogsInfo?.is_first_withdrawal);
     const availDogs = parseFloat(dogsInfo?.dogs_balance ?? user?.dogs_balance ?? 0);
-    const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
-    const minAdsReq = Number(dogsInfo?.min_ads_required ?? 5);
     const amt = parseFloat(withdrawDogsAmount);
 
-    if (adsWatched < minAdsReq) {
-      return showToast(`Watch at least ${minAdsReq} ads first (${adsWatched}/${minAdsReq} watched) to verify your account before withdrawing DOGS.`, 'error');
-    }
     if (!amt || amt < minWalletDogs) {
       return showToast(
         isFirstWithdraw
@@ -229,24 +295,19 @@ export default function Wallet({ user, refreshUser, navigate }) {
       return showToast('Please enter or connect your TON wallet address first.', 'error');
     }
 
-    setIsWithdrawingDogs(true);
-    try {
-      const { data, error } = await requestDogsWithdrawal(tid, amt, targetWallet, 'wallet');
-      if (error) {
-        showToast(error, 'error');
-      } else if (data?.success) {
-        showToast(data.message || `Queued! ${amt} DOGS will be auto-paid within 30 minutes.`, 'success');
-        triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-        setDogsQueuedModal({ amount: amt, wallet: targetWallet });
-        setWithdrawDogsAmount('');
-        await fetchDogsData();
-        refreshUser?.();
-      }
-    } catch (_) {
-      showToast('Failed to submit DOGS withdrawal', 'error');
-    } finally {
-      setIsWithdrawingDogs(false);
+    const adsWatched = Number(dogsInfo?.dogs_withdrawal_ads_watched ?? 0);
+    const minAdsReq = Number(dogsInfo?.min_ads_required ?? 5);
+    if (adsWatched < minAdsReq) {
+      setDogsAdsModal({
+        watched: adsWatched,
+        required: minAdsReq,
+        amount: amt,
+        wallet: targetWallet,
+      });
+      return;
     }
+
+    await submitDogsWithdrawalConfirmed(tid, amt, targetWallet);
   };
 
   useEffect(() => {
@@ -1296,6 +1357,88 @@ export default function Wallet({ user, refreshUser, navigate }) {
                 )}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* DOGS 5-Ad Anti-Bot Verification Popup (shown ONLY when clicking Withdraw DOGS) */}
+      {dogsAdsModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !watchingDogsAd && setDogsAdsModal(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-surface border border-brand/35 rounded-3xl p-6 space-y-4 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              disabled={watchingDogsAd}
+              onClick={() => setDogsAdsModal(null)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-xl bg-surface-soft flex items-center justify-center text-ink-soft hover:text-ink disabled:opacity-40"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="flex items-center gap-3 pr-8">
+              <div className="w-11 h-11 rounded-2xl bg-brand-soft border border-brand/30 flex items-center justify-center text-brand-ink shrink-0">
+                <ShieldCheck size={22} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-ink leading-tight">Human Verification</h3>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  Watch {dogsAdsModal.required} ads to withdraw{' '}
+                  <strong className="text-ink">{Number(dogsAdsModal.amount || 0).toLocaleString()} DOGS</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-surface-soft border border-border rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                  Ads Watched
+                </span>
+                <span className="font-mono text-lg font-black text-brand-ink tabular-nums">
+                  {Math.min(dogsAdsModal.watched, dogsAdsModal.required)} / {dogsAdsModal.required}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {Array.from({ length: dogsAdsModal.required }).map((_, i) => (
+                  <div
+                    key={i}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${
+                      i < dogsAdsModal.watched
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                        : 'bg-surface border border-border'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <p className="text-[11px] text-ink-soft leading-relaxed">
+                Required on every daily DOGS withdrawal to block automated bots and keep instant payouts safe.
+              </p>
+            </div>
+
+            <Button
+              variant="primary"
+              className="w-full py-3.5"
+              onClick={handleWatchDogsAd}
+              disabled={watchingDogsAd || isWithdrawingDogs}
+            >
+              {watchingDogsAd || isWithdrawingDogs ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  {isWithdrawingDogs ? 'Submitting Withdrawal...' : 'Verifying Ad...'}
+                </>
+              ) : (
+                <>
+                  <Play size={16} />
+                  Watch Ad ({Math.min(dogsAdsModal.watched, dogsAdsModal.required)}/{dogsAdsModal.required})
+                </>
+              )}
+            </Button>
           </div>
         </div>
       )}

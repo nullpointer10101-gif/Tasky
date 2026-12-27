@@ -278,6 +278,22 @@ function sendAdminTelegram(msg) {
   }
 }
 
+const MIN_ADS_FOR_DOGS_WITHDRAWAL = 5;
+const DOGS_AD_COOLDOWN_SEC = 6;
+
+async function getDogsWithdrawalAdsCount(db, tidStr) {
+  const { rows } = await db.query(
+    `SELECT COUNT(*)::int AS cnt
+     FROM ad_views
+     WHERE telegram_id::text = $1
+       AND ad_type = 'dogs_withdrawal_ad'
+       AND COALESCE(claimed, FALSE) = FALSE
+       AND created_at >= NOW() - INTERVAL '24 hours'`,
+    [tidStr]
+  );
+  return rows[0]?.cnt || 0;
+}
+
 // ─── PUBLIC USER ROUTER (/api/dogs) ───────────────────────────────────────────
 const publicRouter = express.Router();
 
@@ -339,6 +355,8 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       serverNowIso,
     } = effectiveQuota;
 
+    const dogsAdsWatched = await getDogsWithdrawalAdsCount(pool, tidStr);
+
     res.json({
       active: settings.active !== false,
       auto_payout: settings.auto_payout !== false,
@@ -371,7 +389,8 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       total_referrals: parseInt(user.total_referrals || 0, 10),
       valid_referrals: parseInt(user.valid_referrals || 0, 10),
       total_ads_watched: parseInt(user.total_ads_watched || 0, 10),
-      min_ads_required: 5,
+      dogs_withdrawal_ads_watched: dogsAdsWatched,
+      min_ads_required: MIN_ADS_FOR_DOGS_WITHDRAWAL,
       referral_code: user.referral_code,
       referral_link: refLink,
       wallet_address: activeWallet,
@@ -382,6 +401,75 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
   } catch (err) {
     console.error('[DOGS] /status error:', err);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/dogs/watch-withdrawal-ad — Anti-bot 5-ad gate per daily DOGS withdrawal
+publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
+  const { telegram_id } = req.body || {};
+  if (!telegram_id) return res.status(400).json({ error: 'telegram_id is required' });
+
+  const { requireTelegramWebApp } = require('../utils/telegramAuth');
+  const tgAuth = requireTelegramWebApp(req, res, telegram_id);
+  if (!tgAuth.ok) return;
+
+  const tidStr = String(telegram_id);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`dogs_wd_ad:${tidStr}`]);
+
+    const userRes = await client.query('SELECT is_banned FROM users WHERE telegram_id::text = $1', [tidStr]);
+    if (userRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    if (userRes.rows[0].is_banned) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Account suspended' });
+    }
+
+    const lastRes = await client.query(
+      `SELECT created_at
+       FROM ad_views
+       WHERE telegram_id::text = $1 AND ad_type = 'dogs_withdrawal_ad'
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [tidStr]
+    );
+    if (lastRes.rows[0]?.created_at) {
+      const elapsedSec = (Date.now() - new Date(lastRes.rows[0].created_at).getTime()) / 1000;
+      if (elapsedSec < DOGS_AD_COOLDOWN_SEC) {
+        await client.query('ROLLBACK');
+        const waitSec = Math.ceil(DOGS_AD_COOLDOWN_SEC - elapsedSec);
+        return res.status(429).json({ error: `Please wait ${waitSec}s before watching the next ad.` });
+      }
+    }
+
+    await client.query(
+      `INSERT INTO ad_views (telegram_id, ad_type, claimed, created_at) VALUES ($1, 'dogs_withdrawal_ad', FALSE, NOW())`,
+      [tidStr]
+    );
+    await client.query(
+      `UPDATE users SET total_ads_watched = COALESCE(total_ads_watched, 0) + 1 WHERE telegram_id::text = $1`,
+      [tidStr]
+    );
+
+    const count = await getDogsWithdrawalAdsCount(client, tidStr);
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      dogs_withdrawal_ads_watched: count,
+      min_ads_required: MIN_ADS_FOR_DOGS_WITHDRAWAL,
+      ready_to_withdraw: count >= MIN_ADS_FOR_DOGS_WITHDRAWAL,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[DOGS] /watch-withdrawal-ad error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -449,14 +537,14 @@ publicRouter.post('/withdraw', async (req, res) => {
       return res.status(403).json({ error: 'Please verify joining all required official channels before withdrawing DOGS.' });
     }
 
-    // Filter 3: Require at least 5 ads watched in Mini App (proves real user; bots cannot watch 5 ads)
-    const MIN_ADS_FOR_DOGS_WITHDRAWAL = 5;
-    const adsWatched = parseInt(user.total_ads_watched || 0, 10);
+    // Filter 3: Require 5 fresh ads watched per daily DOGS withdrawal (anti-bot + revenue)
+    const adsWatched = await getDogsWithdrawalAdsCount(client, tidStr);
     if (adsWatched < MIN_ADS_FOR_DOGS_WITHDRAWAL) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        error: `Please watch at least ${MIN_ADS_FOR_DOGS_WITHDRAWAL} ads in the Mini App before withdrawing DOGS (${adsWatched}/${MIN_ADS_FOR_DOGS_WITHDRAWAL} watched). Bots cannot watch ads — this keeps withdrawals safe!`,
-        total_ads_watched: adsWatched,
+        error: `Watch ${MIN_ADS_FOR_DOGS_WITHDRAWAL} ads before placing a DOGS withdrawal (${adsWatched}/${MIN_ADS_FOR_DOGS_WITHDRAWAL} watched).`,
+        requires_withdrawal_ads: true,
+        dogs_withdrawal_ads_watched: adsWatched,
         min_ads_required: MIN_ADS_FOR_DOGS_WITHDRAWAL,
       });
     }
@@ -561,6 +649,16 @@ publicRouter.post('/withdraw', async (req, res) => {
        VALUES ($1, $2, $3, 'pending', $4, $5)
        RETURNING *`,
       [tidStr, amount, targetWallet, fraud.flagged, fraud.reason]
+    );
+
+    // Consume the 5 withdrawal ads so the next daily DOGS withdrawal requires 5 fresh ads
+    await client.query(
+      `UPDATE ad_views
+       SET claimed = TRUE
+       WHERE telegram_id::text = $1
+         AND ad_type = 'dogs_withdrawal_ad'
+         AND COALESCE(claimed, FALSE) = FALSE`,
+      [tidStr]
     );
 
     await client.query('COMMIT');

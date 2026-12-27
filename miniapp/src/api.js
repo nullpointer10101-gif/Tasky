@@ -472,6 +472,12 @@ export const getDogsStatus = withMock(
   (telegram_id) => () => api.get(`/api/dogs/status/${telegram_id}?_t=${Date.now()}`)
 )
 
+export const watchDogsWithdrawalAd = withMock(
+  { success: true, dogs_withdrawal_ads_watched: 1, min_ads_required: 5, ready_to_withdraw: false },
+  (telegram_id, ad_network = 'adexium') => () =>
+    api.post('/api/dogs/watch-withdrawal-ad', { telegram_id, ad_network })
+)
+
 export const requestDogsWithdrawal = withMock(
   { success: true, auto_payout_started: true, message: 'DOGS withdrawal submitted!' },
   (telegram_id, dogs_amount, wallet_address, claim_source = 'campaign') => () => api.post('/api/dogs/withdraw', { telegram_id, dogs_amount, wallet_address, claim_source })
