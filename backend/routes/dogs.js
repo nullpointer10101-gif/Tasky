@@ -623,6 +623,19 @@ publicRouter.post('/withdraw', async (req, res) => {
     }
     const targetWallet = canonicalInfo.nonBounceable;
 
+    // Direct block if this wallet belongs to any permanently banned spam/bot account
+    const bannedWalletRes = await client.query(
+      `SELECT 1 FROM dogs_withdrawals dw
+       JOIN users u ON u.telegram_id::text = dw.telegram_id::text
+       WHERE u.is_banned = TRUE AND dw.wallet_address = ANY($1)
+       LIMIT 1`,
+      [canonicalInfo.variants]
+    );
+    if (bannedWalletRes.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This wallet is permanently blocked due to spam/bot activity.' });
+    }
+
     // Serialize concurrent withdrawals targeting the exact same TON wallet (prevents multi-account race bypasses)
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`dogs_wallet:${canonicalInfo.raw}`]);
 
@@ -911,8 +924,9 @@ adminRouter.post('/withdrawals/:id/approve', async (req, res) => {
 // POST /api/admin/dogs/withdrawals/:id/reject
 adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
   const { id } = req.params;
-  const reason = (req.body?.rejection_reason || 'Withdrawal rejected by admin.').trim();
-  const shouldRefund = req.body?.refund !== false;
+  const banUser = Boolean(req.body?.ban_user);
+  const reason = (req.body?.rejection_reason || (banUser ? 'Permanently blocked for spam/bot activity.' : 'Withdrawal rejected by admin.')).trim();
+  const shouldRefund = banUser ? false : req.body?.refund !== false;
   const client = await pool.connect();
 
   try {
@@ -932,7 +946,12 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
       `UPDATE dogs_withdrawals SET status = 'rejected', rejection_reason = $1, processed_at = NOW() WHERE id = $2`,
       [reason, id]
     );
-    if (shouldRefund) {
+    if (banUser) {
+      await client.query(
+        `UPDATE users SET is_banned = TRUE, dogs_balance = 0 WHERE telegram_id = $1`,
+        [w.telegram_id]
+      );
+    } else if (shouldRefund) {
       await client.query(
         `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
         [w.dogs_amount, w.telegram_id]
@@ -944,14 +963,14 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
     if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
       bot.sendMessage(
         w.telegram_id,
-        `❌ <b>DOGS Withdrawal Rejected</b>\n\n` +
-        `Your withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected${shouldRefund ? ' and refunded to your DOGS balance' : ' (no refund issued)'}.\n` +
-        `<b>Reason:</b> ${reason}`,
+        banUser
+          ? `⛔ <b>Account Permanently Blocked</b>\n\nYour DOGS withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected and your account has been permanently banned.\n<b>Reason:</b> ${reason}`
+          : `❌ <b>DOGS Withdrawal Rejected</b>\n\nYour withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected${shouldRefund ? ' and refunded to your DOGS balance' : ' (no refund issued)'}.\n<b>Reason:</b> ${reason}`,
         { parse_mode: 'HTML' }
       ).catch(() => {});
     }
 
-    res.json({ success: true, refunded: shouldRefund });
+    res.json({ success: true, refunded: shouldRefund, banned: banUser });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('[DOGS Admin] reject error:', err);
@@ -1248,8 +1267,8 @@ adminRouter.post('/users/:telegram_id(\\d+)/adjust-balance', async (req, res) =>
 
 // POST /api/admin/dogs/withdrawals/bulk-reject-flagged
 adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
-  const { rejection_reason, refund = false } = req.body || {};
-  const reason = (rejection_reason && String(rejection_reason).trim()) || 'Flagged suspicious activity';
+  const { rejection_reason, refund = false, ban_users = true } = req.body || {};
+  const reason = (rejection_reason && String(rejection_reason).trim()) || 'Flagged spam/bot activity — permanently blocked';
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1268,7 +1287,12 @@ adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
         `UPDATE dogs_withdrawals SET status = 'rejected', rejection_reason = $1, processed_at = NOW() WHERE id = $2`,
         [reason, w.id]
       );
-      if (refund) {
+      if (ban_users) {
+        await client.query(
+          `UPDATE users SET is_banned = TRUE, dogs_balance = 0 WHERE telegram_id = $1`,
+          [w.telegram_id]
+        );
+      } else if (refund) {
         await client.query(
           `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
           [parseFloat(w.dogs_amount), w.telegram_id]
@@ -1279,8 +1303,11 @@ adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
     res.json({
       success: true,
       rejected_count: flaggedRes.rows.length,
-      refunded: Boolean(refund),
-      message: `Rejected ${flaggedRes.rows.length} flagged DOGS withdrawal(s)${refund ? ' (refunded)' : ' (no refund)'}`
+      refunded: Boolean(!ban_users && refund),
+      banned: Boolean(ban_users),
+      message: ban_users
+        ? `Permanently blocked & rejected ${flaggedRes.rows.length} flagged spam account(s)`
+        : `Rejected ${flaggedRes.rows.length} flagged DOGS withdrawal(s)${refund ? ' (refunded)' : ' (no refund)'}`
     });
   } catch (err) {
     await client.query('ROLLBACK');

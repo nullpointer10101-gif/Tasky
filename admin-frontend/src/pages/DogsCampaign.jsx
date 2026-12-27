@@ -33,6 +33,7 @@ export default function DogsCampaign() {
   const [warningId, setWarningId] = useState(null);
   const [wdSearch, setWdSearch] = useState('');
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [pendingSubFilter, setPendingSubFilter] = useState('all'); // 'all' | 'real' | 'spam'
   const [bulkRejecting, setBulkRejecting] = useState(false);
 
   // Quick User Lookup, Adjust DOGS & Trust State
@@ -296,20 +297,40 @@ export default function DogsCampaign() {
     }
   };
 
+  const handleBlockAndReject = async (item) => {
+    const label = item.username ? `@${item.username}` : (item.first_name || item.telegram_id);
+    if (!window.confirm(`PERMANENTLY BLOCK ${label} (ID: ${item.telegram_id}) and reject ${parseFloat(item.dogs_amount)} DOGS without refund? Their account and wallet will be blocked from future withdrawals.`)) return;
+    setProcessingId(item.id);
+    try {
+      await api.post(`/dogs/withdrawals/${item.id}/reject`, {
+        ban_user: true,
+        refund: false,
+        rejection_reason: 'Permanently blocked for spam/bot activity.',
+      });
+      toast.success(`⛔ Permanently blocked ${label} & rejected withdrawal`);
+      fetchOverview();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to block & reject');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
   const handleBulkRejectFlagged = async () => {
     const flaggedPending = withdrawals.filter(w => w.status === 'pending' && w.is_flagged);
     if (flaggedPending.length === 0) return toast.error('No flagged pending withdrawals');
-    if (!window.confirm(`Reject ALL ${flaggedPending.length} flagged pending DOGS withdrawals without refund?`)) return;
+    if (!window.confirm(`PERMANENTLY BLOCK & REJECT ALL ${flaggedPending.length} flagged spam accounts without refund?`)) return;
     setBulkRejecting(true);
     try {
       const res = await api.post('/dogs/withdrawals/bulk-reject-flagged', {
-        rejection_reason: 'Flagged suspicious referral/bot activity.',
+        rejection_reason: 'Flagged spam/bot activity — permanently blocked.',
         refund: false,
+        ban_users: true,
       });
-      toast.success(res.data?.message || 'Flagged withdrawals rejected');
+      toast.success(res.data?.message || 'Flagged spam accounts permanently blocked & rejected');
       fetchOverview();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Bulk reject failed');
+      toast.error(err.response?.data?.error || 'Bulk block failed');
     } finally {
       setBulkRejecting(false);
     }
@@ -318,6 +339,10 @@ export default function DogsCampaign() {
   const withdrawals = data?.withdrawals || [];
   const filtered = withdrawals.filter(w => {
     if (filter !== 'all' && w.status !== filter) return false;
+    if (filter === 'pending') {
+      if (pendingSubFilter === 'real' && w.is_flagged) return false;
+      if (pendingSubFilter === 'spam' && !w.is_flagged) return false;
+    }
     if (onlyFlagged && !w.is_flagged) return false;
     if (wdSearch.trim()) {
       const q = wdSearch.trim().toLowerCase();
@@ -327,6 +352,7 @@ export default function DogsCampaign() {
     return true;
   });
   const flaggedPendingCount = withdrawals.filter(w => w.status === 'pending' && w.is_flagged).length;
+  const realPendingCount = withdrawals.filter(w => w.status === 'pending' && !w.is_flagged).length;
   const approvedCount = withdrawals.filter(w => w.status === 'approved').length;
   const treasuryBal = Number(data?.treasuryDogs?.balance || 0);
   const treasuryWalletAddr = data?.treasuryWalletAddress || data?.treasuryDogs?.walletAddress || '';
@@ -630,9 +656,35 @@ export default function DogsCampaign() {
                     : 'bg-surface-soft text-ink-soft border-border hover:text-ink'
                 }`}
               >
-                {tab}{tab === 'approved' ? ` (${approvedCount})` : ''}
+                {tab}{tab === 'approved' ? ` (${approvedCount})` : tab === 'pending' ? ` (${realPendingCount + flaggedPendingCount})` : ''}
               </button>
             ))}
+            {filter === 'pending' && (
+              <div className="flex items-center gap-1.5 pl-1 border-l border-border">
+                <button
+                  type="button"
+                  onClick={() => setPendingSubFilter(v => v === 'real' ? 'all' : 'real')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all flex items-center gap-1 ${
+                    pendingSubFilter === 'real'
+                      ? 'bg-emerald-500 text-black border-emerald-500'
+                      : 'bg-surface-soft text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10'
+                  }`}
+                >
+                  <ShieldCheck size={12} /> Real ({realPendingCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingSubFilter(v => v === 'spam' ? 'all' : 'spam')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all flex items-center gap-1 ${
+                    pendingSubFilter === 'spam'
+                      ? 'bg-rose-500 text-white border-rose-500'
+                      : 'bg-surface-soft text-rose-300 border-rose-500/30 hover:bg-rose-500/10'
+                  }`}
+                >
+                  <ShieldAlert size={12} /> Spam ({flaggedPendingCount})
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setOnlyFlagged(v => !v)}
@@ -664,7 +716,7 @@ export default function DogsCampaign() {
                 disabled={bulkRejecting}
                 className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-xs uppercase hover:bg-rose-500/30 disabled:opacity-50"
               >
-                {bulkRejecting ? 'Rejecting...' : `Reject All Flagged (${flaggedPendingCount})`}
+                {bulkRejecting ? 'Blocking...' : `Block All Spam (${flaggedPendingCount})`}
               </button>
             )}
           </div>
@@ -813,6 +865,14 @@ export default function DogsCampaign() {
                         className="px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-black text-xs uppercase flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <CheckCircle size={13} /> Mark Paid
+                      </button>
+                      <button
+                        onClick={() => handleBlockAndReject(item)}
+                        disabled={processingId === item.id}
+                        className="px-3 py-2 rounded-xl bg-rose-600/30 text-rose-200 border border-rose-500/50 font-black text-xs uppercase flex items-center gap-1.5 hover:bg-rose-600/45 disabled:opacity-50"
+                        title="Permanently ban this account & wallet and reject without refund"
+                      >
+                        <ShieldAlert size={13} /> Block & Reject
                       </button>
                       <button
                         onClick={() => setRejectModalItem(item)}
