@@ -13,6 +13,17 @@ const ADEXIUM_WID        = 'e93d690f-bdc3-4ed5-8d9f-8f208afa3774';
 const MINIADS_BLOCK_ID = 'mb-667a558f1f';
 const MINIADS_BOT_ID   = '8286005446';
 
+// TADS Config (reads data-app from index.html; optional widgetId via VITE_TADS_WIDGET_ID)
+const TADS_WIDGET_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TADS_WIDGET_ID) || '';
+
+function isTadsConfigured() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  const tag = document.querySelector('script[src*="w.tads.me/widget.js"]');
+  const appKey = tag?.getAttribute('data-app') || '';
+  if (!appKey || appKey === 'YOUR_APP_KEY') return false;
+  return Boolean(window.tads && typeof window.tads.init === 'function');
+}
+
 let miniAdsController = null;
 
 /**
@@ -250,12 +261,89 @@ export function showMiniAdsInterstitial() {
 }
 
 /**
+ * Executes a TADS fullscreen rewarded ad via window.tads.init({ type: 'fullscreen' }).
+ */
+export async function showTadsRewarded() {
+  if (!isTadsConfigured()) {
+    return {
+      success: false,
+      network: 'tads',
+      state: 'not_configured',
+      error: 'TADS SDK not configured yet.'
+    };
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    try {
+      const initOpts = {
+        type: 'fullscreen',
+        debug: false,
+        onShowReward: (adId) => {
+          console.log('[AdManager] ✅ TADS fullscreen rewarded ad completed:', adId);
+          finish({ success: true, network: 'tads', adId });
+        },
+        onAdsNotFound: () => {
+          console.warn('[AdManager] TADS no ads found.');
+          finish({ success: false, network: 'tads', state: 'no_fill', error: 'No TADS ad available right now.' });
+        }
+      };
+      if (TADS_WIDGET_ID) {
+        initOpts.widgetId = TADS_WIDGET_ID;
+      }
+
+      const tadsController = window.tads.init(initOpts);
+      if (!tadsController || typeof tadsController.showAd !== 'function') {
+        finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
+        return;
+      }
+
+      console.log('[AdManager] 🚀 Executing TADS fullscreen rewarded ad...');
+      tadsController.showAd().catch((err) => {
+        console.warn('[AdManager] TADS showAd error:', err);
+        finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
+      });
+
+      setTimeout(() => {
+        finish({ success: false, network: 'tads', state: 'timeout', error: 'TADS ad timed out.' });
+      }, 30000);
+    } catch (err) {
+      console.error('[AdManager] TADS init/show exception:', err);
+      finish({ success: false, network: 'tads', state: 'error', error: 'TADS initialization error.' });
+    }
+  });
+}
+
+/**
  * Fallback right after Adexium:
- * Only runs MiniEmpire / Mini Ads (no 3rd fallback).
+ * 50% TADS / 50% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
-  console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium...');
-  return await showMiniAdsRewarded(providerName);
+  if (!isTadsConfigured()) {
+    console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium (TADS key pending)...');
+    return await showMiniAdsRewarded(providerName);
+  }
+
+  const useTadsFirst = Math.random() < 0.5;
+  if (useTadsFirst) {
+    console.log('[AdManager] 🔄 50/50 Fallback: Trying TADS first...');
+    const tadsRes = await showTadsRewarded();
+    if (tadsRes.success) return tadsRes;
+    console.log('[AdManager] 🔄 TADS had no fill/failed — cross-falling back to Mini Ads (MiniEmpire)...');
+    return await showMiniAdsRewarded(providerName);
+  } else {
+    console.log('[AdManager] 🔄 50/50 Fallback: Trying Mini Ads (MiniEmpire) first...');
+    const miniRes = await showMiniAdsRewarded(providerName);
+    if (miniRes.success) return miniRes;
+    console.log('[AdManager] 🔄 Mini Ads had no fill/failed — cross-falling back to TADS...');
+    return await showTadsRewarded();
+  }
 }
 
 /**
