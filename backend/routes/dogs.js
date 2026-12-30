@@ -295,6 +295,31 @@ async function getDogsWithdrawalAdsCount(db, tidStr) {
   return rows[0]?.cnt || 0;
 }
 
+async function getMilestoneReferralStatus(db, tidStr) {
+  const [wdRes, refRes] = await Promise.all([
+    db.query(
+      `SELECT COUNT(*)::int AS cnt FROM dogs_withdrawals WHERE telegram_id::text = $1 AND status = 'approved'`,
+      [tidStr]
+    ),
+    db.query(
+      `SELECT GREATEST(
+         COALESCE((SELECT valid_referrals FROM users WHERE telegram_id::text = $1 LIMIT 1), 0),
+         (SELECT COUNT(DISTINCT dr.referred_telegram_id)::int FROM dogs_referral_rewards dr WHERE dr.referrer_telegram_id::text = $1),
+         (SELECT COUNT(DISTINCT r.referred_telegram_id)::int FROM referrals r WHERE r.referrer_telegram_id::text = $1 AND COALESCE(r.reward_paid, FALSE) = TRUE)
+       )::int AS valid_cnt`,
+      [tidStr]
+    ),
+  ]);
+  const approvedWithdrawalsCount = wdRes.rows[0]?.cnt || 0;
+  const validReferralsCount = refRes.rows[0]?.valid_cnt || 0;
+  return {
+    approvedWithdrawalsCount,
+    validReferralsCount,
+    requiresValidRefMilestone: approvedWithdrawalsCount >= 10,
+    hasMetValidRefMilestone: validReferralsCount >= 1,
+  };
+}
+
 // ─── PUBLIC USER ROUTER (/api/dogs) ───────────────────────────────────────────
 const publicRouter = express.Router();
 
@@ -356,7 +381,10 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       serverNowIso,
     } = effectiveQuota;
 
-    const dogsAdsWatched = await getDogsWithdrawalAdsCount(pool, tidStr);
+    const [dogsAdsWatched, milestoneStatus] = await Promise.all([
+      getDogsWithdrawalAdsCount(pool, tidStr),
+      getMilestoneReferralStatus(pool, tidStr),
+    ]);
 
     res.json({
       active: settings.active !== false,
@@ -370,6 +398,10 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       subsequent_min_withdrawal: userLimits.subsequentMinWithdrawal,
       is_first_withdrawal: userLimits.isFirstWithdrawal,
       previous_withdrawals_count: userLimits.previousWithdrawalsCount,
+      approved_withdrawals_count: milestoneStatus.approvedWithdrawalsCount,
+      requires_valid_ref_milestone: milestoneStatus.requiresValidRefMilestone,
+      has_met_valid_ref_milestone: milestoneStatus.hasMetValidRefMilestone,
+      milestone_valid_referrals_count: milestoneStatus.validReferralsCount,
       has_purchased_plan: userLimits.hasPurchasedPlan,
       has_custom_limits: userLimits.hasCustomLimits,
       custom_min_withdrawal: userLimits.customMinWithdrawal,
@@ -549,7 +581,8 @@ publicRouter.post('/withdraw', async (req, res) => {
     const maxWithdraw = userLimits.maxWithdrawal;
     const userRes = await client.query(
       `SELECT telegram_id, username, first_name, dogs_balance, gram_wallet_address, wallet_address,
-              is_banned, total_ads_watched, created_at, channels_v3_verified, referred_by
+              is_banned, total_ads_watched, created_at, channels_v3_verified, referred_by,
+              COALESCE(is_trusted_dogs, FALSE) AS is_trusted_dogs
        FROM users WHERE telegram_id::text = $1 FOR UPDATE`,
       [tidStr]
     );
@@ -604,6 +637,18 @@ publicRouter.post('/withdraw', async (req, res) => {
         requires_withdrawal_ads: true,
         dogs_withdrawal_ads_watched: adsWatched,
         min_ads_required: MIN_ADS_FOR_DOGS_WITHDRAWAL,
+      });
+    }
+
+    // Filter 4: Milestone #10+ DOGS withdrawals require at least 1 valid referral
+    const milestone = await getMilestoneReferralStatus(client, tidStr);
+    if (milestone.requiresValidRefMilestone && !milestone.hasMetValidRefMilestone) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `You've completed ${milestone.approvedWithdrawalsCount} DOGS payouts! Invite at least 1 valid friend to unlock #11+ withdrawals. Your friend must open Tasky via your link, verify all 4 channels, and complete at least 3 tasks (or 1 Gram claim).`,
+        requires_valid_ref_milestone: true,
+        approved_withdrawals_count: milestone.approvedWithdrawalsCount,
+        valid_referrals_count: milestone.validReferralsCount,
       });
     }
 

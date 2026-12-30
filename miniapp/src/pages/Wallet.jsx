@@ -735,6 +735,47 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     );
                   })()}
 
+                  {dogsInfo?.requires_valid_ref_milestone && !dogsInfo?.has_met_valid_ref_milestone && (
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-amber-300">
+                            🎯 #{Number(dogsInfo?.approved_withdrawals_count || 10)} Payout Milestone: Invite 1 Valid Friend
+                          </p>
+                          <p className="text-[11px] text-ink-soft leading-relaxed">
+                            You have reached <strong className="text-ink">10+ DOGS payouts</strong>. To unlock further withdrawals, invite <strong className="text-ink">1 valid friend</strong>.
+                          </p>
+                          <p className="text-[10.5px] text-ink-soft leading-relaxed">
+                            <strong className="text-ink">How your friend verifies their ID:</strong> ① Open @TaskyAppbot via your link ② Join &amp; verify all 4 official channels ③ Complete at least <strong>3 tasks</strong> (or 1 Gram claim).
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {dogsInfo?.referral_link && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(dogsInfo.referral_link);
+                              showToast('Referral link copied! Share it with 1 friend.', 'success');
+                            }}
+                            className="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-400 text-black text-[11px] font-bold hover:opacity-90 transition-opacity"
+                          >
+                            Copy Invite Link
+                          </button>
+                        )}
+                        {navigate && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('referral')}
+                            className="py-1.5 px-2.5 rounded-lg bg-surface-soft border border-border text-ink text-[11px] font-bold hover:bg-surface transition-colors"
+                          >
+                            Referral Tab →
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <Button
                     variant="primary"
                     onClick={handleWithdrawDogs}
@@ -742,6 +783,7 @@ export default function Wallet({ user, refreshUser, navigate }) {
                       isWithdrawingDogs ||
                       dogsInfo?.has_pending_withdrawal ||
                       dogsInfo?.has_reached_daily_limit ||
+                      (dogsInfo?.requires_valid_ref_milestone && !dogsInfo?.has_met_valid_ref_milestone) ||
                       Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0) < Number(dogsInfo?.min_ads_required ?? 5) ||
                       !withdrawDogsAmount ||
                       parseFloat(withdrawDogsAmount) < minDogs
