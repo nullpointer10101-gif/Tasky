@@ -201,15 +201,20 @@ export default function Gram({ user, refreshUser }) {
 
     setIsWatchingAd(true);
     try {
-      const startPromise = startWatchGramAd(user?.telegram_id, 'adexium').catch(() => null);
+      // Ensure server ad session is created BEFORE showing the ad so valid views always credit
+      const startRes = await startWatchGramAd(user?.telegram_id, 'adexium').catch(() => null);
+      const sessionToken = startRes?.data?.session_token || null;
+      if (!sessionToken) {
+        showToast(startRes?.error || 'Could not start ad verification. Please tap Watch Ad again.', 'error');
+        return;
+      }
+
       const adResult = await showRewardedAd('adexium');
       if (!adResult.success) {
         showToast(adResult.error || 'You must watch the entire ad to get progress.', 'error');
         return;
       }
 
-      const startRes = await startPromise;
-      const sessionToken = startRes?.data?.session_token || null;
       const networkName = adResult.network === 'miniads'
         ? 'Mini Ads'
         : adResult.network === 'gigapub'

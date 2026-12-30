@@ -18,6 +18,7 @@ const GIGAPUB_SCRIPT_URL = 'https://ad.gigapub.tech/script?id=7451';
 const GIGAPUB_SCRIPT_ID  = 'gigapub-ad-sdk';
 
 let miniAdsController = null;
+let activeAdInFlight = false;
 
 /**
  * Creates the Mini Ads controller ONCE (singleton) as soon as the app loads.
@@ -247,24 +248,24 @@ export async function showMiniAdsRewarded(providerName = 'miniads') {
 
 /**
  * Shows an ad right after a user completes/submits a non-ad task:
- * 1st: Adexium interstitial -> 2nd fallback: Mini Ads (MiniEmpire).
- * Non-blocking so task rewards and UI remain instant.
+ * Uses the global single-ad lock so two providers never run at once.
  */
 export async function showPostTaskAd() {
   try {
-    console.log('[AdManager] 🎬 Triggering post-task ad (1st Adexium -> 2nd Mini Ads)...');
-    return await showAdexiumAd(true);
+    if (activeAdInFlight) return { success: false, state: 'busy' };
+    return await showRewardedAd();
   } catch (_) {
     return { success: false };
   }
 }
 
 /**
- * Shows a non-blocking break ad: 1st Adexium -> MiniEmpire.
+ * Shows a non-blocking break ad through the same single-ad lock.
  */
 export function showMiniAdsInterstitial() {
   try {
-    showAdexiumAd(true).catch(() => {});
+    if (activeAdInFlight) return;
+    showRewardedAd().catch(() => {});
   } catch (_) {}
 }
 
@@ -334,11 +335,11 @@ export async function showGigaPubDirect() {
       };
     }
 
-    if (elapsedSec < 10.0) {
+    if (elapsedSec < 3.5) {
       return {
         success: false,
         network: 'gigapub',
-        error: `Ad was closed early (${elapsedSec.toFixed(1)}s). You must watch at least 10 seconds to receive credit.`
+        error: `Ad was closed early (${elapsedSec.toFixed(1)}s). Please watch the full ad to receive credit.`
       };
     }
 
@@ -556,16 +557,46 @@ export async function showMonetagAd() {
 }
 
 /**
- * Rewarded Ads Router:
- * ALWAYS runs 1st: Adexium -> 2nd (Fallback): Mini Ads (MiniEmpire)
- * No 3rd fallback.
+ * Rewarded Ads Router (Strictly ONE provider runs at a time):
+ * 1st: Adexium -> 2nd (if Adexium fails/no-fill): GigaPub -> 3rd (last resort): MiniEmpire (Mini Ads)
  */
 export async function showRewardedAd() {
   if (typeof window !== 'undefined' && window.location.search.includes('mock=true')) {
     return { success: true, network: 'mock' };
   }
-  console.log('[AdManager] 🎯 Executing Ad Chain (1st Adexium -> 2nd Mini Ads)...');
-  return await showAdexiumAd(true);
+  if (activeAdInFlight) {
+    return {
+      success: false,
+      state: 'busy',
+      error: 'An ad is already running. Please finish watching it first.'
+    };
+  }
+
+  activeAdInFlight = true;
+  try {
+    console.log('[AdManager] 🎯 Executing Waterfall (1st Adexium -> 2nd GigaPub -> 3rd MiniEmpire)...');
+
+    // 1st: Adexium (pure, no internal fallback so we control sequential waterfall cleanly)
+    const adexiumRes = await showAdexiumAd(false);
+    if (adexiumRes.success) return adexiumRes;
+    if (adexiumRes.error && (adexiumRes.error.includes('closed early') || adexiumRes.error.includes('at least 10 seconds'))) {
+      return adexiumRes;
+    }
+
+    // 2nd: GigaPub (only after Adexium fails / no-fill)
+    console.log('[AdManager] 🔄 Adexium unavailable — trying 2nd: GigaPub (Unit 7451)...');
+    const gigaRes = await showGigaPubDirect();
+    if (gigaRes.success) return gigaRes;
+    if (gigaRes.error && gigaRes.error.includes('closed early')) {
+      return gigaRes;
+    }
+
+    // 3rd: MiniEmpire / Mini Ads (last resort only)
+    console.log('[AdManager] 🔄 GigaPub unavailable — trying 3rd (last resort): Mini Ads (MiniEmpire)...');
+    return await showMiniAdsRewarded('miniads');
+  } finally {
+    activeAdInFlight = false;
+  }
 }
 
 // Backward-compatibility aliases
