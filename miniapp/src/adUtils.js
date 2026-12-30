@@ -13,21 +13,6 @@ const ADEXIUM_WID        = 'e93d690f-bdc3-4ed5-8d9f-8f208afa3774';
 const MINIADS_BLOCK_ID = 'mb-667a558f1f';
 const MINIADS_BOT_ID   = '8286005446';
 
-// TADS Config (reads data-app from index.html; placement ID: 14877)
-const TADS_WIDGET_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TADS_WIDGET_ID) || 14877;
-
-function isTadsConfigured() {
-  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
-  const tag = document.querySelector('script[src*="w.tads.me/widget.js"]');
-  const appKey = tag?.getAttribute('data-app') || '';
-  if (!appKey || appKey === 'YOUR_APP_KEY') return false;
-  if (!TADS_WIDGET_ID) return false;
-  return Boolean(
-    (window.tads?.ads && typeof window.tads.ads.init === 'function') ||
-    (window.tads && typeof window.tads.init === 'function')
-  );
-}
-
 let miniAdsController = null;
 
 /**
@@ -254,7 +239,7 @@ export async function showPostTaskAd() {
 }
 
 /**
- * Shows a non-blocking break ad: 1st Adexium -> 80% TADS / 20% MiniEmpire.
+ * Shows a non-blocking break ad: 1st Adexium -> MiniEmpire.
  */
 export function showMiniAdsInterstitial() {
   try {
@@ -263,110 +248,12 @@ export function showMiniAdsInterstitial() {
 }
 
 /**
- * Executes a TADS fullscreen rewarded ad via window.tads.ads.init({ placement, type: 'FULLSCREEN_REWARDED' }).
- */
-export async function showTadsRewarded() {
-  if (!isTadsConfigured()) {
-    return {
-      success: false,
-      network: 'tads',
-      state: 'not_configured',
-      error: 'TADS SDK or widget ID not configured yet.'
-    };
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (result) => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-
-    try {
-      const onShowReward = (adId) => {
-        console.log('[AdManager] ✅ TADS FULLSCREEN_REWARDED ad completed:', adId);
-        finish({ success: true, network: 'tads', adId });
-      };
-      const onAdsNotFound = () => {
-        console.warn('[AdManager] TADS no ads found.');
-        finish({ success: false, network: 'tads', state: 'no_fill', error: 'No TADS ad available right now.' });
-      };
-
-      console.log(`[AdManager] 🚀 Executing TADS FULLSCREEN_REWARDED ad (placement: ${TADS_WIDGET_ID})...`);
-
-      if (window.tads?.ads && typeof window.tads.ads.init === 'function') {
-        const tadsAdPromise = window.tads.ads.init({
-          placement: TADS_WIDGET_ID,
-          type: 'FULLSCREEN_REWARDED',
-          onShowReward,
-          onAdsNotFound,
-        });
-
-        Promise.resolve(tadsAdPromise)
-          .then((controller) => {
-            if (!controller || typeof controller.showAd !== 'function') {
-              finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
-              return;
-            }
-            return controller.showAd();
-          })
-          .catch((err) => {
-            console.warn('[AdManager] TADS showAd error:', err);
-            finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
-          });
-      } else {
-        const tadsController = window.tads.init({
-          widgetId: TADS_WIDGET_ID,
-          type: 'fullscreen',
-          debug: false,
-          onShowReward,
-          onAdsNotFound,
-        });
-        if (!tadsController || typeof tadsController.showAd !== 'function') {
-          finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
-          return;
-        }
-        tadsController.showAd().catch((err) => {
-          console.warn('[AdManager] TADS legacy showAd error:', err);
-          finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
-        });
-      }
-
-      setTimeout(() => {
-        finish({ success: false, network: 'tads', state: 'timeout', error: 'TADS ad timed out.' });
-      }, 30000);
-    } catch (err) {
-      console.error('[AdManager] TADS init/show exception:', err);
-      finish({ success: false, network: 'tads', state: 'error', error: 'TADS initialization error.' });
-    }
-  });
-}
-
-/**
  * Fallback right after Adexium (1st):
- * 80% TADS / 20% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
+ * Runs MiniEmpire / Mini Ads (ready to swap/split with GIGAPUB).
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
-  if (!isTadsConfigured()) {
-    console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium (TADS key pending)...');
-    return await showMiniAdsRewarded(providerName);
-  }
-
-  const useTadsFirst = Math.random() < 0.8;
-  if (useTadsFirst) {
-    console.log('[AdManager] 🔄 80/20 Fallback: Trying TADS first (80%)...');
-    const tadsRes = await showTadsRewarded();
-    if (tadsRes.success) return tadsRes;
-    console.log('[AdManager] 🔄 TADS had no fill/failed — cross-falling back to Mini Ads (MiniEmpire)...');
-    return await showMiniAdsRewarded(providerName);
-  } else {
-    console.log('[AdManager] 🔄 80/20 Fallback: Trying Mini Ads (MiniEmpire) first (20%)...');
-    const miniRes = await showMiniAdsRewarded(providerName);
-    if (miniRes.success) return miniRes;
-    console.log('[AdManager] 🔄 Mini Ads had no fill/failed — cross-falling back to TADS...');
-    return await showTadsRewarded();
-  }
+  console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium...');
+  return await showMiniAdsRewarded(providerName);
 }
 
 /**
