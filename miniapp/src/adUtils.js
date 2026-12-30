@@ -39,8 +39,11 @@ export function initMiniAds() {
   return miniAdsController;
 }
 
-// Initialize singleton immediately at module load
-initMiniAds();
+// Lazy-initialize Mini Ads ONLY when needed as 3rd fallback (prevents MiniEmpire Auto Ads from hijacking Adexium)
+// Eagerly initialize Adexium at module load so 1st priority is always warm
+if (typeof window !== 'undefined') {
+  setTimeout(() => { try { initAdexium(); } catch (_) {} }, 0);
+}
 
 export function initGigaAds() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -166,9 +169,8 @@ export function getOrInitAdexiumWidget() {
 }
 
 export function prefetchGramAd() {
-  initMiniAds();
-  initGigaAds();
   initAdexium();
+  initGigaAds();
 }
 
 /**
@@ -357,23 +359,20 @@ export async function showGigaPubDirect() {
 
 /**
  * Fallback right after Adexium (1st):
- * 80% GigaPub (Unit 7451) / 20% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
+ * Strict Waterfall: 2nd GigaPub (Unit 7451) -> 3rd MiniEmpire (Mini Ads) as last resort only.
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
-  const useGigaFirst = Math.random() < 0.8;
-  if (useGigaFirst) {
-    console.log('[AdManager] 🔄 80/20 Fallback: Trying GigaPub (7451) first (80%)...');
-    const gigaRes = await showGigaPubDirect();
-    if (gigaRes.success) return gigaRes;
-    console.log('[AdManager] 🔄 GigaPub had no fill/failed — cross-falling back to Mini Ads (MiniEmpire)...');
-    return await showMiniAdsRewarded(providerName);
-  } else {
-    console.log('[AdManager] 🔄 80/20 Fallback: Trying Mini Ads (MiniEmpire) first (20%)...');
-    const miniRes = await showMiniAdsRewarded(providerName);
-    if (miniRes.success) return miniRes;
-    console.log('[AdManager] 🔄 Mini Ads had no fill/failed — cross-falling back to GigaPub (7451)...');
-    return await showGigaPubDirect();
+  console.log('[AdManager] 🔄 Adexium unavailable — trying 2nd priority: GigaPub (Unit 7451)...');
+  const gigaRes = await showGigaPubDirect();
+  if (gigaRes.success) return gigaRes;
+
+  // If user actively closed GigaPub early, do not switch to MiniEmpire — tell user to watch full ad
+  if (gigaRes.error && gigaRes.error.includes('closed early')) {
+    return gigaRes;
   }
+
+  console.log('[AdManager] 🔄 GigaPub unavailable — trying 3rd (last resort): Mini Ads (MiniEmpire)...');
+  return await showMiniAdsRewarded(providerName);
 }
 
 /**
@@ -392,13 +391,12 @@ export async function showAdexiumAd(allowFallback = true) {
   } catch (e) {}
 
   setupAdexiumTelegramEnv();
-  initMiniAds();
   initAdexium();
 
   let widget = getOrInitAdexiumWidget();
   if (!widget) {
     let waited = 0;
-    while (!widget && waited < 2000) {
+    while (!widget && waited < 4500) {
       await new Promise(r => setTimeout(r, 100));
       waited += 100;
       widget = getOrInitAdexiumWidget();
@@ -424,8 +422,13 @@ export async function showAdexiumAd(allowFallback = true) {
   return new Promise((resolve) => {
     let isSettled = false;
     let playbackCompleted = false;
+    let requestTimer = null;
 
     const cleanup = () => {
+      if (requestTimer) {
+        clearTimeout(requestTimer);
+        requestTimer = null;
+      }
       try {
         widget.off('adReceived', onAdReceived);
         widget.off('adPlaybackCompleted', onCompleted);
@@ -436,6 +439,11 @@ export async function showAdexiumAd(allowFallback = true) {
     };
 
     const onAdReceived = (ad) => {
+      // Adexium delivered an ad — cancel the request timeout so fallback never interrupts playback!
+      if (requestTimer) {
+        clearTimeout(requestTimer);
+        requestTimer = null;
+      }
       console.log('[AdManager] 🎯 Adexium adReceived — showing eligible ad instantly...');
       try {
         if (typeof widget.displayAd === 'function') {
@@ -518,15 +526,15 @@ export async function showAdexiumAd(allowFallback = true) {
       onError();
     }
 
-    // Safety timeout of 7 seconds: if Adexium doesn't answer within 7s, ensure ad comes via Mini Ads fallback
-    setTimeout(() => {
+    // Safety timeout of 10 seconds ONLY for receiving an ad response (cleared once adReceived fires)
+    requestTimer = setTimeout(() => {
       if (!isSettled) {
         isSettled = true;
         cleanup();
         if (playbackCompleted) {
           resolve({ success: true, network: 'adexium' });
         } else if (allowFallback) {
-          console.log('[AdManager] Adexium response timed out — ensuring ad displays via Mini Ads fallback...');
+          console.log('[AdManager] Adexium request timed out — falling back to GigaPub -> MiniEmpire...');
           showFallbackAfterAdexium('adexium').then(resolve);
         } else {
           resolve({
@@ -536,7 +544,7 @@ export async function showAdexiumAd(allowFallback = true) {
           });
         }
       }
-    }, 7000);
+    }, 10000);
   });
 }
 

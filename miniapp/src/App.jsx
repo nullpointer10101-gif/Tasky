@@ -21,7 +21,7 @@ import DogsCampaignModal, { DogsCampaignFloatingBubble } from './components/Dogs
 import PromoCodeModal from './components/PromoCodeModal'
 import WeeklyAdTournamentModal from './components/WeeklyAdTournamentModal'
 import { registerUser } from './api'
-import { initAdexium, initMiniAds } from './adUtils'
+import { initAdexium, initGigaAds } from './adUtils'
 import { AdminProvider } from './AdminContext'
 import ChannelVerification from './components/ChannelVerification'
 
@@ -167,8 +167,8 @@ export default function App() {
 
   useEffect(() => {
     boot();
-    initMiniAds();
     initAdexium();
+    initGigaAds();
   }, [tgUser]);
 
 

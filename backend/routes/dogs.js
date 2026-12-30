@@ -490,7 +490,7 @@ publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
   const sessionElapsedSec = (Date.now() - sessionData.created_at) / 1000;
   // One-time token: delete immediately to prevent replay
   global.dogsAdSessions.delete(session_token);
-  if (sessionElapsedSec < 7.0) {
+  if (sessionElapsedSec < 4.0) {
     return res.status(400).json({ error: 'Ad not completed. Please watch the full ad before closing.' });
   }
 
