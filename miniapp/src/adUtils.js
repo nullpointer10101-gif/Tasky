@@ -13,6 +13,10 @@ const ADEXIUM_WID        = 'e93d690f-bdc3-4ed5-8d9f-8f208afa3774';
 const MINIADS_BLOCK_ID = 'mb-667a558f1f';
 const MINIADS_BOT_ID   = '8286005446';
 
+// GigaPub Config
+const GIGAPUB_SCRIPT_URL = 'https://ad.gigapub.tech/script?id=7451';
+const GIGAPUB_SCRIPT_ID  = 'gigapub-ad-sdk';
+
 let miniAdsController = null;
 
 /**
@@ -38,7 +42,21 @@ export function initMiniAds() {
 // Initialize singleton immediately at module load
 initMiniAds();
 
-export function initGigaAds() {}
+export function initGigaAds() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!document.getElementById(GIGAPUB_SCRIPT_ID) && !document.querySelector('script[src*="ad.gigapub.tech/script"]')) {
+    try {
+      const s = document.createElement('script');
+      s.id = GIGAPUB_SCRIPT_ID;
+      s.src = GIGAPUB_SCRIPT_URL;
+      s.async = true;
+      document.head.appendChild(s);
+      console.log('[AdManager] 🚀 Initialized GigaPub ad SDK (Unit 7451)');
+    } catch (e) {
+      console.error('[AdManager] GigaPub script injection error:', e);
+    }
+  }
+}
 
 /**
  * Initializes the Adexium Ad SDK script & instance
@@ -149,6 +167,7 @@ export function getOrInitAdexiumWidget() {
 
 export function prefetchGramAd() {
   initMiniAds();
+  initGigaAds();
   initAdexium();
 }
 
@@ -247,13 +266,114 @@ export function showMiniAdsInterstitial() {
   } catch (_) {}
 }
 
+let gigaInFlight = false;
+
+/**
+ * Executes a GigaPub rewarded ad session using window.showGiga() (Unit 7451).
+ */
+export async function showGigaPubDirect() {
+  if (typeof window === 'undefined') {
+    return { success: false, network: 'gigapub', error: 'Browser environment required' };
+  }
+  if (gigaInFlight) {
+    return { success: false, network: 'gigapub', state: 'busy', error: 'An ad is already on screen.' };
+  }
+
+  initGigaAds();
+
+  const getFn = () =>
+    window.showGiga ||
+    window.showGigaPubAd ||
+    window.showGigaAd ||
+    (window.GigaPub && (window.GigaPub.showAd || window.GigaPub.show));
+
+  let fn = getFn();
+  if (typeof fn !== 'function') {
+    let waited = 0;
+    while (!getFn() && waited < 2500) {
+      await new Promise((r) => setTimeout(r, 100));
+      waited += 100;
+    }
+    fn = getFn();
+  }
+
+  if (typeof fn !== 'function') {
+    console.warn('[AdManager] GigaPub SDK unit 7451 not ready.');
+    return { success: false, network: 'gigapub', state: 'error', error: 'GigaPub SDK warming up.' };
+  }
+
+  gigaInFlight = true;
+  const startTime = Date.now();
+  try {
+    console.log('[AdManager] 🚀 Executing GigaPub rewarded ad (Unit 7451)...');
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('ad_timeout')), 45000)
+    );
+    const result = await Promise.race([
+      fn.call(window.GigaPub || window),
+      timeoutPromise
+    ]);
+
+    const elapsedSec = (Date.now() - startTime) / 1000;
+    if (
+      result === false ||
+      (result && typeof result === 'object' && (
+        result.completed === false ||
+        result.status === 'error' ||
+        result.userClosed === true ||
+        result.skipped === true ||
+        result.canceled === true
+      ))
+    ) {
+      return {
+        success: false,
+        network: 'gigapub',
+        error: 'Ad was closed early. You must watch the entire ad to get credit.'
+      };
+    }
+
+    if (elapsedSec < 10.0) {
+      return {
+        success: false,
+        network: 'gigapub',
+        error: `Ad was closed early (${elapsedSec.toFixed(1)}s). You must watch at least 10 seconds to receive credit.`
+      };
+    }
+
+    console.log(`[AdManager] ✅ GigaPub ad completed (${elapsedSec.toFixed(1)}s)`);
+    return { success: true, network: 'gigapub' };
+  } catch (err) {
+    console.warn('[AdManager] GigaPub ad error:', err?.message || err);
+    return {
+      success: false,
+      network: 'gigapub',
+      state: 'error',
+      error: 'GigaPub ad unavailable or closed early.'
+    };
+  } finally {
+    gigaInFlight = false;
+  }
+}
+
 /**
  * Fallback right after Adexium (1st):
- * Runs MiniEmpire / Mini Ads (ready to swap/split with GIGAPUB).
+ * 80% GigaPub (Unit 7451) / 20% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
-  console.log('[AdManager] 🔄 Falling back to Mini Ads (MiniEmpire) after Adexium...');
-  return await showMiniAdsRewarded(providerName);
+  const useGigaFirst = Math.random() < 0.8;
+  if (useGigaFirst) {
+    console.log('[AdManager] 🔄 80/20 Fallback: Trying GigaPub (7451) first (80%)...');
+    const gigaRes = await showGigaPubDirect();
+    if (gigaRes.success) return gigaRes;
+    console.log('[AdManager] 🔄 GigaPub had no fill/failed — cross-falling back to Mini Ads (MiniEmpire)...');
+    return await showMiniAdsRewarded(providerName);
+  } else {
+    console.log('[AdManager] 🔄 80/20 Fallback: Trying Mini Ads (MiniEmpire) first (20%)...');
+    const miniRes = await showMiniAdsRewarded(providerName);
+    if (miniRes.success) return miniRes;
+    console.log('[AdManager] 🔄 Mini Ads had no fill/failed — cross-falling back to GigaPub (7451)...');
+    return await showGigaPubDirect();
+  }
 }
 
 /**
