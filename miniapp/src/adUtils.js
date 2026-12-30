@@ -13,15 +13,19 @@ const ADEXIUM_WID        = 'e93d690f-bdc3-4ed5-8d9f-8f208afa3774';
 const MINIADS_BLOCK_ID = 'mb-667a558f1f';
 const MINIADS_BOT_ID   = '8286005446';
 
-// TADS Config (reads data-app from index.html; optional widgetId via VITE_TADS_WIDGET_ID)
-const TADS_WIDGET_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TADS_WIDGET_ID) || '';
+// TADS Config (reads data-app from index.html; placement ID: 14877)
+const TADS_WIDGET_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TADS_WIDGET_ID) || 14877;
 
 function isTadsConfigured() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
   const tag = document.querySelector('script[src*="w.tads.me/widget.js"]');
   const appKey = tag?.getAttribute('data-app') || '';
   if (!appKey || appKey === 'YOUR_APP_KEY') return false;
-  return Boolean(window.tads && typeof window.tads.init === 'function');
+  if (!TADS_WIDGET_ID) return false;
+  return Boolean(
+    (window.tads?.ads && typeof window.tads.ads.init === 'function') ||
+    (window.tads && typeof window.tads.init === 'function')
+  );
 }
 
 let miniAdsController = null;
@@ -261,7 +265,7 @@ export function showMiniAdsInterstitial() {
 }
 
 /**
- * Executes a TADS fullscreen rewarded ad via window.tads.init({ type: 'fullscreen' }).
+ * Executes a TADS fullscreen rewarded ad via window.tads.ads.init({ placement, type: 'FULLSCREEN_REWARDED' }).
  */
 export async function showTadsRewarded() {
   if (!isTadsConfigured()) {
@@ -269,7 +273,7 @@ export async function showTadsRewarded() {
       success: false,
       network: 'tads',
       state: 'not_configured',
-      error: 'TADS SDK not configured yet.'
+      error: 'TADS SDK or widget ID not configured yet.'
     };
   }
 
@@ -282,33 +286,54 @@ export async function showTadsRewarded() {
     };
 
     try {
-      const initOpts = {
-        type: 'fullscreen',
-        debug: false,
-        onShowReward: (adId) => {
-          console.log('[AdManager] ✅ TADS fullscreen rewarded ad completed:', adId);
-          finish({ success: true, network: 'tads', adId });
-        },
-        onAdsNotFound: () => {
-          console.warn('[AdManager] TADS no ads found.');
-          finish({ success: false, network: 'tads', state: 'no_fill', error: 'No TADS ad available right now.' });
-        }
+      const onShowReward = (adId) => {
+        console.log('[AdManager] ✅ TADS FULLSCREEN_REWARDED ad completed:', adId);
+        finish({ success: true, network: 'tads', adId });
       };
-      if (TADS_WIDGET_ID) {
-        initOpts.widgetId = TADS_WIDGET_ID;
-      }
+      const onAdsNotFound = () => {
+        console.warn('[AdManager] TADS no ads found.');
+        finish({ success: false, network: 'tads', state: 'no_fill', error: 'No TADS ad available right now.' });
+      };
 
-      const tadsController = window.tads.init(initOpts);
-      if (!tadsController || typeof tadsController.showAd !== 'function') {
-        finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
-        return;
-      }
+      console.log(`[AdManager] 🚀 Executing TADS FULLSCREEN_REWARDED ad (placement: ${TADS_WIDGET_ID})...`);
 
-      console.log('[AdManager] 🚀 Executing TADS fullscreen rewarded ad...');
-      tadsController.showAd().catch((err) => {
-        console.warn('[AdManager] TADS showAd error:', err);
-        finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
-      });
+      if (window.tads?.ads && typeof window.tads.ads.init === 'function') {
+        const tadsAdPromise = window.tads.ads.init({
+          placement: TADS_WIDGET_ID,
+          type: 'FULLSCREEN_REWARDED',
+          onShowReward,
+          onAdsNotFound,
+        });
+
+        Promise.resolve(tadsAdPromise)
+          .then((controller) => {
+            if (!controller || typeof controller.showAd !== 'function') {
+              finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
+              return;
+            }
+            return controller.showAd();
+          })
+          .catch((err) => {
+            console.warn('[AdManager] TADS showAd error:', err);
+            finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
+          });
+      } else {
+        const tadsController = window.tads.init({
+          widgetId: TADS_WIDGET_ID,
+          type: 'fullscreen',
+          debug: false,
+          onShowReward,
+          onAdsNotFound,
+        });
+        if (!tadsController || typeof tadsController.showAd !== 'function') {
+          finish({ success: false, network: 'tads', state: 'error', error: 'TADS controller unavailable.' });
+          return;
+        }
+        tadsController.showAd().catch((err) => {
+          console.warn('[AdManager] TADS legacy showAd error:', err);
+          finish({ success: false, network: 'tads', state: 'error', error: err?.message || 'TADS ad closed or failed.' });
+        });
+      }
 
       setTimeout(() => {
         finish({ success: false, network: 'tads', state: 'timeout', error: 'TADS ad timed out.' });
