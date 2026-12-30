@@ -109,6 +109,7 @@ const DOGS_PLANS_CATALOG = {
     validity_days: 5,
     max_claims: 5,
     total_dogs: 22000,
+    one_time_only: true,
     is_visible: true,
     is_purchasable: true,
   },
@@ -128,6 +129,7 @@ const DOGS_PLANS_CATALOG = {
     validity_days: 10,
     max_claims: 10,
     total_dogs: 60000,
+    one_time_only: true,
     is_visible: true,
     is_purchasable: true,
   },
@@ -751,6 +753,19 @@ router.post('/create-invoice', async (req, res) => {
       }
     }
 
+    if (spec.one_time_only) {
+      const priorPurchase = await pool.query(
+        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = $2 LIMIT 1`,
+        [tidStr, spec.plan_key]
+      );
+      if (priorPurchase.rows.length > 0) {
+        return res.status(400).json({
+          error: `${spec.name} (${spec.price_gram} GRAM) is a one-time plan and can only be purchased once per account. Upgrade to 5G, 8G, 10G, or 50G for unlimited renewals!`,
+          one_time_limit_reached: true,
+        });
+      }
+    }
+
     const activePaid = await pool.query(
       `SELECT id FROM user_dogs_plans
        WHERE telegram_id::text = $1 AND plan_key = $2 AND status = 'active' AND expires_at > NOW() AND claims_made < max_claims`,
@@ -1065,6 +1080,19 @@ router.post('/verify-payment', async (req, res) => {
         message: `${spec.name} is already activated!`,
         plan: existingPlan.rows[0] ? enrichPlanRow(existingPlan.rows[0]) : null,
       });
+    }
+
+    if (spec.one_time_only) {
+      const priorPurchase = await pool.query(
+        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = $2 LIMIT 1`,
+        [tidStr, spec.plan_key]
+      );
+      if (priorPurchase.rows.length > 0) {
+        return res.status(400).json({
+          error: `${spec.name} (${spec.price_gram} GRAM) is a one-time plan and can only be purchased once per account.`,
+          one_time_limit_reached: true,
+        });
+      }
     }
 
     const activePaid = await pool.query(

@@ -378,6 +378,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const pastPlans = plansList.filter((p) => !activePlans.some((a) => a.id === p.id));
 
   const isPlanActive = (planKey) => activePlans.some((p) => p.plan_key === planKey);
+  const isOneTimeUsed = (plan) => Boolean(plan?.one_time_only && plansList.some((p) => p.plan_key === plan.plan_key));
 
   const handleActivateFree = async () => {
     if (!telegramId || actionLockRef.current || activatingFree) return;
@@ -410,6 +411,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
     if (!telegramId || !plan || actionLockRef.current || creatingInvoice) return;
     if (isPlanActive(plan.plan_key)) {
       showToast(`You already have an active ${plan.name}.`, 'info');
+      return;
+    }
+    if (isOneTimeUsed(plan)) {
+      showToast(`${plan.name} (${plan.price_gram} GRAM) is a one-time plan and has already been purchased on your account.`, 'info');
       return;
     }
     actionLockRef.current = true;
@@ -834,6 +839,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
             {catalog.filter((p) => p.plan_key !== 'exclusive_50g' && !p.is_exclusive).map((plan) => {
               const accent = getTierAccent(plan.plan_key);
               const activeNow = isPlanActive(plan.plan_key);
+              const oneTimeUsed = !activeNow && isOneTimeUsed(plan);
               const isFree = plan.payment_type === 'free';
               const isComingSoon = Boolean(plan.coming_soon || plan.payment_type === 'coming_soon');
 
@@ -893,7 +899,9 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                         {/* Dominant Price + CTA Row */}
                         <div
                           className={`w-full py-2 px-2.5 rounded-xl font-mono text-xs font-extrabold text-center shadow-sm ${
-                            plan.plan_key === 'top_dog_5000' || plan.plan_key === 'titan_5g'
+                            oneTimeUsed
+                              ? 'bg-surface-soft border border-border text-ink-faint'
+                              : plan.plan_key === 'top_dog_5000' || plan.plan_key === 'titan_5g'
                               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white'
                               : plan.plan_key === 'legend_8g'
                               ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white'
@@ -904,7 +912,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                               : 'bg-brand text-white'
                           }`}
                         >
-                          {isFree ? t('plans.free10Refs') : `${plan.price_gram} GRAM →`}
+                          {oneTimeUsed ? 'One-Time Used ✓' : isFree ? t('plans.free10Refs') : `${plan.price_gram} GRAM${plan.one_time_only ? ' · 1x' : ''} →`}
                         </div>
                       </>
                     ) : (
@@ -1154,10 +1162,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                     </div>
 
                     <Button
-                      variant={isPlanActive(selectedPlan.plan_key) ? 'secondary' : 'primary'}
+                      variant={isPlanActive(selectedPlan.plan_key) || isOneTimeUsed(selectedPlan) ? 'secondary' : 'primary'}
                       className="w-full py-3.5"
                       onClick={() => handleOpenPaidCheckout(selectedPlan)}
-                      disabled={isPlanActive(selectedPlan.plan_key) || creatingInvoice}
+                      disabled={isPlanActive(selectedPlan.plan_key) || isOneTimeUsed(selectedPlan) || creatingInvoice}
                     >
                       {creatingInvoice ? (
                         <>
@@ -1166,6 +1174,10 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
                       ) : isPlanActive(selectedPlan.plan_key) ? (
                         <>
                           <CheckCircle2 size={15} /> {t('plans.packCurrentlyActive')}
+                        </>
+                      ) : isOneTimeUsed(selectedPlan) ? (
+                        <>
+                          <Lock size={15} /> One-Time Plan Already Purchased
                         </>
                       ) : (
                         <>

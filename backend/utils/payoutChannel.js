@@ -377,6 +377,7 @@ async function broadcastPayoutProof(bot, {
     // 2. Fetch live user stats (VIP plan, depositor status, valid referrals, same-currency withdrawal attempts & last payout)
     let validReferrals = 0;
     let activePlanNames = [];
+    let primaryPlanProgress = null;
     let totalDepositedGram = 0;
     let withdrawalAttempt = 1;
     let lastWithdrawTs = null;
@@ -433,7 +434,7 @@ async function broadcastPayoutProof(bot, {
             [tidStr]
           ),
           pool.query(
-            `SELECT plan_name, plan_key
+            `SELECT plan_name, plan_key, COALESCE(claims_made, 0) AS claims_made, COALESCE(max_claims, 0) AS max_claims, expires_at
              FROM user_dogs_plans
              WHERE telegram_id::text = $1
                AND status = 'active'
@@ -471,6 +472,19 @@ async function broadcastPayoutProof(bot, {
           activePlanNames = plansRes.rows
             .map((p) => (p.plan_name || p.plan_key || '').replace(/[<>]/g, '').trim())
             .filter(Boolean);
+          const p0 = plansRes.rows[0];
+          const claimedDays = Math.max(0, parseInt(p0.claims_made || 0, 10));
+          const totalDays = Math.max(1, parseInt(p0.max_claims || 1, 10));
+          const remainingClaims = Math.max(0, totalDays - claimedDays);
+          const daysToExpiry = p0.expires_at
+            ? Math.max(0, Math.ceil((new Date(p0.expires_at).getTime() - Date.now()) / 86400000))
+            : remainingClaims;
+          primaryPlanProgress = {
+            claimedDays,
+            totalDays,
+            remainingClaims,
+            daysToExpiry,
+          };
         }
 
         const wdRows = wdRes.rows || [];
@@ -545,12 +559,16 @@ async function broadcastPayoutProof(bot, {
       ? `✨ ${tokenEmoji} <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`
       : `${tokenEmoji} <b>${amount} ${tokenUpper} PAID ON TON</b> ✅`;
 
+    const planProgressLine = primaryPlanProgress
+      ? `\n📅 <b>Plan Progress:</b> <b>${primaryPlanProgress.claimedDays}/${primaryPlanProgress.totalDays} days claimed</b> · <b>${primaryPlanProgress.remainingClaims}d left</b> (exp ${primaryPlanProgress.daysToExpiry}d)`
+      : '';
+
     const messageHtml =
 `${headerTitle}
 ━━━━━━━━━━━━━━━━━━
 
 👤 <b>User:</b> ${userHandle}
-${vipIcon} <b>Tier:</b> ${vipStatusText}
+${vipIcon} <b>Tier:</b> ${vipStatusText}${planProgressLine}
 👥 <b>Valid Refs:</b> <b>${validReferrals}</b>
 📊 <b>${tokenUpper} Payout:</b> ${payoutMeta}
 🏦 <b>Wallet:</b> <code>${maskWallet(wallet)}</code>
