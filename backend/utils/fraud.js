@@ -50,6 +50,14 @@ async function checkFraud(telegram_id, walletAddress, client, adsWatchedToday = 
     if (parseInt(claimDupRes.rows[0]?.cnt || 0) > 0) {
       flags.push('wallet_previously_claimed_by_another_user');
     }
+
+    const wdDupRes = await client.query(
+      `SELECT COUNT(DISTINCT telegram_id) as cnt FROM dogs_withdrawals WHERE wallet_address = ANY($1) AND telegram_id::text != $2 AND status IN ('approved', 'pending', 'processing')`,
+      [walletVariants, String(telegram_id)]
+    );
+    if (parseInt(wdDupRes.rows[0]?.cnt || 0) > 0) {
+      flags.push('wallet_previously_withdrawn_by_another_user');
+    }
   }
 
   // 2. Rapid Ad Clustering Check (Anti-Script / Anti-Bot)
