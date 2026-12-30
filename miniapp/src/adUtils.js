@@ -254,13 +254,11 @@ export async function showPostTaskAd() {
 }
 
 /**
- * Shows a non-blocking Mini Ads interstitial at natural breaks.
+ * Shows a non-blocking break ad: 1st Adexium -> 80% TADS / 20% MiniEmpire.
  */
 export function showMiniAdsInterstitial() {
   try {
-    const ad = initMiniAds();
-    if (!ad) return;
-    ad.show({ type: 'interstitial' }).catch(() => {});
+    showAdexiumAd(true).catch(() => {});
   } catch (_) {}
 }
 
@@ -346,8 +344,8 @@ export async function showTadsRewarded() {
 }
 
 /**
- * Fallback right after Adexium:
- * 50% TADS / 50% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
+ * Fallback right after Adexium (1st):
+ * 80% TADS / 20% MiniEmpire (Mini Ads), with automatic cross-fallback if the selected one has no fill.
  */
 async function showFallbackAfterAdexium(providerName = 'adexium') {
   if (!isTadsConfigured()) {
@@ -355,15 +353,15 @@ async function showFallbackAfterAdexium(providerName = 'adexium') {
     return await showMiniAdsRewarded(providerName);
   }
 
-  const useTadsFirst = Math.random() < 0.5;
+  const useTadsFirst = Math.random() < 0.8;
   if (useTadsFirst) {
-    console.log('[AdManager] 🔄 50/50 Fallback: Trying TADS first...');
+    console.log('[AdManager] 🔄 80/20 Fallback: Trying TADS first (80%)...');
     const tadsRes = await showTadsRewarded();
     if (tadsRes.success) return tadsRes;
     console.log('[AdManager] 🔄 TADS had no fill/failed — cross-falling back to Mini Ads (MiniEmpire)...');
     return await showMiniAdsRewarded(providerName);
   } else {
-    console.log('[AdManager] 🔄 50/50 Fallback: Trying Mini Ads (MiniEmpire) first...');
+    console.log('[AdManager] 🔄 80/20 Fallback: Trying Mini Ads (MiniEmpire) first (20%)...');
     const miniRes = await showMiniAdsRewarded(providerName);
     if (miniRes.success) return miniRes;
     console.log('[AdManager] 🔄 Mini Ads had no fill/failed — cross-falling back to TADS...');
