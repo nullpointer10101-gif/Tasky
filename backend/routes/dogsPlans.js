@@ -566,6 +566,10 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
     const nowMs = Date.now();
     const enrichedPlans = plansRes.rows.map((p) => enrichPlanRow(p, nowMs));
     const freePlanUsed = enrichedPlans.some((p) => p.plan_key === 'free_500');
+    const hasBought1G = enrichedPlans.some((p) => p.plan_key === 'alpha_2500');
+    const hasBought25G = enrichedPlans.some((p) => p.plan_key === 'top_dog_5000');
+    const hide1G = hasBought1G || hasBought25G;
+    const hide25G = hasBought25G;
     const hasActivePaidPlan = enrichedPlans.some((p) => p.plan_key !== 'free_500' && p.is_active);
 
     const slotCountsRes = await pool.query(
@@ -578,7 +582,12 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
       success: true,
       server_now: new Date(nowMs).toISOString(),
       catalog: VISIBLE_CATALOG_KEYS
-        .filter((k) => !(k === 'free_500' && freePlanUsed))
+        .filter((k) => {
+          if (k === 'free_500' && freePlanUsed) return false;
+          if (k === 'alpha_2500' && hide1G) return false;
+          if (k === 'top_dog_5000' && hide25G) return false;
+          return true;
+        })
         .map((k) => {
           const item = { ...DOGS_PLANS_CATALOG[k] };
           if (item.max_global_slots) {
@@ -754,13 +763,14 @@ router.post('/create-invoice', async (req, res) => {
     }
 
     if (spec.one_time_only) {
+      const checkKeys = spec.plan_key === 'alpha_2500' ? ['alpha_2500', 'top_dog_5000'] : [spec.plan_key];
       const priorPurchase = await pool.query(
-        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = $2 LIMIT 1`,
-        [tidStr, spec.plan_key]
+        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = ANY($2) LIMIT 1`,
+        [tidStr, checkKeys]
       );
       if (priorPurchase.rows.length > 0) {
         return res.status(400).json({
-          error: `${spec.name} (${spec.price_gram} GRAM) is a one-time plan and can only be purchased once per account. Upgrade to 5G, 8G, 10G, or 50G for unlimited renewals!`,
+          error: `${spec.name} (${spec.price_gram} GRAM) is no longer available for your account. Upgrade to 5G, 8G, 10G, or 50G for unlimited renewals!`,
           one_time_limit_reached: true,
         });
       }
@@ -1083,13 +1093,14 @@ router.post('/verify-payment', async (req, res) => {
     }
 
     if (spec.one_time_only) {
+      const checkKeys = spec.plan_key === 'alpha_2500' ? ['alpha_2500', 'top_dog_5000'] : [spec.plan_key];
       const priorPurchase = await pool.query(
-        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = $2 LIMIT 1`,
-        [tidStr, spec.plan_key]
+        `SELECT id FROM user_dogs_plans WHERE telegram_id::text = $1 AND plan_key = ANY($2) LIMIT 1`,
+        [tidStr, checkKeys]
       );
       if (priorPurchase.rows.length > 0) {
         return res.status(400).json({
-          error: `${spec.name} (${spec.price_gram} GRAM) is a one-time plan and can only be purchased once per account.`,
+          error: `${spec.name} (${spec.price_gram} GRAM) is no longer available for your account.`,
           one_time_limit_reached: true,
         });
       }

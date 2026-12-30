@@ -378,7 +378,13 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
   const pastPlans = plansList.filter((p) => !activePlans.some((a) => a.id === p.id));
 
   const isPlanActive = (planKey) => activePlans.some((p) => p.plan_key === planKey);
-  const isOneTimeUsed = (plan) => Boolean(plan?.one_time_only && plansList.some((p) => p.plan_key === plan.plan_key));
+  const isOneTimeUsed = (plan) => {
+    if (!plan?.one_time_only) return false;
+    if (plan.plan_key === 'alpha_2500') {
+      return plansList.some((p) => p.plan_key === 'alpha_2500' || p.plan_key === 'top_dog_5000');
+    }
+    return plansList.some((p) => p.plan_key === plan.plan_key);
+  };
 
   const handleActivateFree = async () => {
     if (!telegramId || actionLockRef.current || activatingFree) return;
@@ -836,7 +842,7 @@ export default function DogsPlans({ user, refreshUser, navigate }) {
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
-            {catalog.filter((p) => p.plan_key !== 'exclusive_50g' && !p.is_exclusive).map((plan) => {
+            {catalog.filter((p) => p.plan_key !== 'exclusive_50g' && !p.is_exclusive && !isOneTimeUsed(p)).map((plan) => {
               const accent = getTierAccent(plan.plan_key);
               const activeNow = isPlanActive(plan.plan_key);
               const oneTimeUsed = !activeNow && isOneTimeUsed(plan);
