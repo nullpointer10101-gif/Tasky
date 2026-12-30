@@ -563,22 +563,6 @@ publicRouter.post('/withdraw', async (req, res) => {
       return res.status(403).json({ error: 'Account suspended' });
     }
 
-    // Filter 1: Auto-ban & block if referrer master was banned for farm abuse
-    if (user.referred_by) {
-      const refBanRes = await client.query(
-        'SELECT is_banned FROM users WHERE telegram_id::text = $1',
-        [String(user.referred_by)]
-      );
-      if (refBanRes.rows[0]?.is_banned) {
-        await client.query(
-          'UPDATE users SET is_banned = TRUE, referrals_paused = TRUE, dogs_balance = 0 WHERE telegram_id::text = $1',
-          [tidStr]
-        );
-        await client.query('COMMIT');
-        return res.status(403).json({ error: 'Account suspended due to linked farm activity.' });
-      }
-    }
-
     // Filter 2: Channel verification required before DOGS withdrawal
     if (!user.channels_v3_verified) {
       await client.query('ROLLBACK');

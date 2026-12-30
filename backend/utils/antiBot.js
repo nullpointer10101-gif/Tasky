@@ -48,9 +48,9 @@ function antiBotMiddleware(req, res, next) {
     return next();
   }
 
-  // 1. Block non-browser / script User-Agents
+  // 1. Block explicit script / CLI User-Agents (never block valid Telegram WebView UAs)
   const ua = String(req.headers['user-agent'] || '').trim();
-  if (!ua || SCRIPT_UA_REGEX.test(ua) || (!ua.includes('Mozilla/') && !ua.includes('Telegram'))) {
+  if (!ua || SCRIPT_UA_REGEX.test(ua)) {
     return res.status(403).json({
       error: 'Automated scripts are not allowed. Please open Tasky inside Telegram (@TaskyAppbot).'
     });

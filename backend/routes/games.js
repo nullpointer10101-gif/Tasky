@@ -283,22 +283,6 @@ router.post('/claim', async (req, res) => {
       return res.status(400).json({ error: `Reach score ${cfg.target_score} to claim +${cfg.reward_per_win} DOGS!` });
     }
 
-    // Anti-bot: block robotic identical score farming (>= 3 identical scores in same game within 24h)
-    const identicalScoreRes = await client.query(
-      `SELECT COUNT(*)::int AS cnt
-       FROM game_sessions
-       WHERE telegram_id::text = $1
-         AND game_key = $2
-         AND score = $3
-         AND status = 'claimed'
-         AND claimed_at >= NOW() - INTERVAL '24 hours'`,
-      [tidStr, sess.game_key, numericScore]
-    );
-    if ((identicalScoreRes.rows[0]?.cnt || 0) >= 3) {
-      await client.query('ROLLBACK');
-      return res.status(429).json({ error: 'Unusual identical score pattern detected. Please play normally.' });
-    }
-
     // Check BOTH global 60 DOGS/24h cap and 15s cooldown between claims
     const globalStats = await getGlobalEarnedToday(client, tidStr);
     if (globalStats.lastClaimAt) {
