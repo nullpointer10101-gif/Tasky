@@ -551,6 +551,8 @@ const initDB = async () => {
         id SERIAL PRIMARY KEY,
         telegram_id BIGINT NOT NULL,
         dogs_amount NUMERIC(18, 4) NOT NULL,
+        gross_amount NUMERIC(18, 4),
+        fee_amount NUMERIC(18, 4) DEFAULT 0,
         wallet_address TEXT NOT NULL,
         status VARCHAR(20) DEFAULT 'pending',
         tx_hash TEXT,
@@ -560,6 +562,8 @@ const initDB = async () => {
         requested_at TIMESTAMPTZ DEFAULT NOW(),
         processed_at TIMESTAMPTZ
       );
+      ALTER TABLE dogs_withdrawals ADD COLUMN IF NOT EXISTS gross_amount NUMERIC(18, 4);
+      ALTER TABLE dogs_withdrawals ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(18, 4) DEFAULT 0;
       CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_telegram_id ON dogs_withdrawals(telegram_id);
       CREATE INDEX IF NOT EXISTS idx_dogs_withdrawals_status ON dogs_withdrawals(status);
 

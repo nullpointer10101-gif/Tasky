@@ -104,8 +104,11 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
       ? Number(status.max_withdrawal)
       : null;
   const isFirstWithdrawal = Boolean(status?.is_first_withdrawal);
+  const withdrawalFeePercent = Number(status?.withdrawal_fee_percent ?? 10);
   const campaignWithdrawAmount =
     maxWithdrawal !== null ? Math.min(dogsBalance, maxWithdrawal) : dogsBalance;
+  const campaignFeeAmount = parseFloat(((campaignWithdrawAmount * withdrawalFeePercent) / 100).toFixed(2));
+  const campaignNetAmount = parseFloat((campaignWithdrawAmount - campaignFeeAmount).toFixed(2));
   const rewardPerReferral = Number(status?.reward_per_referral ?? 100);
   const tasksRequired = Number(status?.tasks_required ?? 3);
   const validReferrals = Number(status?.valid_referrals ?? status?.dogs_referrals_count ?? 0);
@@ -213,7 +216,8 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
       }
 
       triggerConfetti({ particleCount: 100, spread: 75, origin: { y: 0.6 } });
-      showToast(data.message || 'DOGS automatic payout queued!', 'success');
+      const netAmt = Number(data.net_amount ?? amountToWithdraw);
+      showToast(data.message || `Queued! ${netAmt} DOGS will be auto-paid.`, 'success');
       await loadCampaign(true);
       if (refreshUser) refreshUser();
     } catch (err) {
@@ -425,6 +429,17 @@ export default function DogsCampaignModal({ isOpen, onClose, user, tgUser, refre
                         🛡️ Watch at least <strong>{minAdsRequired} ads</strong> in the Mini App before withdrawing DOGS (
                         <strong className="font-mono">{adsWatched}/{minAdsRequired}</strong> watched).
                       </p>
+                    )}
+
+                    {dogsBalance >= minWithdrawal && withdrawalFeePercent > 0 && (
+                      <div className="rounded-xl bg-surface border border-border px-3 py-2 flex items-center justify-between text-[11px] font-mono tabular-nums">
+                        <span className="text-ink-soft">
+                          Fee ({withdrawalFeePercent}%): <strong className="text-danger">-{campaignFeeAmount} DOGS</strong>
+                        </span>
+                        <span className="text-ink-soft">
+                          Receive: <strong className="text-success">{campaignNetAmount} DOGS</strong>
+                        </span>
+                      </div>
                     )}
 
                     <button

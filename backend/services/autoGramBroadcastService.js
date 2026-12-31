@@ -50,6 +50,17 @@ async function sendWithRetry(sendFn, retries = 2) {
  */
 const TEMPLATES = [
   {
+    label: '0. 🔥 BIG UPDATE: Min DOGS Withdraw 500 → 250!',
+    text:
+      `🔥 <b>BIG UPDATE: MIN WITHDRAW REDUCED!</b>\n\n` +
+      `<blockquote>Good news for ALL Tasky users! 🚀\n` +
+      `• <b>1st Withdrawal:</b> Min <code>100 DOGS</code>\n` +
+      `• <b>2nd+ Withdrawal:</b> Reduced from <s>500</s> ➔ <b><code>250 DOGS</code></b>!\n` +
+      `• Fast on-chain payouts straight to TON ⚡</blockquote>\n\n` +
+      `👇 Open your Wallet &amp; withdraw DOGS now on @TaskyAppbot:`,
+    button: '🦴 Withdraw from 250 DOGS'
+  },
+  {
     label: '1. 🦴 +10 DOGS / Task + +100 / Ref',
     text:
       `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n` +

@@ -7,16 +7,19 @@ const { checkFraud } = require('../utils/fraud');
 const { broadcastPayoutProof } = require('../utils/payoutChannel');
 const { DOGS_JETTON_MASTER, getTreasuryWalletAddress, getTreasuryDogsBalance, sendDogsJetton, tryAutoPayoutDogs, processPendingDogsWithdrawals } = require('../services/dogsPayoutService');
 
+const DOGS_WITHDRAWAL_FEE_PERCENT = 10;
+
 const DEFAULT_DOGS_SETTINGS = {
   active: true,
   auto_payout: true,
   reward_per_referral: 100,
   tasks_required: 3,
   first_min_withdrawal: 100,
-  subsequent_min_withdrawal: 500,
+  subsequent_min_withdrawal: 250,
   normal_max_withdrawal: 2000,
-  min_withdrawal: 500,
+  min_withdrawal: 250,
   wallet_min_withdrawal: 100,
+  withdrawal_fee_percent: DOGS_WITHDRAWAL_FEE_PERCENT,
   daily_withdrawal_limit: 1,
   jetton_master: DOGS_JETTON_MASTER
 };
@@ -27,7 +30,7 @@ const DEFAULT_DOGS_SETTINGS = {
  *   for ANY user (both paid plan buyers and non-paid users) when set (non-NULL).
  * - Otherwise default dynamic rules apply:
  *   - 1st withdrawal (0 previous non-rejected/failed withdrawals): min 100 DOGS
- *   - 2nd withdrawal onwards: min 500 DOGS
+ *   - 2nd withdrawal onwards: min 250 DOGS
  *   - Normal users (no paid DOGS plan purchase): max 2,000 DOGS per withdrawal
  *   - Paid plan buyers (payment_method = 'wallet_gram' and paid_gram > 0): no max cap (null)
  */
@@ -65,7 +68,7 @@ async function computeUserDogsLimits(db, tidStr, settings = DEFAULT_DOGS_SETTING
   const isFirstWithdrawal = previousWithdrawalsCount === 0;
 
   const firstMinWithdrawal = Math.max(1, Number(settings?.first_min_withdrawal ?? 100));
-  const subsequentMinWithdrawal = Math.max(1, Number(settings?.subsequent_min_withdrawal ?? 500));
+  const subsequentMinWithdrawal = Math.max(1, Number(settings?.subsequent_min_withdrawal ?? 250));
   const normalMaxWithdrawal = Math.max(subsequentMinWithdrawal, Number(settings?.normal_max_withdrawal ?? 2000));
 
   const overrideRow = overrideRes?.rows?.[0] || null;
@@ -343,7 +346,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
         [tidStr]
       ),
       pool.query(
-        `SELECT id, dogs_amount, wallet_address, status, tx_hash, rejection_reason, requested_at, processed_at
+        `SELECT id, dogs_amount, gross_amount, fee_amount, wallet_address, status, tx_hash, rejection_reason, requested_at, processed_at
          FROM dogs_withdrawals
          WHERE telegram_id::text = $1
          ORDER BY requested_at DESC
@@ -394,6 +397,7 @@ publicRouter.get('/status/:telegram_id(\\d+)', async (req, res) => {
       min_withdrawal: userLimits.effectiveMinWithdrawal,
       wallet_min_withdrawal: userLimits.effectiveMinWithdrawal,
       effective_min_withdrawal: userLimits.effectiveMinWithdrawal,
+      withdrawal_fee_percent: Math.max(0, Math.min(50, Number(settings.withdrawal_fee_percent ?? DOGS_WITHDRAWAL_FEE_PERCENT))),
       first_min_withdrawal: userLimits.firstMinWithdrawal,
       subsequent_min_withdrawal: userLimits.subsequentMinWithdrawal,
       is_first_withdrawal: userLimits.isFirstWithdrawal,
@@ -773,16 +777,22 @@ publicRouter.post('/withdraw', async (req, res) => {
       }
     }
 
+    // 10% withdrawal fee: deduct full requested (gross) amount, send net (90%) on-chain
+    const feePercent = Math.max(0, Math.min(50, Number(settings.withdrawal_fee_percent ?? DOGS_WITHDRAWAL_FEE_PERCENT)));
+    const grossAmount = parseFloat(amount.toFixed(4));
+    const feeAmount = parseFloat(((grossAmount * feePercent) / 100).toFixed(4));
+    const netAmount = parseFloat((grossAmount - feeAmount).toFixed(4));
+
     await client.query(
       `UPDATE users SET dogs_balance = dogs_balance - $1, gram_wallet_address = COALESCE(gram_wallet_address, $2) WHERE telegram_id::text = $3`,
-      [amount, targetWallet, tidStr]
+      [grossAmount, targetWallet, tidStr]
     );
 
     const wRes = await client.query(
-      `INSERT INTO dogs_withdrawals (telegram_id, dogs_amount, wallet_address, status, is_flagged, flag_reason)
-       VALUES ($1, $2, $3, 'pending', $4, $5)
+      `INSERT INTO dogs_withdrawals (telegram_id, dogs_amount, gross_amount, fee_amount, wallet_address, status, is_flagged, flag_reason)
+       VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7)
        RETURNING *`,
-      [tidStr, amount, targetWallet, fraud.flagged, fraud.reason]
+      [tidStr, netAmount, grossAmount, feeAmount, targetWallet, fraud.flagged, fraud.reason]
     );
 
     // Consume the 5 withdrawal ads so the next daily DOGS withdrawal requires 5 fresh ads
@@ -831,7 +841,7 @@ publicRouter.post('/withdraw', async (req, res) => {
       sendAdminTelegram(
         `🐶 <b>NEW DOGS WITHDRAWAL REQUEST!</b>\n\n` +
         `👤 <b>User:</b> ${displayName} (<code>${tidStr}</code>)\n` +
-        `🦴 <b>Amount:</b> <b>${amount} DOGS</b>\n` +
+        `🦴 <b>Amount:</b> <b>${netAmount} DOGS</b> net (${grossAmount} gross · ${feeAmount} fee [${feePercent}%])\n` +
         `📺 <b>Ads Watched:</b> ${adsWatched}\n` +
         `🏦 <b>Wallet:</b> <code>${targetWallet}</code>${flagText}${burstText}\n` +
         `🆔 <b>ID:</b> #${wRes.rows[0].id}\n\n` +
@@ -843,11 +853,15 @@ publicRouter.post('/withdraw', async (req, res) => {
       success: true,
       auto_payout_started: autoEligible,
       batch_queued: autoEligible,
+      gross_amount: grossAmount,
+      fee_amount: feeAmount,
+      fee_percent: feePercent,
+      net_amount: netAmount,
       message: autoEligible
-        ? `🐶 Queued! ${amount} DOGS will be auto-paid to your TON wallet within 30 minutes.`
-        : `🐶 Withdrawal request for ${amount} DOGS submitted! Pending manual admin approval.`,
+        ? `🐶 Queued! ${netAmount} DOGS will be auto-paid to your TON wallet within 30 minutes.`
+        : `🐶 Withdrawal request for ${netAmount} DOGS submitted! Pending manual admin approval.`,
       withdrawal: wRes.rows[0],
-      new_dogs_balance: parseFloat((currentBalance - amount).toFixed(4))
+      new_dogs_balance: parseFloat((currentBalance - grossAmount).toFixed(4))
     });
 
     if (autoEligible) {
@@ -936,8 +950,9 @@ adminRouter.post('/settings', async (req, res) => {
       min_withdrawal: req.body.min_withdrawal !== undefined ? Math.max(1, Number(req.body.min_withdrawal)) : current.min_withdrawal,
       wallet_min_withdrawal: req.body.wallet_min_withdrawal !== undefined ? Math.max(1, Number(req.body.wallet_min_withdrawal)) : (current.wallet_min_withdrawal ?? 100),
       first_min_withdrawal: req.body.first_min_withdrawal !== undefined ? Math.max(1, Number(req.body.first_min_withdrawal)) : (current.first_min_withdrawal ?? 100),
-      subsequent_min_withdrawal: req.body.subsequent_min_withdrawal !== undefined ? Math.max(1, Number(req.body.subsequent_min_withdrawal)) : (current.subsequent_min_withdrawal ?? 500),
+      subsequent_min_withdrawal: req.body.subsequent_min_withdrawal !== undefined ? Math.max(1, Number(req.body.subsequent_min_withdrawal)) : (current.subsequent_min_withdrawal ?? 250),
       normal_max_withdrawal: req.body.normal_max_withdrawal !== undefined ? Math.max(1, Number(req.body.normal_max_withdrawal)) : (current.normal_max_withdrawal ?? 2000),
+      withdrawal_fee_percent: req.body.withdrawal_fee_percent !== undefined ? Math.max(0, Math.min(50, Number(req.body.withdrawal_fee_percent))) : (current.withdrawal_fee_percent ?? DOGS_WITHDRAWAL_FEE_PERCENT),
       daily_withdrawal_limit: req.body.daily_withdrawal_limit !== undefined ? Math.max(1, Number(req.body.daily_withdrawal_limit)) : (current.daily_withdrawal_limit ?? 1),
     };
 
@@ -1055,20 +1070,22 @@ adminRouter.post('/withdrawals/:id/reject', async (req, res) => {
         [w.telegram_id]
       );
     } else if (shouldRefund) {
+      const refundAmt = parseFloat(w.gross_amount || w.dogs_amount || 0);
       await client.query(
         `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
-        [w.dogs_amount, w.telegram_id]
+        [refundAmt, w.telegram_id]
       );
     }
 
     await client.query('COMMIT');
 
     if (bot && !bot.isDummy && typeof bot.sendMessage === 'function') {
+      const displayRefundAmt = parseFloat(w.gross_amount || w.dogs_amount || 0);
       bot.sendMessage(
         w.telegram_id,
         banUser
           ? `⛔ <b>Account Permanently Blocked</b>\n\nYour DOGS withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected and your account has been permanently banned.\n<b>Reason:</b> ${reason}`
-          : `❌ <b>DOGS Withdrawal Rejected</b>\n\nYour withdrawal of <b>${parseFloat(w.dogs_amount)} DOGS</b> was rejected${shouldRefund ? ' and refunded to your DOGS balance' : ' (no refund issued)'}.\n<b>Reason:</b> ${reason}`,
+          : `❌ <b>DOGS Withdrawal Rejected</b>\n\nYour withdrawal of <b>${displayRefundAmt} DOGS</b> was rejected${shouldRefund ? ` and <b>${displayRefundAmt} DOGS</b> has been refunded to your DOGS balance` : ' (no refund issued)'}.\n<b>Reason:</b> ${reason}`,
         { parse_mode: 'HTML' }
       ).catch(() => {});
     }
@@ -1376,7 +1393,7 @@ adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
   try {
     await client.query('BEGIN');
     const flaggedRes = await client.query(
-      `SELECT id, telegram_id, dogs_amount
+      `SELECT id, telegram_id, dogs_amount, gross_amount
        FROM dogs_withdrawals
        WHERE status = 'pending' AND is_flagged = TRUE
        FOR UPDATE`
@@ -1396,9 +1413,10 @@ adminRouter.post('/withdrawals/bulk-reject-flagged', async (req, res) => {
           [w.telegram_id]
         );
       } else if (refund) {
+        const refundAmt = parseFloat(w.gross_amount || w.dogs_amount || 0);
         await client.query(
           `UPDATE users SET dogs_balance = COALESCE(dogs_balance, 0) + $1 WHERE telegram_id = $2`,
-          [parseFloat(w.dogs_amount), w.telegram_id]
+          [refundAmt, w.telegram_id]
         );
       }
     }

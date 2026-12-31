@@ -196,10 +196,11 @@ export default function Wallet({ user, refreshUser, navigate }) {
           showToast(error, 'error');
         }
       } else if (data?.success) {
-        showToast(data.message || (data.auto_payout_started ? `Queued! ${amt} DOGS will be auto-paid within 30 minutes.` : `Withdrawal request for ${amt} DOGS submitted! Pending manual admin approval.`), 'success');
+        const netAmt = Number(data.net_amount ?? amt);
+        showToast(data.message || (data.auto_payout_started ? `Queued! ${netAmt} DOGS will be auto-paid within 30 minutes.` : `Withdrawal request for ${netAmt} DOGS submitted! Pending manual admin approval.`), 'success');
         triggerConfetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
         setDogsAdsModal(null);
-        setDogsQueuedModal({ amount: amt, wallet: targetWallet, autoPayout: Boolean(data.auto_payout_started) });
+        setDogsQueuedModal({ amount: netAmt, wallet: targetWallet, autoPayout: Boolean(data.auto_payout_started) });
         setWithdrawDogsAmount('');
         await fetchDogsData();
         refreshUser?.();
@@ -705,6 +706,24 @@ export default function Wallet({ user, refreshUser, navigate }) {
                     </span>
                     <span className="text-success font-semibold">Auto-paid under 30m</span>
                   </div>
+
+                  {(() => {
+                    const feePct = Number(dogsInfo?.withdrawal_fee_percent ?? 10);
+                    const reqAmt = parseFloat(withdrawDogsAmount);
+                    if (!Number.isFinite(reqAmt) || reqAmt <= 0 || feePct <= 0) return null;
+                    const feeAmt = parseFloat(((reqAmt * feePct) / 100).toFixed(2));
+                    const netAmt = parseFloat((reqAmt - feeAmt).toFixed(2));
+                    return (
+                      <div className="rounded-xl bg-surface-soft border border-border px-3 py-2 flex items-center justify-between text-[11px] font-mono tabular-nums">
+                        <span className="text-ink-soft">
+                          Fee ({feePct}%): <strong className="text-danger">-{feeAmt} DOGS</strong>
+                        </span>
+                        <span className="text-ink-soft">
+                          You receive: <strong className="text-success">{netAmt} DOGS</strong>
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {(() => {
                     const adsWatched = Number(dogsInfo?.total_ads_watched ?? user?.total_ads_watched ?? 0);
