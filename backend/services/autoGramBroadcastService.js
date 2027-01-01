@@ -50,161 +50,79 @@ async function sendWithRetry(sendFn, retries = 2) {
  */
 const TEMPLATES = [
   {
-    label: '0. 🔥 BIG UPDATE: Min DOGS Withdraw 500 → 250!',
+    label: '1. 🔥 Min Withdraw: 500 → 250 DOGS',
     text:
-      `🔥 <b>BIG UPDATE: MIN WITHDRAW REDUCED!</b>\n\n` +
-      `<blockquote>Good news for ALL Tasky users! 🚀\n` +
-      `• <b>1st Withdrawal:</b> Min <code>100 DOGS</code>\n` +
-      `• <b>2nd+ Withdrawal:</b> Reduced from <s>500</s> ➔ <b><code>250 DOGS</code></b>!\n` +
-      `• Fast on-chain payouts straight to TON ⚡</blockquote>\n\n` +
-      `👇 Open your Wallet &amp; withdraw DOGS now on @TaskyAppbot:`,
+      `🔥 <b>MIN WITHDRAW REDUCED!</b>\n\n` +
+      `<blockquote>• <b>1st Withdraw:</b>  <code>100 DOGS</code>\n` +
+      `• <b>2nd+ Withdraw:</b>  <s>500</s> ➔ <b><code>250 DOGS</code></b></blockquote>\n\n` +
+      `⚡ Fast on-chain payouts straight to TON.\n\n` +
+      `👇 Open Wallet on @TaskyAppbot:`,
     button: '🦴 Withdraw from 250 DOGS'
   },
   {
-    label: '1. 🦴 +10 DOGS / Task + +100 / Ref',
+    label: '2. 🎮 NEW: Sky Dog Dash (100 DOGS/Day)',
     text:
-      `🦴 <b>EARN DOGS ON EVERY TASK!</b>\n\n` +
-      `<blockquote>• Complete any task ➔ <code>+10 DOGS</code> instant\n` +
-      `• Invite 1 friend (3 tasks) ➔ <code>+100 DOGS</code>\n` +
-      `• Wallet withdraw from just <code>100 DOGS</code></blockquote>\n\n` +
-      `👇 Start stacking DOGS inside @TaskyAppbot:`,
+      `🎮 <b>NEW GAME · 100 DOGS / DAY!</b>\n\n` +
+      `<blockquote>• 🦴 <b>Catch the Bone:</b>  <code>30 DOGS/day</code>\n` +
+      `• 🐶 <b>Whack-a-Dog:</b>  <code>30 DOGS/day</code>\n` +
+      `• 🚀 <b>Sky Dog Dash (Hard):</b>  <code>40 DOGS/day</code></blockquote>\n\n` +
+      `🏆 Total daily arcade pool: <b><code>100 DOGS</code></b>\n\n` +
+      `👇 Play now on @TaskyAppbot:`,
+    button: '🚀 Play Sky Dog Dash'
+  },
+  {
+    label: '3. 🦴 Earn Daily (+10 Task · +100 Ref)',
+    text:
+      `🦴 <b>STACK DOGS EVERY DAY</b>\n\n` +
+      `<blockquote>• ✅ <b>Every Task:</b>  <code>+10 DOGS</code>\n` +
+      `• 👥 <b>Valid Referral:</b>  <code>+100 DOGS</code>\n` +
+      `• 🎮 <b>3 Arcade Games:</b>  <code>100 DOGS/day</code></blockquote>\n\n` +
+      `⚡ Withdraw from <code>100 DOGS</code> (1st) · <code>250 DOGS</code> (2nd+).\n\n` +
+      `👇 Start earning on @TaskyAppbot:`,
     button: '🦴 Earn DOGS Now'
   },
   {
-    label: '2. 🗓️ 7-Day DOGS Check-In Streak',
+    label: '4. 🗓️ 7-Day Check-In (100 DOGS/wk)',
     text:
-      `🗓️ <b>7-DAY DOGS CHECK-IN IS LIVE!</b>\n\n` +
-      `<blockquote>Claim free DOGS every single day:\n` +
-      `Day 1 <code>+5</code> ➔ Day 4 <code>+12</code> ➔ Day 7 <code>+30 DOGS</code></blockquote>\n\n` +
-      `👇 Claim today's streak before reset:`,
-    button: '🗓️ Claim Daily DOGS'
+      `🗓️ <b>7-DAY DOGS CHECK-IN</b>\n\n` +
+      `<blockquote>• <b>Day 1:</b>  <code>+5 DOGS</code>\n` +
+      `• <b>Day 4:</b>  <code>+12 DOGS</code>\n` +
+      `• <b>Day 7:</b>  <code>+30 DOGS</code></blockquote>\n\n` +
+      `🔥 Total cycle: <b><code>100 DOGS / week</code></b>\n\n` +
+      `👇 Claim today on @TaskyAppbot:`,
+    button: '🗓️ Claim Daily Streak'
   },
   {
-    label: '3. ⚡ 100 DOGS Auto-Payout to TON',
+    label: '5. 💎 50-Ad Quest = 0.02 GRAM',
     text:
-      `⚡ <b>100 DOGS AUTO-PAYOUT LIVE!</b>\n\n` +
-      `<blockquote>• Wallet Withdraw: Min <code>100 DOGS</code>\n` +
-      `• Referral Campaign: Min <code>300 DOGS</code>\n` +
-      `• Sent automatically on-chain to TON</blockquote>\n\n` +
-      `👇 Open Wallet &amp; check your balance:`,
-    button: '⚡ Withdraw DOGS'
-  },
-  {
-    label: '4. 💎 50 Ads = 0.02 GRAM Daily',
-    text:
-      `💎 <b>0.02 GRAM DAILY QUEST READY</b>\n\n` +
-      `<blockquote>• Watch <b>50 quick ads</b> today\n` +
-      `• Auto-payout <code>0.02 GRAM</code> straight to TON ⚡</blockquote>\n\n` +
-      `👇 Complete your daily quest on @TaskyAppbot:`,
+      `💎 <b>DAILY GRAM QUEST</b>\n\n` +
+      `<blockquote>• 📺 <b>Goal:</b>  <code>50 Ads</code>\n` +
+      `• 💰 <b>Reward:</b>  <code>0.02 GRAM</code></blockquote>\n\n` +
+      `⚡ Sent straight to your TON wallet.\n\n` +
+      `👇 Complete today's quest on @TaskyAppbot:`,
     button: '💎 Claim 0.02 GRAM'
   },
   {
-    label: '5. 🎁 Daily 50 DOGS Bounty Code',
+    label: '6. 🎁 Daily 50 DOGS Bounty Code',
     text:
-      `🎁 <b>DAILY 50 DOGS CODE DROPS!</b>\n\n` +
-      `<blockquote>Fresh <code>50 DOGS</code> redeem code drops daily in @Tasky_Official &amp; @TaskyOfficialCommunity 🔥</blockquote>\n\n` +
-      `👇 Tap Home ➔ Redeem Bounty Code to claim:`,
+      `🎁 <b>DAILY BOUNTY CODE</b>\n\n` +
+      `<blockquote>• 🦴 <b>Reward:</b>  <code>+50 DOGS</code>\n` +
+      `• 📢 <b>Channel:</b>  @Tasky_Official\n` +
+      `• 💬 <b>Group:</b>  @TaskyOfficialCommunity</blockquote>\n\n` +
+      `⚡ Open Home ➔ Redeem Code before it fills.\n\n` +
+      `👇 Launch @TaskyAppbot:`,
     button: '🎁 Redeem 50 DOGS'
   },
   {
-    label: '6. 🔥 3 Friends = 300 DOGS On-Chain',
+    label: '7. ⚡ Live TON Payouts (@TaskyPayouts)',
     text:
-      `🔥 <b>3 FRIENDS = 300 DOGS ON-CHAIN!</b>\n\n` +
-      `<blockquote>Friend completes <b>3 tasks</b> ➔ You get <code>+100 DOGS</code>\n` +
-      `Plus <code>+10 DOGS</code> for every task you complete!</blockquote>\n\n` +
-      `👇 Tap the floating 🦴 Campaign button:`,
-    button: '🔥 Stack +100 DOGS'
-  },
-  {
-    label: '7. 👑 EXCLUSIVE: 50G (2 Slots) & DOGS Packs',
-    text:
-      `👑 <b>DOGS PACKS + 50 GRAM EXCLUSIVE!</b> 🔥\n\n` +
-      `<blockquote>👑 <b>Royal Sovereign (50 GRAM · 2 Slots):</b> <code>150,000/day</code> × 10d (<b>1.5M DOGS</b>)</blockquote>\n\n` +
-      `• 🐋 <b>Whale King (10 GRAM):</b> <code>30,000/day</code> × 10d (<b>300K DOGS</b>)\n` +
-      `• 🔥 <b>Legend (8 GRAM):</b> <code>20,000/day</code> × 10d (<b>200K DOGS</b>)\n` +
-      `• ⚡ <b>Titan (5 GRAM):</b> <code>13,000/day</code> × 10d (<b>130K DOGS</b>)\n` +
-      `• 👑 <b>Top Dog (2.5 GRAM):</b> <code>6,000/day</code> × 10d (<b>60K DOGS</b>)\n` +
-      `• 🐺 <b>Alpha Pack (1.0 GRAM):</b> <code>4,400/day</code> × 5d (<b>22K DOGS</b>)\n` +
-      `• 🎁 <b>Pup Starter (Free · 10 Refs):</b> <code>500/day</code> × 3d (<b>1,500 DOGS</b>)\n\n` +
-      `⚡ Instant activation · Direct to DOGS balance! 👇`,
-    button: '👑 Open DOGS Packs'
-  },
-  {
-    label: '8. 🔥 Tasks + Check-In + 50-Ad GRAM',
-    text:
-      `💎 <b>STACK DOGS + GRAM EVERY DAY</b>\n\n` +
-      `<blockquote>• Complete <b>50 ads</b> daily for <code>0.02 GRAM</code> 💎\n` +
-      `• Earn <code>+10 DOGS</code>/task &amp; <code>+100 DOGS</code>/ref 🦴\n` +
-      `• Claim daily DOGS Packs up to <code>150,000/day</code> 👑</blockquote>\n\n` +
-      `👇 Open @TaskyAppbot &amp; grow both balances:`,
-    button: '💎 Boost Earnings Now'
-  },
-  {
-    label: '9. ⚡ Live Auto-Payouts on @TaskyPayouts',
-    text:
-      `👑 <b>AUTO-PAYOUTS LIVE ON TON</b>\n\n` +
-      `<blockquote>🦴 <code>100 / 300 DOGS</code> • 💎 <code>0.02 GRAM</code>\n` +
-      `Real on-chain TX proofs posted live on @TaskyPayouts ⚡</blockquote>\n\n` +
-      `👇 Launch Tasky &amp; earn today:`,
-    button: '👑 Launch Tasky Vault'
-  },
-  {
-    label: '10. 🔥 DOGS Packs (1G to 50G · Up to 1.5M DOGS)',
-    text:
-      `🔥 <b>DOGS YIELD PACKS — UP TO 1.5M DOGS!</b> 🦴\n\n` +
-      `<blockquote>👑 <b>50.0 GRAM (2 Slots Only)</b> ➔ <code>1,500,000 DOGS</code></blockquote>\n` +
-      `• <b>10.0 GRAM</b> ➔ <code>300,000 DOGS</code> (10 Days) 🐋\n` +
-      `• <b>8.0 GRAM</b> ➔ <code>200,000 DOGS</code> (10 Days) 🔥\n` +
-      `• <b>5.0 GRAM</b> ➔ <code>130,000 DOGS</code> (10 Days) ⚡\n` +
-      `• <b>2.5 GRAM</b> ➔ <code>60,000 DOGS</code> (10 Days) 👑\n` +
-      `• <b>1.0 GRAM</b> ➔ <code>22,000 DOGS</code> (5 Days) 🐺\n\n` +
-      `♻️ Re-buy anytime after your cycle completes! 👇`,
-    button: '🚀 Claim DOGS Pack'
-  },
-  {
-    label: '11. 🎮 NEW: Play DOGS Arcade (+60 DOGS/day)',
-    text:
-      `🎮 <b>DOGS ARCADE GAMES LIVE!</b> 🦴\n\n` +
-      `<blockquote>• 🦴 <b>Catch the Bone:</b> up to <code>30 DOGS/day</code>\n` +
-      `• 🐶 <b>Whack-a-Dog:</b> up to <code>30 DOGS/day</code></blockquote>\n\n` +
-      `👇 Tap the 🎮 button in Tasky &amp; start playing:`,
-    button: '🎮 Play & Earn DOGS'
-  },
-  {
-    label: '12. 🚀 VIP Packs (5G / 8G / 10G / 50G) + Unlimited Cashout',
-    text:
-      `🚀 <b>UNLOCK VIP DOGS PACKS &amp; UNLIMITED CASHOUT!</b> 👑\n\n` +
-      `<blockquote>👑 <b>Royal Sovereign (50 GRAM · 2 Slots):</b> <code>1,500,000 DOGS</code>\n` +
-      `• 🐋 <b>Whale King (10 GRAM):</b> <code>300,000 DOGS</code>\n` +
-      `• 🔥 <b>Legend (8 GRAM):</b> <code>200,000 DOGS</code>\n` +
-      `• ⚡ <b>Titan (5 GRAM):</b> <code>130,000 DOGS</code></blockquote>\n\n` +
-      `🔓 <b>Bonus:</b> Any paid pack removes the <code>2,000 DOGS</code> max withdrawal cap! 👇`,
-    button: '👑 Upgrade Now'
-  },
-  {
-    label: '13. 🚀 Live GRAM Crash Game (Min 0.2 Deposit → 15x)',
-    text:
-      `🚀 <b>LIVE GRAM CRASH GAME IS HERE!</b> 🔥\n\n` +
-      `<blockquote>• 💎 <b>Min Deposit:</b> Just <code>0.2 GRAM</code> (1 / 5 / 10 / 50 packs)\n` +
-      `• 🎯 <b>Min Bet:</b> <code>0.1 GRAM</code> · Multiplier up to <code>15.00x</code>\n` +
-      `• ⚡ <b>Live Rounds:</b> Real-time auto rounds\n` +
-      `• 💸 <b>Cashout:</b> Manual withdraw in Wallet (min <code>0.5 GRAM</code>)</blockquote>\n\n` +
-      `👇 Tap below to deposit &amp; launch your first round:`,
-    button: '🚀 Play Crash Now',
-    url: `${MINIAPP_URL}?startapp=crash`
-  },
-  {
-    label: '14. 🏆 10-Day 100,000 DOGS Referral Championship',
-    text:
-      `🏆 <b>10-DAY 100,000 DOGS REFERRAL CHAMPIONSHIP!</b> 🔥\n\n` +
-      `<blockquote>🥇 <b>1st Place:</b> <code>50,000 DOGS</code>\n` +
-      `🥈 <b>2nd Place:</b> <code>20,000 DOGS</code>\n` +
-      `🥉 <b>3rd Place:</b> <code>10,000 DOGS</code>\n` +
-      `🏅 <b>#4 – #20:</b> <code>20,000 DOGS</code> Shared Pool</blockquote>\n\n` +
-      `⚡ Invite valid friends (3+ tasks) to climb the Top 20! Prizes distribute automatically after the 10-day countdown.\n\n` +
-      `👇 Tap below to view live rankings:`,
-    button: '🏆 View Leaderboard',
-    url: `${MINIAPP_URL}?startapp=leaderboard`
+      `⚡ <b>LIVE ON-CHAIN PAYOUTS</b>\n\n` +
+      `<blockquote>• 🦴 <b>DOGS:</b>  <code>100</code> (1st) · <code>250</code> (2nd+)\n` +
+      `• 💎 <b>GRAM:</b>  <code>0.02</code> Daily Quest\n` +
+      `• 🔗 <b>Proofs:</b>  @TaskyPayouts</blockquote>\n\n` +
+      `✅ Every payout verified on Tonviewer.\n\n` +
+      `👇 Open @TaskyAppbot now:`,
+    button: '⚡ Open Tasky'
   }
 ];
 
