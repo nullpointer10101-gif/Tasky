@@ -440,7 +440,7 @@ export const startWatchCampaignAd = withMock(
 
 export const recordCampaignAd = withMock(
   { success: true, campaign_ads_watched: 86 },
-  (telegram_id, provider = 'gigapub', session_token = null) => () => api.post('/api/campaign/watch-ad', { telegram_id, provider, session_token })
+  (telegram_id, provider = 'adexium', session_token = null) => () => api.post('/api/campaign/watch-ad', { telegram_id, provider, session_token })
 )
 
 // --- DOGS REFERRAL CAMPAIGN & WALLET WITHDRAWAL ---

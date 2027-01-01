@@ -33,7 +33,7 @@
     "newBadge": "NEW",
     "tasksBadge": "+10 DOGS",
     "games": "Games",
-    "gamesBadge": "60/day"
+    "gamesBadge": "100/day"
   },
   "header": {
     "workspace": "Workspace",
@@ -393,10 +393,10 @@
   "games": {
     "eyebrow": "Play & Earn DOGS",
     "title": "DOGS Arcade",
-    "subtitle": "Play 2 fast mini-games daily to earn up to 60 DOGS (30 per game).",
-    "newBadge": "NEW GAMES",
-    "homeEarnBadge": "60 DOGS/day",
-    "homeDesc": "Catch the Bone (30 DOGS) & Whack-a-Dog (30 DOGS) daily!",
+    "subtitle": "Play 3 fast arcade games daily to earn up to 100 DOGS.",
+    "newBadge": "3 GAMES LIVE",
+    "homeEarnBadge": "100 DOGS/day",
+    "homeDesc": "Catch the Bone (30), Whack-a-Dog (30) & Sky Dog Dash (40) daily!",
     "playShort": "Play",
     "dailyProgress": "Daily Arcade Progress",
     "boneTitle": "Catch the Bone",

@@ -217,9 +217,7 @@ export default function Gram({ user, refreshUser }) {
 
       const networkName = adResult.network === 'miniads'
         ? 'Mini Ads'
-        : adResult.network === 'gigapub'
-          ? 'GigaPub'
-          : 'Adexium';
+        : 'Adexium';
 
       const res = await watchGramAd(user?.telegram_id, adResult.network || 'adexium', sessionToken);
       const resPayload = res?.data || res;

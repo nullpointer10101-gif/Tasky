@@ -26,6 +26,7 @@ import { useToast } from '../App';
 import { useTranslation } from '../i18n/I18nContext';
 import { getGamesOverview, startGameSession, claimGameReward } from '../api';
 import CrashGame from '../components/CrashGame';
+import SkyDashGame from '../components/SkyDashGame';
 import { showRewardedAd } from '../adUtils';
 import triggerConfetti from '../confetti';
 
@@ -947,7 +948,8 @@ export default function Games({ user, refreshUser, autoOpenCrash = false, onCons
       setActiveGame({
         key: gameKey,
         token: data.session_token,
-        targetScore: data.target_score || (gameKey === 'bone_catch' ? 8 : 6),
+        targetScore: data.target_score || (gameKey === 'bone_catch' ? 8 : 10),
+        rewardPerWin: data.reward_per_win || (gameKey === 'sky_dash' ? 20 : 10),
       });
     } catch {
       showToast('Connection error starting game.', 'error');
@@ -1000,27 +1002,28 @@ export default function Games({ user, refreshUser, autoOpenCrash = false, onCons
   };
 
   const totalEarned = Number(overview?.total_earned_today ?? 0);
-  const totalCap = Number(overview?.total_daily_cap ?? 60);
+  const totalCap = Number(overview?.total_daily_cap ?? 100);
   const totalPct = Math.min(100, Math.round((totalEarned / totalCap) * 100));
 
-  const findGame = (key) =>
+  const findGame = (key, fallbackReward = 10, fallbackCap = 30) =>
     overview?.games?.find((g) => g.game_key === key) || {
       game_key: key,
-      reward_per_win: 10,
-      daily_cap: 30,
+      reward_per_win: fallbackReward,
+      daily_cap: fallbackCap,
       earned_today: 0,
-      remaining_today: 30,
+      remaining_today: fallbackCap,
       wins_today: 0,
       can_play: true,
       resets_at: null,
     };
 
-  const boneGame = findGame('bone_catch');
-  const whackGame = findGame('whack_dog');
+  const boneGame = findGame('bone_catch', 10, 30);
+  const whackGame = findGame('whack_dog', 10, 30);
+  const skyGame = findGame('sky_dash', 20, 40);
 
-  const renderPips = (wins) => (
+  const renderPips = (wins, maxWins = 3) => (
     <div className="flex items-center gap-1">
-      {[0, 1, 2].map((i) => (
+      {Array.from({ length: maxWins }).map((_, i) => (
         <span
           key={i}
           className={`w-2.5 h-2.5 rounded-full transition-colors ${
@@ -1086,7 +1089,7 @@ export default function Games({ user, refreshUser, autoOpenCrash = false, onCons
             </div>
             <div>
               <span className="text-xs font-bold text-ink block">{t('games.dailyProgress')}</span>
-              <span className="text-[10.5px] font-mono text-ink-soft">Up to 6 rewarded rounds / day</span>
+              <span className="text-[10.5px] font-mono text-ink-soft">3 Arcade Games · Up to 100 DOGS / day</span>
             </div>
           </div>
           <span className="font-mono text-base font-extrabold text-ink tabular-nums">
@@ -1174,6 +1177,16 @@ export default function Games({ user, refreshUser, autoOpenCrash = false, onCons
               onExit={() => setActiveGame(null)}
               muted={muted}
               t={t}
+            />
+          </motion.div>
+        ) : activeGame?.key === 'sky_dash' ? (
+          <motion.div key="sky" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <SkyDashGame
+              targetScore={activeGame.targetScore || 10}
+              rewardPerWin={activeGame.rewardPerWin || 20}
+              onWin={handleWinAndClaim}
+              onExit={() => setActiveGame(null)}
+              muted={muted}
             />
           </motion.div>
         ) : (
@@ -1317,6 +1330,53 @@ export default function Games({ user, refreshUser, autoOpenCrash = false, onCons
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Game 3 Card (NEW · HARD): Sky Dog Dash */}
+            <div className="sm:col-span-2 rounded-3xl bg-gradient-to-br from-[#090b1a] via-[#101531] to-[#1a1140] border-2 border-cyan-500/50 overflow-hidden shadow-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-400 text-black font-mono text-[10px] font-extrabold uppercase">
+                    ⚡ NEW · HARD MODE
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-warning text-black font-mono text-[10px] font-extrabold">
+                    +20 DOGS / win · 40/DAY
+                  </span>
+                  {renderPips(skyGame.wins_today, 2)}
+                </div>
+                <h3 className="font-display text-xl font-black text-white flex items-center gap-2">
+                  🚀 Sky Dog Dash
+                </h3>
+                <p className="text-xs text-cyan-100/80 leading-relaxed max-w-xl">
+                  One-tap cyber flyer! Thread moving neon laser gates, dodge red plasma orbs, and grab golden coins (+2). Sudden death — reach 10 pts to win +20 DOGS!
+                </p>
+                <div className="text-[11px] font-mono text-cyan-300">
+                  Earned today: <strong className="text-white">{skyGame.earned_today}/{skyGame.daily_cap} DOGS</strong>
+                </div>
+              </div>
+              <div className="shrink-0 sm:min-w-[180px]">
+                {skyGame.can_play ? (
+                  <Button
+                    variant="primary"
+                    className="w-full py-3 px-6 font-black shadow-lg bg-cyan-400 hover:bg-cyan-300 text-black"
+                    onClick={() => handleStart('sky_dash')}
+                    disabled={startingKey === 'sky_dash'}
+                  >
+                    {startingKey === 'sky_dash' ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <>
+                        <Play size={15} className="fill-current" /> Play Hard Mode
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <div className="w-full py-2.5 px-3 rounded-xl bg-white/10 border border-white/20 text-center font-mono text-xs text-cyan-200">
+                    <CheckCircle2 size={13} className="inline mr-1 text-emerald-400" />
+                    {skyGame.resets_at ? t('games.resetsIn', { time: formatResetCountdown(skyGame.resets_at) }) : t('games.dailyDone')}
+                  </div>
+                )}
               </div>
             </div>
 

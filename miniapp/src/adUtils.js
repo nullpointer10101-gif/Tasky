@@ -1,7 +1,7 @@
 /**
  * Ad Manager
- * - Provider 1: Adexium Interstitial / Rewarded Slot (WID: e93d690f-bdc3-4ed5-8d9f-8f208afa3774)
- * - Provider 2: MiniEmpire / Mini Ads (Block: mb-667a558f1f) - Fallback after Adexium (rewarded, interstitial & Auto Ads)
+ * - Provider 1 (ALWAYS FORCED FIRST): Adexium Interstitial / Rewarded Slot (WID: e93d690f-bdc3-4ed5-8d9f-8f208afa3774)
+ * - Provider 2 (FALLBACK ONLY): MiniEmpire / Mini Ads (Block: mb-667a558f1f)
  */
 
 // Adexium Config
@@ -9,20 +9,36 @@ const ADEXIUM_SCRIPT_URL = 'https://cdn.tgads.space/assets/js/adexium-widget.min
 const ADEXIUM_SCRIPT_ID  = 'adexium-widget-sdk';
 const ADEXIUM_WID        = 'e93d690f-bdc3-4ed5-8d9f-8f208afa3774';
 
-// Mini Ads Config
-const MINIADS_BLOCK_ID = 'mb-667a558f1f';
-const MINIADS_BOT_ID   = '8286005446';
-
-// GigaPub Config
-const GIGAPUB_SCRIPT_URL = 'https://ad.gigapub.tech/script?id=7451';
-const GIGAPUB_SCRIPT_ID  = 'gigapub-ad-sdk';
+// Mini Ads (MiniEmpire) Config
+const MINIADS_SCRIPT_URL = 'https://app.miniempire.app/mads/sdk.js';
+const MINIADS_SCRIPT_ID  = 'miniempire-ad-sdk';
+const MINIADS_BLOCK_ID   = 'mb-667a558f1f';
+const MINIADS_BOT_ID     = '8286005446';
 
 let miniAdsController = null;
 let activeAdInFlight = false;
 
 /**
- * Creates the Mini Ads controller ONCE (singleton) as soon as the app loads.
- * Also starts Mini Ads AUTO ADS configured in the Mini Ads panel.
+ * Ensures Mini Ads SDK script is injected if missing.
+ */
+function ensureMiniAdsScript() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!document.getElementById(MINIADS_SCRIPT_ID) && !document.querySelector('script[src*="miniempire.app/mads/sdk.js"]')) {
+    try {
+      const s = document.createElement('script');
+      s.id = MINIADS_SCRIPT_ID;
+      s.src = MINIADS_SCRIPT_URL;
+      s.async = true;
+      document.head.appendChild(s);
+    } catch (e) {
+      console.warn('[AdManager] MiniAds script injection error:', e);
+    }
+  }
+}
+
+/**
+ * Creates the Mini Ads controller ONCE (singleton).
+ * Called lazily ONLY when Adexium has no fill / fails so MiniEmpire never hijacks Adexium.
  */
 export function initMiniAds() {
   if (miniAdsController) return miniAdsController;
@@ -32,7 +48,7 @@ export function initMiniAds() {
         blockId: MINIADS_BLOCK_ID,
         botId: MINIADS_BOT_ID
       });
-      console.log('[AdManager] 🚀 MiniAds controller initialized (Block: mb-667a558f1f)');
+      console.log('[AdManager] MiniAds controller initialized (Block: mb-667a558f1f)');
     } catch (e) {
       console.error('[AdManager] MiniAds init error:', e);
     }
@@ -40,26 +56,9 @@ export function initMiniAds() {
   return miniAdsController;
 }
 
-// Lazy-initialize Mini Ads ONLY when needed as 3rd fallback (prevents MiniEmpire Auto Ads from hijacking Adexium)
 // Eagerly initialize Adexium at module load so 1st priority is always warm
 if (typeof window !== 'undefined') {
   setTimeout(() => { try { initAdexium(); } catch (_) {} }, 0);
-}
-
-export function initGigaAds() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (!document.getElementById(GIGAPUB_SCRIPT_ID) && !document.querySelector('script[src*="ad.gigapub.tech/script"]')) {
-    try {
-      const s = document.createElement('script');
-      s.id = GIGAPUB_SCRIPT_ID;
-      s.src = GIGAPUB_SCRIPT_URL;
-      s.async = true;
-      document.head.appendChild(s);
-      console.log('[AdManager] 🚀 Initialized GigaPub ad SDK (Unit 7451)');
-    } catch (e) {
-      console.error('[AdManager] GigaPub script injection error:', e);
-    }
-  }
 }
 
 /**
@@ -68,14 +67,14 @@ export function initGigaAds() {
 export function initAdexium() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
 
-  if (!document.getElementById(ADEXIUM_SCRIPT_ID)) {
+  if (!document.getElementById(ADEXIUM_SCRIPT_ID) && !document.querySelector('script[src*="adexium-widget"]')) {
     try {
       const s = document.createElement('script');
       s.id = ADEXIUM_SCRIPT_ID;
       s.src = ADEXIUM_SCRIPT_URL;
       s.async = true;
       document.head.appendChild(s);
-      console.log('[AdManager] 🚀 Injected Adexium SDK script');
+      console.log('[AdManager] Injected Adexium SDK script');
     } catch (e) {
       console.error('[AdManager] Adexium script injection error:', e);
     }
@@ -161,7 +160,7 @@ export function getOrInitAdexiumWidget() {
 
     window.adexiumWidget = instance;
     window.__adexiumInstance = instance;
-    console.log('[AdManager] 🚀 Adexium widget ready — showing all eligible ads without restrictions');
+    console.log('[AdManager] Adexium widget ready (1st priority)');
     return instance;
   } catch (e) {
     console.error('[AdManager] Failed to construct AdexiumWidget:', e);
@@ -171,47 +170,74 @@ export function getOrInitAdexiumWidget() {
 
 export function prefetchGramAd() {
   initAdexium();
-  initGigaAds();
 }
 
 /**
- * Executes a Mini Ads rewarded ad using the singleton controller.
- * Rewards ONLY if r.done === true.
+ * Executes a Mini Ads (MiniEmpire) rewarded ad using the singleton controller.
+ * Waits up to 3.5s for async SDK load so fallback works reliably on mobile connections.
  */
 export async function showMiniAdsRewarded(providerName = 'miniads') {
   if (typeof window === 'undefined') {
     return { success: false, network: providerName, state: 'error', error: 'Browser environment required' };
   }
 
-  const ad = initMiniAds();
+  ensureMiniAdsScript();
+
+  let ad = initMiniAds();
   if (!ad) {
-    console.warn('[AdManager] MiniAds SDK not available.');
+    let waited = 0;
+    while (!ad && waited < 3500) {
+      await new Promise((r) => setTimeout(r, 150));
+      waited += 150;
+      ad = initMiniAds();
+    }
+  }
+
+  if (!ad) {
+    console.warn('[AdManager] MiniAds SDK not available after wait.');
     return {
       success: false,
       network: providerName,
       state: 'error',
       description: 'MiniAds SDK not loaded',
-      error: 'Ad sponsor is warming up. Please try again later.'
+      error: 'No ad available right now. Please tap Watch Ad again in a few seconds!'
     };
   }
 
+  const startTime = Date.now();
   try {
-    console.log('[AdManager] 🚀 Executing MiniAds rewarded ad (Block: mb-667a558f1f)...');
-    const r = await ad.show();
-    if (r && r.done === true) {
-      console.log(`[AdManager] ✅ MiniAds rewarded ad completed (test=${!!r.test})`);
+    console.log('[AdManager] Executing MiniAds rewarded ad (Block: mb-667a558f1f)...');
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject({ state: 'timeout', description: 'Ad session timed out.' }), 60000)
+    );
+    const r = await Promise.race([ad.show(), timeoutPromise]);
+    const elapsedSec = (Date.now() - startTime) / 1000;
+
+    if (r && (r.done === true || r.completed === true || r.state === 'done')) {
+      console.log(`[AdManager] MiniAds rewarded ad completed (${elapsedSec.toFixed(1)}s, test=${!!r.test})`);
       return {
         success: true,
         network: 'miniads',
         test: !!r.test
       };
     }
+
+    // Some MiniAds formats resolve without explicit `done` after full display duration
+    if (elapsedSec >= 6.0 && r?.state !== 'closed_early' && r?.skipped !== true) {
+      console.log(`[AdManager] MiniAds resolved after ${elapsedSec.toFixed(1)}s — crediting view.`);
+      return {
+        success: true,
+        network: 'miniads',
+        test: !!r?.test
+      };
+    }
+
     return {
       success: false,
       network: 'miniads',
       state: r?.state || 'error',
       description: r?.description || 'Ad not completed',
-      error: 'Ad was not completed. Please watch the full ad.'
+      error: 'Ad was closed early. Please watch the full ad to receive credit.'
     };
   } catch (r) {
     const state = r?.state || 'error';
@@ -224,7 +250,7 @@ export async function showMiniAdsRewarded(providerName = 'miniads') {
         network: 'miniads',
         state: 'no_fill',
         description,
-        error: 'No ad right now, try again later'
+        error: 'No ad right now, please tap Watch Ad again shortly.'
       };
     }
     if (state === 'busy') {
@@ -241,7 +267,7 @@ export async function showMiniAdsRewarded(providerName = 'miniads') {
       network: 'miniads',
       state,
       description,
-      error: description || 'Ad could not be shown. Please try again later.'
+      error: description || 'Ad could not be shown. Please try again in a moment.'
     };
   }
 }
@@ -269,116 +295,10 @@ export function showMiniAdsInterstitial() {
   } catch (_) {}
 }
 
-let gigaInFlight = false;
-
 /**
- * Executes a GigaPub rewarded ad session using window.showGiga() (Unit 7451).
- */
-export async function showGigaPubDirect() {
-  if (typeof window === 'undefined') {
-    return { success: false, network: 'gigapub', error: 'Browser environment required' };
-  }
-  if (gigaInFlight) {
-    return { success: false, network: 'gigapub', state: 'busy', error: 'An ad is already on screen.' };
-  }
-
-  initGigaAds();
-
-  const getFn = () =>
-    window.showGiga ||
-    window.showGigaPubAd ||
-    window.showGigaAd ||
-    (window.GigaPub && (window.GigaPub.showAd || window.GigaPub.show));
-
-  let fn = getFn();
-  if (typeof fn !== 'function') {
-    let waited = 0;
-    while (!getFn() && waited < 2500) {
-      await new Promise((r) => setTimeout(r, 100));
-      waited += 100;
-    }
-    fn = getFn();
-  }
-
-  if (typeof fn !== 'function') {
-    console.warn('[AdManager] GigaPub SDK unit 7451 not ready.');
-    return { success: false, network: 'gigapub', state: 'error', error: 'GigaPub SDK warming up.' };
-  }
-
-  gigaInFlight = true;
-  const startTime = Date.now();
-  try {
-    console.log('[AdManager] 🚀 Executing GigaPub rewarded ad (Unit 7451)...');
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('ad_timeout')), 45000)
-    );
-    const result = await Promise.race([
-      fn.call(window.GigaPub || window),
-      timeoutPromise
-    ]);
-
-    const elapsedSec = (Date.now() - startTime) / 1000;
-    if (
-      result === false ||
-      (result && typeof result === 'object' && (
-        result.completed === false ||
-        result.status === 'error' ||
-        result.userClosed === true ||
-        result.skipped === true ||
-        result.canceled === true
-      ))
-    ) {
-      return {
-        success: false,
-        network: 'gigapub',
-        error: 'Ad was closed early. You must watch the entire ad to get credit.'
-      };
-    }
-
-    if (elapsedSec < 3.5) {
-      return {
-        success: false,
-        network: 'gigapub',
-        error: `Ad was closed early (${elapsedSec.toFixed(1)}s). Please watch the full ad to receive credit.`
-      };
-    }
-
-    console.log(`[AdManager] ✅ GigaPub ad completed (${elapsedSec.toFixed(1)}s)`);
-    return { success: true, network: 'gigapub' };
-  } catch (err) {
-    console.warn('[AdManager] GigaPub ad error:', err?.message || err);
-    return {
-      success: false,
-      network: 'gigapub',
-      state: 'error',
-      error: 'GigaPub ad unavailable or closed early.'
-    };
-  } finally {
-    gigaInFlight = false;
-  }
-}
-
-/**
- * Fallback right after Adexium (1st):
- * Strict Waterfall: 2nd GigaPub (Unit 7451) -> 3rd MiniEmpire (Mini Ads) as last resort only.
- */
-async function showFallbackAfterAdexium(providerName = 'adexium') {
-  console.log('[AdManager] 🔄 Adexium unavailable — trying 2nd priority: GigaPub (Unit 7451)...');
-  const gigaRes = await showGigaPubDirect();
-  if (gigaRes.success) return gigaRes;
-
-  // If user actively closed GigaPub early, do not switch to MiniEmpire — tell user to watch full ad
-  if (gigaRes.error && gigaRes.error.includes('closed early')) {
-    return gigaRes;
-  }
-
-  console.log('[AdManager] 🔄 GigaPub unavailable — trying 3rd (last resort): Mini Ads (MiniEmpire)...');
-  return await showMiniAdsRewarded(providerName);
-}
-
-/**
- * Executes an Adexium interstitial ad without restrictions,
- * falling back to Mini Ads (MiniEmpire) if Adexium has no fill/fails/times out.
+ * Executes an Adexium interstitial/rewarded ad (ALWAYS forced 1st).
+ * Tracks `adShownAt` separately from `requestAd` start time so short/fast ads
+ * and ads that don't emit `adPlaybackCompleted` still credit users properly.
  */
 export async function showAdexiumAd(allowFallback = true) {
   if (typeof window === 'undefined') {
@@ -398,30 +318,32 @@ export async function showAdexiumAd(allowFallback = true) {
   if (!widget) {
     let waited = 0;
     while (!widget && waited < 4500) {
-      await new Promise(r => setTimeout(r, 100));
-      waited += 100;
+      await new Promise((r) => setTimeout(r, 150));
+      waited += 150;
       widget = getOrInitAdexiumWidget();
     }
   }
 
-  // If widget is unavailable or failed to initialize, instantly fall back
   if (!widget) {
-    console.warn('[AdManager] Adexium SDK warming up...');
+    console.warn('[AdManager] Adexium SDK unavailable after wait.');
     if (allowFallback) {
-      console.warn('[AdManager] Seamlessly playing rewarded video ad via Mini Ads fallback...');
-      return await showFallbackAfterAdexium('adexium');
+      console.log('[AdManager] Falling back to Mini Ads (MiniEmpire)...');
+      return await showMiniAdsRewarded('miniads');
     }
     return {
       success: false,
       network: 'adexium',
+      state: 'unavailable',
       error: 'Ad sponsor is warming up. Please tap again in a moment!'
     };
   }
 
-  const startTime = Date.now();
+  const requestStartTime = Date.now();
 
   return new Promise((resolve) => {
     let isSettled = false;
+    let hasReceivedAd = false;
+    let adShownAt = 0;
     let playbackCompleted = false;
     let requestTimer = null;
 
@@ -431,66 +353,87 @@ export async function showAdexiumAd(allowFallback = true) {
         requestTimer = null;
       }
       try {
-        widget.off('adReceived', onAdReceived);
-        widget.off('adPlaybackCompleted', onCompleted);
-        widget.off('adClosed', onClosed);
-        widget.off('requestAdError', onError);
-        widget.off('noAdFound', onNoAd);
+        if (typeof widget.off === 'function') {
+          widget.off('adReceived', onAdReceived);
+          widget.off('adPlaybackCompleted', onCompleted);
+          widget.off('adClosed', onClosed);
+          widget.off('requestAdError', onError);
+          widget.off('noAdFound', onNoAd);
+        }
       } catch (e) {}
     };
 
+    const settle = (result) => {
+      if (isSettled) return;
+      isSettled = true;
+      cleanup();
+      resolve(result);
+    };
+
     const onAdReceived = (ad) => {
-      // Adexium delivered an ad — cancel the request timeout so fallback never interrupts playback!
+      if (isSettled) return;
+      hasReceivedAd = true;
+      adShownAt = Date.now();
+      // Cancel request timeout once ad arrives so playback is never interrupted!
       if (requestTimer) {
         clearTimeout(requestTimer);
         requestTimer = null;
       }
-      console.log('[AdManager] 🎯 Adexium adReceived — showing eligible ad instantly...');
+      console.log('[AdManager] Adexium adReceived — displaying ad...');
       try {
         if (typeof widget.displayAd === 'function') {
           widget.displayAd(ad);
         }
       } catch (e) {
         console.error('[AdManager] Error calling displayAd:', e);
+        hasReceivedAd = false;
         onError();
       }
     };
 
     const onCompleted = () => {
-      console.log('[AdManager] ✅ Adexium ad playback completed');
+      console.log('[AdManager] Adexium adPlaybackCompleted');
       playbackCompleted = true;
     };
 
     const onClosed = () => {
-      if (isSettled) return;
-      isSettled = true;
-      cleanup();
-      const elapsed = (Date.now() - startTime) / 1000;
-      console.log(`[AdManager] Adexium ad closed. Elapsed: ${elapsed.toFixed(1)}s, playbackCompleted: ${playbackCompleted}`);
+      const totalElapsed = (Date.now() - requestStartTime) / 1000;
+      const shownElapsed = adShownAt ? (Date.now() - adShownAt) / 1000 : totalElapsed;
+      console.log(`[AdManager] Adexium adClosed (shown=${shownElapsed.toFixed(1)}s, total=${totalElapsed.toFixed(1)}s, completed=${playbackCompleted})`);
 
-      if (elapsed >= 10.0 || playbackCompleted) {
-        resolve({ success: true, network: 'adexium' });
+      // Credit if SDK signalled playbackCompleted OR user viewed the ad for >= 4.0s
+      if (playbackCompleted || shownElapsed >= 4.0 || totalElapsed >= 5.0) {
+        settle({ success: true, network: 'adexium' });
       } else {
-        resolve({
+        settle({
           success: false,
           network: 'adexium',
-          error: `Ad was closed early (${elapsed.toFixed(1)}s). You must watch at least 10 seconds to receive credit.`
+          state: 'closed_early',
+          error: `Ad was closed early (${shownElapsed.toFixed(1)}s). Please watch the full ad to get credit.`
         });
       }
     };
 
     const onError = async () => {
       if (isSettled) return;
+      // Ignore transient error events if playback already completed
+      if (playbackCompleted) {
+        settle({ success: true, network: 'adexium' });
+        return;
+      }
+      if (hasReceivedAd) return;
+
       isSettled = true;
       cleanup();
-      console.log('[AdManager] Adexium requestAdError (filling via Mini Ads fallback)...');
+      console.log('[AdManager] Adexium requestAdError.');
       if (allowFallback) {
-        const fb = await showFallbackAfterAdexium('adexium');
+        const fb = await showMiniAdsRewarded('miniads');
         resolve(fb);
       } else {
         resolve({
           success: false,
           network: 'adexium',
+          state: 'error',
           error: 'Ad sponsor is temporarily busy. Please tap again to retry!'
         });
       }
@@ -498,16 +441,23 @@ export async function showAdexiumAd(allowFallback = true) {
 
     const onNoAd = async () => {
       if (isSettled) return;
+      if (playbackCompleted) {
+        settle({ success: true, network: 'adexium' });
+        return;
+      }
+      if (hasReceivedAd) return;
+
       isSettled = true;
       cleanup();
-      console.log('[AdManager] Adexium noAdFound (filling via Mini Ads fallback)...');
+      console.log('[AdManager] Adexium noAdFound.');
       if (allowFallback) {
-        const fb = await showFallbackAfterAdexium('adexium');
+        const fb = await showMiniAdsRewarded('miniads');
         resolve(fb);
       } else {
         resolve({
           success: false,
           network: 'adexium',
+          state: 'no_fill',
           error: 'Ad sponsor is currently refreshing inventory. Please tap again shortly.'
         });
       }
@@ -520,32 +470,36 @@ export async function showAdexiumAd(allowFallback = true) {
     widget.on('noAdFound', onNoAd);
 
     try {
-      console.log(`[AdManager] 🚀 Requesting Adexium eligible ad (WID: ${ADEXIUM_WID})...`);
+      console.log(`[AdManager] Requesting Adexium ad (WID: ${ADEXIUM_WID})...`);
       widget.requestAd('interstitial');
     } catch (err) {
       console.warn('[AdManager] Exception requesting Adexium ad:', err);
       onError();
     }
 
-    // Safety timeout of 10 seconds ONLY for receiving an ad response (cleared once adReceived fires)
+    // Timeout ONLY for receiving an ad response (cleared immediately on adReceived)
     requestTimer = setTimeout(() => {
-      if (!isSettled) {
-        isSettled = true;
-        cleanup();
-        if (playbackCompleted) {
-          resolve({ success: true, network: 'adexium' });
-        } else if (allowFallback) {
-          console.log('[AdManager] Adexium request timed out — falling back to GigaPub -> MiniEmpire...');
-          showFallbackAfterAdexium('adexium').then(resolve);
-        } else {
-          resolve({
-            success: false,
-            network: 'adexium',
-            error: 'Ad session timed out. Please tap again to watch an ad.'
-          });
-        }
+      if (isSettled) return;
+      if (playbackCompleted) {
+        settle({ success: true, network: 'adexium' });
+        return;
       }
-    }, 10000);
+      if (hasReceivedAd) return;
+
+      isSettled = true;
+      cleanup();
+      if (allowFallback) {
+        console.log('[AdManager] Adexium request timed out — falling back to Mini Ads (MiniEmpire)...');
+        showMiniAdsRewarded('miniads').then(resolve);
+      } else {
+        resolve({
+          success: false,
+          network: 'adexium',
+          state: 'timeout',
+          error: 'Ad session timed out. Please tap again to watch an ad.'
+        });
+      }
+    }, 9000);
   });
 }
 
@@ -558,7 +512,7 @@ export async function showMonetagAd() {
 
 /**
  * Rewarded Ads Router (Strictly ONE provider runs at a time):
- * 1st: Adexium -> 2nd (if Adexium fails/no-fill): GigaPub -> 3rd (last resort): MiniEmpire (Mini Ads)
+ * 1st (ALWAYS FORCED): Adexium -> 2nd (Fallback ONLY): MiniEmpire (Mini Ads)
  */
 export async function showRewardedAd() {
   if (typeof window !== 'undefined' && window.location.search.includes('mock=true')) {
@@ -574,25 +528,19 @@ export async function showRewardedAd() {
 
   activeAdInFlight = true;
   try {
-    console.log('[AdManager] 🎯 Executing Waterfall (1st Adexium -> 2nd GigaPub -> 3rd MiniEmpire)...');
+    console.log('[AdManager] Executing Waterfall: 1st Adexium (forced) -> 2nd MiniEmpire (fallback)...');
 
-    // 1st: Adexium (pure, no internal fallback so we control sequential waterfall cleanly)
+    // 1st: ALWAYS Adexium first
     const adexiumRes = await showAdexiumAd(false);
     if (adexiumRes.success) return adexiumRes;
-    if (adexiumRes.error && (adexiumRes.error.includes('closed early') || adexiumRes.error.includes('at least 10 seconds'))) {
+
+    // If user actively closed Adexium early, do not switch to fallback — ask them to watch full ad
+    if (adexiumRes.state === 'closed_early') {
       return adexiumRes;
     }
 
-    // 2nd: GigaPub (only after Adexium fails / no-fill)
-    console.log('[AdManager] 🔄 Adexium unavailable — trying 2nd: GigaPub (Unit 7451)...');
-    const gigaRes = await showGigaPubDirect();
-    if (gigaRes.success) return gigaRes;
-    if (gigaRes.error && gigaRes.error.includes('closed early')) {
-      return gigaRes;
-    }
-
-    // 3rd: MiniEmpire / Mini Ads (last resort only)
-    console.log('[AdManager] 🔄 GigaPub unavailable — trying 3rd (last resort): Mini Ads (MiniEmpire)...');
+    // 2nd: MiniEmpire / Mini Ads fallback ONLY when Adexium has no fill / error / timeout
+    console.log('[AdManager] Adexium unavailable — falling back to Mini Ads (MiniEmpire)...');
     return await showMiniAdsRewarded('miniads');
   } finally {
     activeAdInFlight = false;

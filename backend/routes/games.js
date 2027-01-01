@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const router = express.Router();
 const { pool } = require('../db');
 
-const TOTAL_DAILY_CAP = 60;
+const TOTAL_DAILY_CAP = 100;
 const MIN_CLAIM_COOLDOWN_SEC = 15;
 const MAX_SESSION_AGE_SEC = 600; // 10 minutes
 
@@ -21,6 +21,14 @@ const GAMES_CONFIG = {
     name: 'Whack-a-Dog',
     reward_per_win: 10,
     daily_cap: 30,
+    min_play_seconds: 8,
+    target_score: 10,
+  },
+  sky_dash: {
+    game_key: 'sky_dash',
+    name: 'Sky Dog Dash',
+    reward_per_win: 20,
+    daily_cap: 40,
     min_play_seconds: 8,
     target_score: 10,
   },
@@ -110,15 +118,16 @@ router.get('/overview/:telegram_id(\\d+)', async (req, res) => {
   const tidStr = String(req.params.telegram_id);
   try {
     await ensureSchema();
-    const [uRes, boneStats, whackStats, globalStats] = await Promise.all([
+    const [uRes, boneStats, whackStats, skyStats, globalStats] = await Promise.all([
       pool.query('SELECT dogs_balance FROM users WHERE telegram_id::text = $1 LIMIT 1', [tidStr]),
       getGameStats(pool, tidStr, 'bone_catch'),
       getGameStats(pool, tidStr, 'whack_dog'),
+      getGameStats(pool, tidStr, 'sky_dash'),
       getGlobalEarnedToday(pool, tidStr),
     ]);
 
     const globalRemaining = Math.max(0, TOTAL_DAILY_CAP - globalStats.earned);
-    const games = [boneStats, whackStats].map((g) => ({
+    const games = [boneStats, whackStats, skyStats].map((g) => ({
       ...g,
       can_play: g.can_play && globalRemaining >= g.reward_per_win,
     }));

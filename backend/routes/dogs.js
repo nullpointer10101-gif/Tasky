@@ -492,9 +492,7 @@ publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
     return res.status(403).json({ error: 'Ad session user mismatch.' });
   }
   const sessionElapsedSec = (Date.now() - sessionData.created_at) / 1000;
-  // One-time token: delete immediately to prevent replay
-  global.dogsAdSessions.delete(session_token);
-  if (sessionElapsedSec < 4.0) {
+  if (sessionElapsedSec < 3.5) {
     return res.status(400).json({ error: 'Ad not completed. Please watch the full ad before closing.' });
   }
 
@@ -506,10 +504,12 @@ publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
     const userRes = await client.query('SELECT is_banned FROM users WHERE telegram_id::text = $1', [tidStr]);
     if (userRes.rows.length === 0) {
       await client.query('ROLLBACK');
+      global.dogsAdSessions.delete(session_token);
       return res.status(404).json({ error: 'User not found' });
     }
     if (userRes.rows[0].is_banned) {
       await client.query('ROLLBACK');
+      global.dogsAdSessions.delete(session_token);
       return res.status(403).json({ error: 'Account suspended' });
     }
 
@@ -529,6 +529,9 @@ publicRouter.post('/watch-withdrawal-ad', async (req, res) => {
         return res.status(429).json({ error: `Please wait ${waitSec}s before watching the next ad.` });
       }
     }
+
+    // Consume one-time token ONLY when crediting the ad view
+    global.dogsAdSessions.delete(session_token);
 
     await client.query(
       `INSERT INTO ad_views (telegram_id, ad_type, claimed, created_at) VALUES ($1, 'dogs_withdrawal_ad', FALSE, NOW())`,

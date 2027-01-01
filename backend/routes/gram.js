@@ -208,7 +208,7 @@ router.post('/start-watch', async (req, res) => {
 
         // Generate cryptographically secure one-time session token
         const session_token = crypto.randomBytes(24).toString('hex');
-        const normalizedProvider = (provider === 'adexium' || provider === 'monetag') ? 'adexium' : 'gigapub';
+        const normalizedProvider = 'adexium';
 
         global.gramAdSessions.set(session_token, {
             telegram_id: tidStr,
@@ -264,14 +264,12 @@ router.post('/watch-ad', async (req, res) => {
         const isAdexium = provider === 'adexium' || provider === 'monetag' || provider === 'taddy';
 
         const elapsedSec = (Date.now() - sessionData.created_at) / 1000;
-        // Invalidate session immediately to prevent replay attacks
-        global.gramAdSessions.delete(session_token);
 
-        // Server tolerance buffer: 4.0s floor (SDKs enforce full ad playback / 10s watch before resolving)
-        const minElapsed = 4.0;
+        // Server tolerance buffer: 3.5s floor (client SDK enforces full ad playback before resolving)
+        const minElapsed = 3.5;
         if (elapsedSec < minElapsed) {
-            const remaining = Math.ceil(10.0 - elapsedSec);
-            return res.status(429).json({ error: `Ad view duration too short (${elapsedSec.toFixed(1)}s)! You must watch the complete sponsor video (at least 10s) to earn credit. Please wait ${remaining}s.` });
+            const remaining = Math.ceil(4.0 - elapsedSec);
+            return res.status(429).json({ error: `Ad view duration too short (${elapsedSec.toFixed(1)}s)! Please watch the full ad for at least 4s to earn credit. Please wait ${remaining}s.` });
         }
 
         // Check if user claimed reward in the last 24 hours
@@ -283,6 +281,7 @@ router.post('/watch-ad', async (req, res) => {
         `, [tidStr]);
         
         if (parseInt(claimCheckRes.rows[0].count, 10) > 0) {
+            global.gramAdSessions.delete(session_token);
             return res.status(429).json({ error: 'You have already claimed your daily reward. Please wait 24 hours before watching ads again.' });
         }
 
@@ -313,6 +312,7 @@ router.post('/watch-ad', async (req, res) => {
         const required_adexium = 50;
 
         if (totalAdsWatched >= required_adexium) {
+            global.gramAdSessions.delete(session_token);
             return res.status(429).json({ error: `Daily Adexium ad quota completed (${required_adexium}/${required_adexium}). You have completed all ads today!` });
         }
 
@@ -324,6 +324,9 @@ router.post('/watch-ad', async (req, res) => {
                 return res.status(429).json({ error: `Please wait ${remaining} seconds before watching another ad.` });
             }
         }
+
+        // Consume one-time token ONLY when crediting the ad view (prevents losing a valid watched ad on cooldown)
+        global.gramAdSessions.delete(session_token);
 
         // Record the ad view
         await pool.query(
